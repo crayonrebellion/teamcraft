@@ -1,0 +1,428 @@
+import Foundation
+import GameCore
+
+/// Controls one world. All players, and also the player on the same Mac, use links to the host.
+public actor GameHost {
+    private struct Player {
+        let number: UInt16
+        let profile: PlayerProfile
+        let link: any Link
+        var name: String
+        var pose: PlayerPose
+        var viewDistance: Int32 = 6
+        var sent: Set<ColumnPosition> = []
+        var onTheWay = 0
+        /// The distance that the player can move now. It increases with time.
+        var moveBudget = 40.0
+        var chatBudget = 5.0
+    }
+
+    private struct Visitor {
+        let link: any Link
+        var age = 0.0
+    }
+
+    private struct LoadedColumn {
+        var column: Column
+        /// The compressed bytes. A change removes them.
+        var bytes: [UInt8]?
+        var isChanged = false
+    }
+
+    public static let stepsPerSecond = 60
+    private static let dayLength = 1200.0
+    private static let reach = 7.0
+    private static let largestSpeed = 32.0
+
+    public private(set) var settings: WorldSettings
+    public let code: String
+    private let generator: TerrainGenerator
+    private let spawn: BlockPosition
+    private let store: WorldStore?
+    private let backupFolder: URL?
+
+    private var visitors: [Visitor] = []
+    private var players: [UInt16: Player] = [:]
+    private var nextNumber: UInt16 = 1
+    private var columns: [ColumnPosition: LoadedColumn] = [:]
+    private var loading: Set<ColumnPosition> = []
+    private var stepNumber = 0
+    private var loop: Task<Void, Never>?
+    /// The last error from the save file. The app shows this text to the host.
+    public private(set) var saveProblem: String?
+
+    /// Without a file address, the world exists only in memory.
+    public init(settings newSettings: WorldSettings, file: URL? = nil, code: String = "") throws {
+        self.code = code
+        let store = try file.map { try WorldStore(url: $0) }
+        let settings = try store?.settings() ?? newSettings
+        try store?.save(settings)
+        self.store = store
+        self.settings = settings
+        backupFolder = file.map { $0.deletingPathExtension().appendingPathExtension("backups") }
+        generator = TerrainGenerator(seed: settings.seed)
+        spawn = generator.spawnPoint()
+    }
+
+    public var playerCount: Int { players.count }
+
+    // MARK: Control
+
+    public func attach(_ link: any Link) {
+        guard visitors.count < 16 else { return link.close() }
+        visitors.append(Visitor(link: link))
+    }
+
+    /// Starts the clock of the world.
+    public func start() {
+        guard loop == nil else { return }
+        loop = Task(priority: .userInitiated) { [weak self] in
+            let clock = ContinuousClock(), step = Duration.seconds(1) / Self.stepsPerSecond
+            var next = clock.now
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.advance()
+                next += step
+                // The host does not try to do all the missed steps after a long stop.
+                if clock.now > next + .milliseconds(250) { next = clock.now }
+                try? await clock.sleep(until: next)
+            }
+        }
+    }
+
+    /// Saves the world and disconnects all players.
+    public func stop() {
+        loop?.cancel()
+        loop = nil
+        for player in players.values {
+            savePlayer(player)
+            player.link.send(HostMessage.refused("The host closed the game.").encoded)
+            player.link.close()
+        }
+        players = [:]
+        save()
+        if let store, let backupFolder {
+            do { try store.makeBackup(in: backupFolder) } catch { saveProblem = "\(error)" }
+        }
+    }
+
+    /// Moves the world forward by one step.
+    public func advance() {
+        stepNumber += 1
+        receiveVisitors()
+        receivePlayers()
+        if stepNumber % 3 == 0 {
+            sendPoses()
+            sendColumns()
+        }
+        settings.timeOfDay += 1 / (Self.dayLength * Double(Self.stepsPerSecond))
+        if settings.timeOfDay >= 1 { settings.timeOfDay -= 1 }
+        if stepNumber % (5 * Self.stepsPerSecond) == 0 {
+            sendAll(.time(Float(settings.timeOfDay)))
+            removeFarColumns()
+        }
+        if stepNumber % (60 * Self.stepsPerSecond) == 0 { save() }
+    }
+
+    /// The current blocks. Tests use this function to compare the host and the clients.
+    public func column(at position: ColumnPosition) -> Column? { columns[position]?.column }
+
+    // MARK: Players
+
+    private func receiveVisitors() {
+        var waiting: [Visitor] = []
+        for var visitor in visitors {
+            visitor.age += 1 / Double(Self.stepsPerSecond)
+            let messages = visitor.link.receive()
+            if let first = messages.first {
+                welcome(visitor.link, first)
+                if let player = players.values.first(where: { $0.link === visitor.link }) {
+                    for message in messages.dropFirst() { handle(message, from: player.number) }
+                }
+            } else if visitor.link.isClosed || visitor.age > 10 {
+                visitor.link.close()
+            } else {
+                waiting.append(visitor)
+            }
+        }
+        visitors = waiting
+    }
+
+    private func welcome(_ link: any Link, _ message: [UInt8]) {
+        func refuse(_ reason: String) {
+            link.send(HostMessage.refused(reason).encoded)
+            link.close()
+        }
+        guard case .hello(let version, let givenCode, let profile)? = try? ClientMessage(encoded: message) else {
+            return refuse("The message is not correct.")
+        }
+        guard version == Protocol.version else { return refuse("Install the same game version on both Macs.") }
+        guard givenCode == code else { return refuse("The code is not correct.") }
+        guard players.count < Protocol.largestPlayerCount else { return refuse("The game is full.") }
+        // A player who comes back can have an old connection that did not close.
+        if let old = players.values.first(where: { $0.profile.id == profile.id }) { remove(old.number) }
+
+        let number = nextNumber
+        nextNumber = nextNumber == .max ? 1 : nextNumber + 1
+        let saved = (try? store?.player(id: profile.id)).flatMap { $0 }.flatMap { try? PlayerPose(encoded: $0) }
+        let start = SIMD3(Double(spawn.x) + 0.5, Double(spawn.y), Double(spawn.z) + 0.5)
+        let player = Player(number: number, profile: profile, link: link, name: freeName(profile.name),
+                            pose: saved ?? PlayerPose(position: start))
+        send(.welcome(player: number, world: settings.name, isCreative: settings.mode == .creative,
+                      pose: player.pose, time: Float(settings.timeOfDay)), to: player)
+        for other in players.values {
+            send(.playerJoined(other.number, name: other.name, color: other.profile.color, pose: other.pose), to: player)
+        }
+        sendAll(.playerJoined(number, name: player.name, color: profile.color, pose: player.pose))
+        sendAll(.chat(player: 0, "\(player.name) joined the game."))
+        players[number] = player
+    }
+
+    private func freeName(_ wanted: String) -> String {
+        let letters = wanted.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint && $0.value >= 32 }
+        let clean = String(String.UnicodeScalarView(letters)).trimmingCharacters(in: .whitespacesAndNewlines).prefix(16)
+        let base = clean.isEmpty ? "Explorer" : String(clean)
+        var name = base, count = 2
+        while players.values.contains(where: { $0.name.lowercased() == name.lowercased() }) {
+            name = "\(base) \(count)"
+            count += 1
+        }
+        return name
+    }
+
+    private func receivePlayers() {
+        for number in players.keys.sorted() {
+            guard var player = players[number] else { continue }
+            let step = 1 / Double(Self.stepsPerSecond)
+            player.moveBudget = min(player.moveBudget + Self.largestSpeed * step, 40)
+            player.chatBudget = min(player.chatBudget + step, 5)
+            players[number] = player
+            for message in player.link.receive() {
+                handle(message, from: number)
+                if players[number] == nil { break }
+            }
+            if player.link.isClosed { remove(number) }
+        }
+    }
+
+    private func remove(_ number: UInt16) {
+        guard let player = players.removeValue(forKey: number) else { return }
+        savePlayer(player)
+        player.link.close()
+        sendAll(.playerLeft(number))
+        sendAll(.chat(player: 0, "\(player.name) left the game."))
+    }
+
+    private func handle(_ bytes: [UInt8], from number: UInt16) {
+        guard var player = players[number] else { return }
+        // Only a damaged or changed client sends an incorrect message.
+        guard let message = try? ClientMessage(encoded: bytes) else { return remove(number) }
+        switch message {
+        case .hello: break
+        case .move(var pose):
+            let change = pose.position - player.pose.position
+            let distance = (change * change).sum().squareRoot()
+            if distance > player.moveBudget {
+                send(.placePlayer(player.pose), to: player)
+                return
+            }
+            if settings.mode != .creative { pose.isFlying = false }
+            player.moveBudget -= distance
+            player.pose = pose
+            players[number] = player
+        case .breakBlock(let position): breakBlock(position, player)
+        case .placeBlock(let position, let block): placeBlock(position, block, player)
+        case .chat(let text):
+            let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+            guard !clean.isEmpty, player.chatBudget >= 1 else { return }
+            players[number]?.chatBudget -= 1
+            sendAll(.chat(player: number, clean))
+        case .setViewDistance(let count):
+            players[number]?.viewDistance = Int32(min(max(count, 2), 12))
+        case .columnsReceived(let count):
+            players[number]?.onTheWay = max(player.onTheWay - Int(count), 0)
+        }
+    }
+
+    // MARK: Blocks
+
+    private func breakBlock(_ position: BlockPosition, _ player: Player) {
+        guard let old = block(at: position) else { return }
+        guard settings.mode == .creative, canReach(position, player), old.definition.isBreakable else {
+            return send(.blockChanged(position, old), to: player)
+        }
+        setBlock(.air, at: position)
+        let above = BlockPosition(x: position.x, y: position.y + 1, z: position.z)
+        if block(at: above)?.definition.shape == .plant { setBlock(.air, at: above) }
+    }
+
+    private func placeBlock(_ position: BlockPosition, _ block: Block, _ player: Player) {
+        guard let old = self.block(at: position) else { return }
+        let new = block.definition
+        let isFree = old.definition.shape != .cube
+        let isBlocked = new.isSolid && players.values.contains {
+            PlayerBody(position: $0.pose.position).overlaps(position)
+        }
+        guard settings.mode == .creative, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
+            return send(.blockChanged(position, old), to: player)
+        }
+        setBlock(block, at: position)
+    }
+
+    private func canReach(_ position: BlockPosition, _ player: Player) -> Bool {
+        let eye = player.pose.position + [0, PlayerBody.eyeHeight, 0]
+        let center = SIMD3(Double(position.x) + 0.5, Double(position.y) + 0.5, Double(position.z) + 0.5)
+        return ((center - eye) * (center - eye)).sum() <= Self.reach * Self.reach
+    }
+
+    private func block(at position: BlockPosition) -> Block? {
+        guard position.isInHeightRange else { return nil }
+        return columns[position.column]?.column[position.localX, Int(position.y), position.localZ]
+    }
+
+    private func setBlock(_ block: Block, at position: BlockPosition) {
+        guard position.isInHeightRange, columns[position.column] != nil else { return }
+        columns[position.column]!.column[position.localX, Int(position.y), position.localZ] = block
+        columns[position.column]!.bytes = nil
+        columns[position.column]!.isChanged = true
+        let message = HostMessage.blockChanged(position, block).encoded
+        for player in players.values where player.sent.contains(position.column) { player.link.send(message) }
+    }
+
+    // MARK: Columns
+
+    private static func column(of pose: PlayerPose) -> ColumnPosition {
+        .init(x: Int32((pose.position.x / 32).rounded(.down)), z: Int32((pose.position.z / 32).rounded(.down)))
+    }
+
+    /// The columns in a circle around a player, from near to far.
+    private static let rings: [ColumnPosition] = {
+        var all: [ColumnPosition] = []
+        for z in Int32(-13)...13 { for x in Int32(-13)...13 { all.append(.init(x: x, z: z)) } }
+        return all.sorted { $0.x * $0.x + $0.z * $0.z < $1.x * $1.x + $1.z * $1.z }
+    }()
+
+    private func sendColumns() {
+        for number in players.keys.sorted() {
+            guard var player = players[number] else { continue }
+            let center = Self.column(of: player.pose)
+            // The client needs one more ring to calculate light and shadows at the edge.
+            let limit = (player.viewDistance + 1) * (player.viewDistance + 1)
+            let far = (player.viewDistance + 3) * (player.viewDistance + 3)
+            for position in player.sent {
+                let dx = position.x - center.x, dz = position.z - center.z
+                if dx * dx + dz * dz > far {
+                    player.sent.remove(position)
+                    send(.dropColumn(position), to: player)
+                }
+            }
+            var sentNow = 0
+            for offset in Self.rings {
+                if offset.x * offset.x + offset.z * offset.z > limit { break }
+                if player.onTheWay >= Protocol.columnWindow || sentNow >= 6 { break }
+                let position = ColumnPosition(x: center.x + offset.x, z: center.z + offset.z)
+                if player.sent.contains(position) { continue }
+                guard var loaded = columns[position] else {
+                    load(position)
+                    continue
+                }
+                if loaded.bytes == nil {
+                    loaded.bytes = try? loaded.column.encoded()
+                    columns[position] = loaded
+                }
+                guard let bytes = loaded.bytes else { continue }
+                send(.column(position, bytes), to: player)
+                player.sent.insert(position)
+                player.onTheWay += 1
+                sentNow += 1
+            }
+            players[number] = player
+        }
+    }
+
+    private func load(_ position: ColumnPosition) {
+        guard loading.count < 12, !loading.contains(position) else { return }
+        loading.insert(position)
+        let saved: [UInt8]?
+        do {
+            saved = try store?.columnData(at: position, dimension: 0)
+        } catch {
+            // New terrain here could replace a building in the save file, so the host does not continue.
+            saveProblem = "\(error)"
+            return
+        }
+        let generator = generator
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let column: Column
+                if let saved { column = try Column(position: position, encoded: saved) }
+                else { column = generator.makeColumn(at: position) }
+                await self?.finishLoad(column, try saved ?? column.encoded())
+            } catch {
+                await self?.failLoad(position, error)
+            }
+        }
+    }
+
+    private func finishLoad(_ column: Column, _ bytes: [UInt8]) {
+        loading.remove(column.position)
+        if columns[column.position] == nil { columns[column.position] = LoadedColumn(column: column, bytes: bytes) }
+    }
+
+    private func failLoad(_ position: ColumnPosition, _ error: any Error) {
+        saveProblem = "The saved area at \(position.x), \(position.z) is damaged. \(error)"
+    }
+
+    private func removeFarColumns() {
+        let centers = players.values.map { (Self.column(of: $0.pose), $0.viewDistance + 4) }
+        let old = columns.filter { position, _ in
+            !centers.contains { center, distance in
+                abs(position.x - center.x) <= distance && abs(position.z - center.z) <= distance
+            }
+        }
+        guard saveColumns(old.values.filter(\.isChanged).map(\.column)) else { return }
+        for position in old.keys { columns[position] = nil }
+    }
+
+    // MARK: Saves
+
+    public func save() {
+        do { try store?.save(settings) } catch { saveProblem = "\(error)" }
+        for player in players.values { savePlayer(player) }
+        let changed = columns.values.filter(\.isChanged).map(\.column)
+        if saveColumns(changed) {
+            for column in changed { columns[column.position]?.isChanged = false }
+        }
+    }
+
+    private func saveColumns(_ changed: [Column]) -> Bool {
+        guard let store, !changed.isEmpty else { return store != nil || changed.isEmpty }
+        do {
+            try store.save(changed, dimension: 0)
+            return true
+        } catch {
+            saveProblem = "\(error)"
+            return false
+        }
+    }
+
+    private func savePlayer(_ player: Player) {
+        do { try store?.savePlayer(id: player.profile.id, data: player.pose.encoded) } catch { saveProblem = "\(error)" }
+    }
+
+    // MARK: Messages
+
+    private func send(_ message: HostMessage, to player: Player) { player.link.send(message.encoded) }
+
+    private func sendAll(_ message: HostMessage) {
+        let bytes = message.encoded
+        for player in players.values { player.link.send(bytes) }
+    }
+
+    private func sendPoses() {
+        guard players.count > 1 else { return }
+        for player in players.values {
+            send(.playersMoved(players.filter { $0.key != player.number }.mapValues(\.pose)), to: player)
+        }
+    }
+}

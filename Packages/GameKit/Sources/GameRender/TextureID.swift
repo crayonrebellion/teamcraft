@@ -10,6 +10,16 @@ enum TextureID: UInt32, CaseIterable {
     case coalOre, copperOre, ironOre, sparkOre, starglassOre
     case stoneBrick, clayBrick, glass, lantern
     case tallGrass, bluebell, sunpetal, reed, thornbush
+    case amberTuft, silverTuft, needleTuft
+
+    /// The round picture for the leaves that go past the edges of a block.
+    static func tuft(of kind: BlockKind) -> TextureID {
+        switch kind {
+        case .silverLeaves: .silverTuft
+        case .needleLeaves: .needleTuft
+        default: .amberTuft
+        }
+    }
 
     /// The pictures for the top, the sides, and the bottom of a block.
     static func faces(of kind: BlockKind) -> (top: TextureID, side: TextureID, bottom: TextureID) {

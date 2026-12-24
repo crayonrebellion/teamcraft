@@ -41,7 +41,7 @@ public enum Mesher {
         var isOpaque = false
         var isLeaf = false
         var flags: UInt32 = 0
-        var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0
+        var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0, tuft: UInt32 = 0
     }
 
     private static let looks: [Look] = {
@@ -55,7 +55,8 @@ public enum Mesher {
             table[Int(block.kind.rawValue)] = Look(
                 shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15,
                 isLeaf: block.tool == .shears, flags: flags,
-                top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue)
+                top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue,
+                tuft: TextureID.tuft(of: block.kind).rawValue)
         }
         return table
     }()
@@ -238,7 +239,7 @@ public enum Mesher {
                         for face in UInt32(6)...9 {
                             mesh.solid.append(Quad(
                                 place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | flags,
-                                look: own.side, corner0: light, corner1: light, corner2: light, corner3: light))
+                                look: own.isLeaf ? own.tuft : own.side, corner0: light, corner1: light, corner2: light, corner3: light))
                         }
                     }
                 }

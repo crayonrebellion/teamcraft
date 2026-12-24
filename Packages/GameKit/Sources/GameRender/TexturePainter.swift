@@ -129,6 +129,36 @@ struct TexturePainter {
         }
     }
 
+    /// A round group of leaves. No mark goes past the edge of the picture.
+    private mutating func tuft(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
+        func place(_ painter: inout TexturePainter, _ reach: Float) -> (Float, Float) {
+            let a = painter.next() * 2 * .pi, d = painter.next().squareRoot() * reach
+            return (32 + cos(a) * d, 32 + sin(a) * d)
+        }
+        for _ in 0..<34 {
+            let (x, y) = place(&self, 18)
+            dab(x, y, between(5, 7), between(4, 6), angle: next() * 3, Self.hex(shadow), soft: 0.2)
+        }
+        for _ in 0..<95 {
+            let (x, y) = place(&self, 25), r = between(2.5, 5)
+            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+            dab(x, y, r, r * shape, angle: next() * 3.14, color, strength: 0.9, soft: 0.25)
+        }
+    }
+
+    /// Soil with soft layers, as in a river bank.
+    private mutating func layeredSoil() {
+        fill(0x8A5B55)
+        for (row, color) in ([0x9C6A5C, 0x7A4E52, 0xAA7B66, 0x6C464F] as [UInt32]).enumerated() {
+            let y = Float(row) * 16 + 8
+            for step in 0..<22 {
+                let x = Float(step) * 3
+                dab(x, y + sin(x / 64 * 2 * .pi + Float(row)) * 2.5, 4, 5, Self.hex(color), strength: 0.6, soft: 0.7)
+            }
+        }
+        dabs(26, [0xC79A7C, 0x5E3F49], width: 1...2.4, strength: 0.6)
+    }
+
     private mutating func seam(_ colors: [UInt32], glow: Bool) {
         stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
         for _ in 0..<8 {
@@ -164,20 +194,6 @@ struct TexturePainter {
         dabs(90, colors, width: 2...6, strength: 0.25)
     }
 
-    private mutating func hangingEdge(_ colors: [UInt32]) {
-        for x in stride(from: Float(0), to: 64, by: 2.2) {
-            let depth = between(9, 21)
-            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
-            for y in stride(from: Float(0), to: depth, by: 1.5) {
-                dab(x, min(y, 60), 2.6, 2.6, color, strength: 0.85)
-            }
-        }
-        // The lower edge must not get color from the marks that continue past the top.
-        for y in 58..<64 {
-            for x in 0..<64 { pixels[x + y * 64] = pixels[x + (y - 8) * 64] }
-        }
-    }
-
     private mutating func blades(_ count: Int, _ colors: [UInt32], height: ClosedRange<Float>, width: Float,
                                  lean: Float) {
         for _ in 0..<count {
@@ -193,7 +209,6 @@ struct TexturePainter {
 
     private mutating func draw(_ id: TextureID) {
         let greens: [UInt32] = [0x86A35F, 0x789A5C, 0x97B06B, 0x6B8F5E, 0xA9BB74]
-        let browns: [UInt32] = [0x7B5B45, 0x6B4D3D, 0x8C6A50, 0x5E4438]
         let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
         switch id {
         case .stone: stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
@@ -210,23 +225,20 @@ struct TexturePainter {
             fill(0x7A746E)
             dabs(210, [0x968F86, 0x645F5E, 0xA9A093, 0x57585C, 0x877B70], width: 1.8...4.5, shape: 0.75, strength: 0.9)
         case .soil:
-            fill(0x74553F)
-            dabs(120, browns, width: 3...8)
-            dabs(20, [0xA88765], width: 1...2.2, strength: 0.7)
+            layeredSoil()
         case .turfTop:
             fill(0x829F5F)
             dabs(210, greens, width: 2.5...7, shape: 0.35, strength: 0.6)
         case .turfSide:
-            fill(0x74553F)
-            dabs(120, browns, width: 3...8)
-            hangingEdge(greens)
+            fill(0x6F8C5C)
+            dabs(170, greens, width: 3...8, shape: 0.3, angle: 1.2...1.9, strength: 0.6)
+            dabs(30, [0x4F7159], width: 3...7, shape: 0.25, angle: 1.3...1.8, strength: 0.5)
         case .snowTop:
             fill(0xE9F1F4)
             dabs(70, snows, width: 5...12, strength: 0.5)
         case .snowTurfSide:
-            fill(0x74553F)
-            dabs(120, browns, width: 3...8)
-            hangingEdge(snows)
+            fill(0xDDE8EE)
+            dabs(90, snows + [0xBFD3E0], width: 4...10, shape: 0.3, angle: 1.3...1.8, strength: 0.5)
         case .peat:
             fill(0x4B4A3B)
             dabs(130, [0x575A41, 0x3E3D34, 0x65653F, 0x46503E], width: 3...8)
@@ -246,10 +258,13 @@ struct TexturePainter {
         case .amberLog: log(0x7E573C, [0x8E6545, 0x6C4934, 0x9C7450], 0x4B3329)
         case .amberRings: rings(0x6C4934, 0xD9A766, 0xAC7B45)
         case .amberLeaves: leaves(0x9C5F3C, [0xCF9150, 0xDBA863, 0xBC7845, 0xE3BB7C, 0xAE693F], shape: 0.6)
+        case .amberTuft: tuft(0x9C5F3C, [0xCF9150, 0xDBA863, 0xBC7845, 0xE3BB7C], shape: 0.6)
+        case .silverTuft: tuft(0x4A827C, [0x6FAE9F, 0x8CC2AE, 0x5B9A8F, 0xA9D5C0], shape: 0.5)
+        case .needleTuft: tuft(0x34544F, [0x47705F, 0x587F6A, 0x3D6359, 0x6E9478], shape: 0.3)
         case .amberPlanks: planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
         case .silverLog: log(0xC3CBC8, [0xD6DCD7, 0xAFB9B9, 0xE3E6DF], 0x68757A)
         case .silverRings: rings(0xAFB9B9, 0xE8E0CC, 0xBFB49B)
-        case .silverLeaves: leaves(0x3C7D7D, [0x66B2A6, 0x84C7B4, 0x4F9C97, 0xA4D8C2], shape: 0.5)
+        case .silverLeaves: leaves(0x4A827C, [0x6FAE9F, 0x8CC2AE, 0x5B9A8F, 0xA9D5C0], shape: 0.5)
         case .silverPlanks: planks(0xDAD5C3, [0xE6E2D2, 0xC9C4B2, 0xEFEBDD], 0x8E8B80)
         case .needleLog: log(0x5B4540, [0x6B524A, 0x4C3936, 0x776056], 0x33282A)
         case .needleRings: rings(0x4C3936, 0xB58A6A, 0x89624B)

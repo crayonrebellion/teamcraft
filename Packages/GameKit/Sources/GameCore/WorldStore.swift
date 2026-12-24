@@ -62,11 +62,16 @@ public final class WorldStore {
     }
 
     public func column(at position: ColumnPosition, dimension: Int32) throws -> Column? {
+        try columnData(at: position, dimension: dimension).map { try Column(position: position, encoded: $0) }
+    }
+
+    /// The compressed bytes of a saved column.
+    public func columnData(at position: ColumnPosition, dimension: Int32) throws -> [UInt8]? {
         try blob("SELECT data FROM columns WHERE dimension = ?1 AND x = ?2 AND z = ?3") {
             sqlite3_bind_int($0, 1, dimension)
             sqlite3_bind_int($0, 2, position.x)
             sqlite3_bind_int($0, 3, position.z)
-        }.map { try Column(position: position, encoded: $0) }
+        }
     }
 
     /// Saves all columns, or none of them if there is an error.
