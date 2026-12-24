@@ -5,10 +5,10 @@ struct TexturePainter {
     static let size = 64
     typealias Color = SIMD4<Float>
 
-    private(set) var pixels = [Color](repeating: .zero, count: size * size)
+    var pixels = [Color](repeating: .zero, count: size * size)
     private var random: UInt64
 
-    private init(seed: UInt64) { random = seed &* 0x9E37_79B9_7F4A_7C15 }
+    init(seed: UInt64) { random = seed &* 0x9E37_79B9_7F4A_7C15 }
 
     /// The red, green, blue, and alpha bytes of one picture.
     /// In a picture that gives light, a low alpha value shows a bright part.
@@ -22,7 +22,7 @@ struct TexturePainter {
 
     // MARK: Brushes
 
-    private mutating func next() -> Float {
+    mutating func next() -> Float {
         random &+= 0x9E37_79B9_7F4A_7C15
         var z = random
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
@@ -30,18 +30,18 @@ struct TexturePainter {
         return Float((z ^ (z >> 31)) >> 40) / Float(1 << 24)
     }
 
-    private mutating func between(_ low: Float, _ high: Float) -> Float { low + (high - low) * next() }
+    mutating func between(_ low: Float, _ high: Float) -> Float { low + (high - low) * next() }
 
-    private static func hex(_ value: UInt32) -> Color {
+    static func hex(_ value: UInt32) -> Color {
         Color(Float((value >> 16) & 255), Float((value >> 8) & 255), Float(value & 255), 255) / 255
     }
 
-    private mutating func fill(_ value: UInt32) {
+    mutating func fill(_ value: UInt32) {
         pixels = Array(repeating: Self.hex(value), count: pixels.count)
     }
 
     /// Paints one soft oval. The oval continues at the opposite edge, so the picture can repeat.
-    private mutating func dab(_ x: Float, _ y: Float, _ rx: Float, _ ry: Float, angle: Float = 0,
+    mutating func dab(_ x: Float, _ y: Float, _ rx: Float, _ ry: Float, angle: Float = 0,
                               _ color: Color, strength: Float = 1, soft: Float = 0.35) {
         let reach = Int(max(rx, ry)) + 2, c = cos(angle), s = sin(angle)
         for py in (Int(y) - reach)...(Int(y) + reach) {
@@ -61,7 +61,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func dabs(_ count: Int, _ colors: [UInt32], width: ClosedRange<Float>, shape: Float = 0.6,
+    mutating func dabs(_ count: Int, _ colors: [UInt32], width: ClosedRange<Float>, shape: Float = 0.6,
                                angle: ClosedRange<Float> = 0...3.14, strength: Float = 0.55) {
         for _ in 0..<count {
             let r = between(width.lowerBound, width.upperBound)
@@ -71,7 +71,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func line(_ x0: Float, _ y0: Float, _ x1: Float, _ y1: Float, width: Float, _ color: UInt32,
+    mutating func line(_ x0: Float, _ y0: Float, _ x1: Float, _ y1: Float, width: Float, _ color: UInt32,
                                strength: Float = 1) {
         let steps = Int(max(abs(x1 - x0), abs(y1 - y0))) + 1
         for step in 0...steps {
@@ -82,19 +82,19 @@ struct TexturePainter {
 
     // MARK: Pictures
 
-    private mutating func stone(_ base: UInt32, _ colors: [UInt32]) {
+    mutating func stone(_ base: UInt32, _ colors: [UInt32]) {
         fill(base)
         dabs(90, colors, width: 5...13, shape: 0.55, angle: -0.5...0.5)
         dabs(60, colors, width: 1.5...4, shape: 0.7)
     }
 
-    private mutating func log(_ base: UInt32, _ colors: [UInt32], _ dark: UInt32) {
+    mutating func log(_ base: UInt32, _ colors: [UInt32], _ dark: UInt32) {
         fill(base)
         dabs(110, colors, width: 5...14, shape: 0.22, angle: 1.45...1.7, strength: 0.7)
         dabs(16, [dark], width: 4...10, shape: 0.12, angle: 1.45...1.7, strength: 0.8)
     }
 
-    private mutating func rings(_ bark: UInt32, _ light: UInt32, _ dark: UInt32) {
+    mutating func rings(_ bark: UInt32, _ light: UInt32, _ dark: UInt32) {
         fill(bark)
         dab(32, 32, 29, 29, Self.hex(light), soft: 0.1)
         for ring in 1...5 {
@@ -107,7 +107,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func planks(_ base: UInt32, _ colors: [UInt32], _ gap: UInt32) {
+    mutating func planks(_ base: UInt32, _ colors: [UInt32], _ gap: UInt32) {
         fill(base)
         dabs(130, colors, width: 5...16, shape: 0.14, angle: -0.06...0.06, strength: 0.65)
         for row in 0..<3 {
@@ -118,7 +118,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func leaves(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
+    mutating func leaves(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
         for _ in 0..<70 {
             dab(next() * 64, next() * 64, between(5, 9), between(4, 7), angle: next() * 3, Self.hex(shadow), soft: 0.2)
         }
@@ -130,7 +130,7 @@ struct TexturePainter {
     }
 
     /// A round group of leaves. No mark goes past the edge of the picture.
-    private mutating func tuft(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
+    mutating func tuft(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
         func place(_ painter: inout TexturePainter, _ reach: Float) -> (Float, Float) {
             let a = painter.next() * 2 * .pi, d = painter.next().squareRoot() * reach
             return (32 + cos(a) * d, 32 + sin(a) * d)
@@ -147,7 +147,7 @@ struct TexturePainter {
     }
 
     /// Soil with soft layers, as in a river bank.
-    private mutating func layeredSoil() {
+    mutating func layeredSoil() {
         fill(0x8A5B55)
         for (row, color) in ([0x9C6A5C, 0x7A4E52, 0xAA7B66, 0x6C464F] as [UInt32]).enumerated() {
             let y = Float(row) * 16 + 8
@@ -159,7 +159,7 @@ struct TexturePainter {
         dabs(26, [0xC79A7C, 0x5E3F49], width: 1...2.4, strength: 0.6)
     }
 
-    private mutating func seam(_ colors: [UInt32], glow: Bool) {
+    mutating func seam(_ colors: [UInt32], glow: Bool) {
         stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
         for _ in 0..<8 {
             let x = between(8, 56), y = between(8, 56), r = between(3.5, 6.5), a = next() * 3
@@ -176,7 +176,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func bricks(_ gap: UInt32, _ colors: [UInt32]) {
+    mutating func bricks(_ gap: UInt32, _ colors: [UInt32]) {
         fill(gap)
         for row in 0..<4 {
             for part in 0..<2 {
@@ -194,7 +194,7 @@ struct TexturePainter {
         dabs(90, colors, width: 2...6, strength: 0.25)
     }
 
-    private mutating func frame(_ color: UInt32, width: Int) {
+    mutating func frame(_ color: UInt32, width: Int) {
         for i in 0..<64 {
             for edge in 0..<width {
                 let shade: Float = edge == width - 1 ? 0.75 : 1
@@ -204,7 +204,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func blades(_ count: Int, _ colors: [UInt32], height: ClosedRange<Float>, width: Float,
+    mutating func blades(_ count: Int, _ colors: [UInt32], height: ClosedRange<Float>, width: Float,
                                  lean: Float) {
         for _ in 0..<count {
             let x = between(12, 52), h = between(height.lowerBound, height.upperBound), tilt = between(-lean, lean)
@@ -217,7 +217,7 @@ struct TexturePainter {
         }
     }
 
-    private mutating func draw(_ id: TextureID) {
+    mutating func draw(_ id: TextureID) {
         let greens: [UInt32] = [0x86A35F, 0x789A5C, 0x97B06B, 0x6B8F5E, 0xA9BB74]
         let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
         switch id {
@@ -306,6 +306,10 @@ struct TexturePainter {
                     for p in [i + edge * 64, i + (63 - edge) * 64, edge + i * 64, 63 - edge + i * 64] { pixels[p] = color }
                 }
             }
+        case .dimLantern:
+            fill(0x5A6266)
+            dab(32, 32, 22, 22, Self.hex(0x717B7E), soft: 0.9)
+            frame(0x3F4A50, width: 5)
         case .tallGrass: blades(26, greens, height: 20...44, width: 2.2, lean: 12)
         case .bluebell:
             blades(9, greens, height: 14...26, width: 2, lean: 8)

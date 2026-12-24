@@ -84,7 +84,7 @@ struct MenuScreen: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(world.name).font(.system(.headline, design: .rounded))
-                                Text(world.date, format: .dateTime.day().month().hour().minute()).font(.caption).opacity(0.7)
+                                Text("\(world.mode == .survival ? "Survival" : "Creative"), \(world.date, format: .dateTime.day().month().hour().minute())").font(.caption).opacity(0.7)
                             }
                             Spacer()
                             Button("Delete", systemImage: "trash") { worldForTrash = world }
@@ -138,21 +138,34 @@ private struct NewWorldSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var seed = ""
+    @State private var mode = WorldSettings.Mode.survival
+    @State private var isPeaceful = false
+    @State private var keepsItems = true
 
     var body: some View {
         Form {
             TextField("Name", text: $name, prompt: Text("New World"))
             TextField("Seed", text: $seed, prompt: Text("Leave empty for a surprise"))
+            Picker("Type", selection: $mode) {
+                Text("Survival").tag(WorldSettings.Mode.survival)
+                Text("Creative").tag(WorldSettings.Mode.creative)
+            }
+            .pickerStyle(.segmented)
+            if mode == .survival {
+                Toggle("Peaceful, without creatures of the dark", isOn: $isPeaceful)
+                Toggle("Keep items after a rest", isOn: $keepsItems)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("New World")
-        .frame(width: 420, height: 170)
+        .frame(width: 440, height: 300)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Create") {
                     dismiss()
-                    model.createWorld(name: name, seedText: seed, isShared: isShared)
+                    model.createWorld(name: name, seedText: seed, mode: mode, isPeaceful: isPeaceful, keepsItems: keepsItems,
+                                      isShared: isShared)
                 }
             }
         }

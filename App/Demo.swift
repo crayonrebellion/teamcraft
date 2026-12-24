@@ -28,7 +28,7 @@ enum Demo {
             }
             if isHost {
                 let world = folder.appending(path: "demo-\(UUID().uuidString).glimmer")
-                model.open(settings: WorldSettings(name: "Demo", seed: 2026, mode: .creative), file: world,
+                model.open(settings: WorldSettings(name: "Demo", seed: 2026, mode: value("--mode") == "survival" ? .survival : .creative), file: world,
                            isShared: true, port: port, code: "1234")
             } else {
                 try? await Task.sleep(for: .seconds(2))
@@ -47,6 +47,13 @@ enum Demo {
                 return NSApp.terminate(nil)
             }
             report.append("window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)")
+            if let host = session.hosting?.host, !session.isCreative {
+                let gifts: [(Item, UInt16)] = [(.thing(.copperPick), 1), (.block(.lantern), 6), (.thing(.berries), 9), (.block(.amberPlanks), 32),
+                                               (.thing(.cord), 4), (.thing(.stick), 12), (.thing(.copperBar), 7), (.thing(.starglass), 3)]
+                for (item, count) in gifts { await host.give(ItemStack(item, count), to: session.client.number) }
+                await host.edit(Block(.workbench), at: BlockPosition(
+                    x: Int32(session.body.position.x.rounded(.down)) + 3, y: Int32(session.body.position.y), z: Int32(session.body.position.z.rounded(.down))))
+            }
             // The guest walks away from the host, and then they look at each other.
             session.yaw = 0.4
             if !isHost {
@@ -77,8 +84,9 @@ enum Demo {
             report.append("save problem \(session.saveProblem ?? "none")")
             do {
                 try session.savePicture(to: folder.appending(path: "\(playerID)-world.png"))
-                for (name, panel) in [("bar", GameSession.Panel.none), ("pause", .pause), ("blocks", .blocks)] where isHost {
+                for (name, panel) in [("bar", GameSession.Panel.none), ("pause", .pause), ("blocks", .blocks), ("satchel", .satchel)] where isHost {
                     session.panel = panel
+                    if panel == .satchel { try? await Task.sleep(for: .milliseconds(500)) }
                     try savePicture(of: GameOverlay(session: session, leave: {}), to: folder.appending(path: "hud-\(name).png"))
                 }
                 if isHost { try savePicture(of: MenuScreen(model: model), to: folder.appending(path: "menu.png")) }

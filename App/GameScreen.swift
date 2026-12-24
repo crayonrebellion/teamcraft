@@ -31,6 +31,7 @@ struct GameOverlay: View {
                     ChatPanel(session: session)
                     Spacer()
                 }
+                if !session.isCreative { VitalsView(vitals: session.vitals) }
                 BlockBar(session: session)
             }
             .padding(20)
@@ -38,8 +39,10 @@ struct GameOverlay: View {
             switch session.panel {
             case .pause: PausePanel(session: session, leave: leave)
             case .blocks: BlockPanel(session: session)
+            case .satchel: SatchelPanel(session: session)
             case .none, .chat: EmptyView()
             }
+            if let reason = session.faintReason { FaintPanel(session: session, reason: reason) }
             if let problem = session.saveProblem {
                 VStack {
                     Text("The world did not save: \(problem)").padding(12).background(.red.opacity(0.85), in: .capsule)
@@ -81,15 +84,16 @@ private struct BlockBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(BlockDefinition.of(session.slots[session.selectedSlot]).name)
+            Text(session.bar[session.selectedSlot]?.item.name ?? " ")
                 .font(.system(.callout, design: .rounded, weight: .semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.7), radius: 2)
             HStack(spacing: 6) {
-                ForEach(session.slots.indices, id: \.self) { index in
+                ForEach(session.bar.indices, id: \.self) { index in
                     let isSelected = index == session.selectedSlot
-                    BlockPicture(kind: session.slots[index])
-                        .padding(6)
+                    ZStack {
+                        if let stack = session.bar[index] { StackView(stack: stack) }
+                    }
                         .frame(width: 50, height: 50)
                         .background(isSelected ? Color.amber.opacity(0.32) : .white.opacity(0.06), in: .circle)
                         .overlay(Circle().strokeBorder(isSelected ? Color.amber : .clear, lineWidth: 2.5))
@@ -170,9 +174,9 @@ private struct PausePanel: View {
                 row("W A S D", "Move")
                 row("Space, Shift", "Jump or rise, sneak or sink")
                 row("Control", "Run")
-                row("F, or Space two times", "Fly")
-                row("Left click, right click", "Dig, build")
-                row("E, T", "Blocks, chat")
+                if session.isCreative { row("F, or Space two times", "Fly") }
+                row("Left click, right click", "Dig, build or use")
+                row("E, T", session.isCreative ? "Blocks, chat" : "Satchel, chat")
             }
             .font(.callout)
             HStack {

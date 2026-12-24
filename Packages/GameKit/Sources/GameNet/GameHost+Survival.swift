@@ -31,7 +31,7 @@ extension GameHost.Player {
 }
 
 /// Lets the shared rules read the blocks of the host.
-private struct HostBlocks: BlockSource {
+struct HostBlocks: BlockSource {
     let read: (BlockPosition) -> Block?
     func block(x: Int32, y: Int32, z: Int32) -> Block? { read(.init(x: x, y: y, z: z)) }
 }
@@ -57,6 +57,14 @@ extension GameHost {
         setBlock(block, at: position)
         return true
     }
+
+    /// Zero is midnight, and 0.5 is noon.
+    public func setTime(_ time: Double) {
+        settings.timeOfDay = min(max(time, 0), 0.9999)
+        sendAll(.time(Float(settings.timeOfDay)))
+    }
+
+    public func setPeaceful(_ isPeaceful: Bool) { settings.isPeaceful = isPeaceful }
 
     // MARK: Dig
 
@@ -232,7 +240,7 @@ extension GameHost {
     func sendEntities() {
         let all = drops.map { id, drop in
             EntityState(id: id, kind: .drop, detail: drop.stack.item.rawValue, position: drop.position, yaw: 0)
-        }
+        } + creatureStates
         for player in players.values {
             let near = all.filter {
                 let offset = $0.position - player.pose.position

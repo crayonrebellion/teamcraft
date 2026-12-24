@@ -22,7 +22,7 @@ final class GameSession {
         let place: CGPoint
     }
 
-    enum Panel { case none, pause, blocks, chat }
+    enum Panel { case none, pause, blocks, satchel, chat }
 
     // The screen shows these values.
     private(set) var state = GameClient.State.connecting
@@ -31,9 +31,15 @@ final class GameSession {
     private(set) var readyPart = 0.0
     private(set) var framesPerSecond = 0
     private(set) var saveProblem: String?
+    private(set) var satchel = Satchel()
+    private(set) var chest: Satchel?
+    private(set) var vitals = Vitals()
+    private(set) var faintReason: String?
+    private(set) var stations: Set<Station> = [.hands]
+    private(set) var isCreative = true
     var panel = Panel.none { didSet { panelChanged() } }
     var slots: [BlockKind] = [.stoneBrick, .clayBrick, .amberPlanks, .silverPlanks, .glass, .lantern, .amberLog, .turf]
-    var selectedSlot = 0
+    var selectedSlot = 0 { didSet { client.select(slot: selectedSlot) } }
 
     let hosting: Hosting?
     @ObservationIgnored let client: GameClient
@@ -49,6 +55,9 @@ final class GameSession {
     @ObservationIgnored private var isControlDown = false
     @ObservationIgnored private var buttons: Set<Int> = []
     @ObservationIgnored private var nextAction = 0.0
+    @ObservationIgnored private var digging: (position: BlockPosition, start: Double, time: Double, slot: Int)?
+    @ObservationIgnored private var digProgress: Float = 0
+    @ObservationIgnored private var nextStationCheck = 0.0
     @ObservationIgnored private var lastJump = 0.0
     @ObservationIgnored private var scrollTotal = 0.0
     @ObservationIgnored private var isPlaced = false
@@ -104,13 +113,13 @@ final class GameSession {
         static let numbers: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
     }
 
-    var isControlling: Bool { panel == .none && state == .playing }
+    var isControlling: Bool { panel == .none && state == .playing && faintReason == nil }
 
     func keyDown(_ code: UInt16) {
         switch code {
-        case Key.escape: panel = panel == .none ? .pause : .none
-        case Key.e where panel == .none: panel = .blocks
-        case Key.e where panel == .blocks: panel = .none
+        case Key.escape: panel == .none ? (panel = .pause) : closePanel()
+        case Key.e where panel == .none: panel = isCreative ? .blocks : .satchel
+        case Key.e where panel == .blocks || panel == .satchel: closePanel()
         case Key.t where panel == .none, Key.enter where panel == .none: panel = .chat
         case Key.f where panel == .none: if client.isCreative { body.isFlying.toggle() }
         case Key.space where panel == .none:
@@ -155,6 +164,21 @@ final class GameSession {
         selectedSlot = ((selectedSlot - steps.signum()) % slots.count + slots.count) % slots.count
     }
 
+    /// The items in the bar. A creative world has all blocks without a limit.
+    var bar: [ItemStack?] {
+        isCreative ? slots.map { ItemStack(.block($0)) } : Array(satchel.slots.prefix(Satchel.barCount))
+    }
+
+    func closePanel() {
+        if chest != nil { client.closeChest() }
+        panel = .none
+    }
+
+    func wakeUp() {
+        client.wakeUp()
+        view?.captureMouse()
+    }
+
     private func panelChanged() {
         keys = []
         buttons = []
@@ -196,7 +220,8 @@ final class GameSession {
         do {
             try renderer.draw(camera: camera, daylight: Daylight(time: client.timeOfDay), seconds: Float(now - startTime),
                               isUnderwater: isUnderwater(camera), shapes: figures(now, time),
-                              selected: panel == .none ? hit?.position : nil, to: drawable.texture, commands: commands)
+                              selected: panel == .none ? hit?.position : nil, progress: digProgress,
+                              to: drawable.texture, commands: commands)
             commands.present(drawable)
             commands.commit()
         } catch {
@@ -277,29 +302,95 @@ final class GameSession {
         if lastFrame >= nextPose {
             nextPose = lastFrame + 0.05
             client.move(to: PlayerPose(position: body.position, yaw: yaw, pitch: pitch, isSneaking: input.sneak,
-                                       isFlying: body.isFlying))
+                                       isFlying: body.isFlying, isOnGround: body.isOnGround,
+                                       isRunning: input.sprint && input.forward > 0))
         }
     }
 
     private func act(on hit: BlockHit?, _ now: Double) {
-        guard isControlling, !buttons.isEmpty, now >= nextAction, let hit else { return }
-        nextAction = now + 0.22
-        if buttons.contains(0) {
+        guard isControlling, buttons.contains(0) else {
+            digging = nil
+            digProgress = 0
+            if isControlling, !buttons.isEmpty, now >= nextAction {
+                nextAction = now + 0.22
+                if buttons.contains(1) { useOrPlace(hit) }
+                else if let hit { pick(client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind) }
+            }
+            return
+        }
+        if let creature = creature(before: hit?.distance ?? 4.5, now) {
+            digging = nil
+            digProgress = 0
+            if now >= nextAction {
+                nextAction = now + 0.36
+                client.attack(creature)
+            }
+            return
+        }
+        guard let hit, let kind = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind,
+              let time = client.digTime(for: kind) else {
+            digging = nil
+            digProgress = 0
+            return
+        }
+        guard now >= nextAction else { return }
+        if digging?.position != hit.position || digging?.slot != selectedSlot {
+            digging = (hit.position, now, Double(time), selectedSlot)
+            client.startBreak(at: hit.position)
+        }
+        guard let digging else { return }
+        digProgress = time > 0 ? Float(min((now - digging.start) / digging.time, 1)) : 0
+        if now - digging.start >= digging.time {
             client.breakBlock(at: hit.position)
-        } else if buttons.contains(1) {
-            let isPlant = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.definition.shape == .plant
-            let place = isPlant ? hit.position : hit.neighbor
-            let kind = slots[selectedSlot]
-            guard place.isInHeightRange, !(BlockDefinition.of(kind).isSolid && body.overlaps(place)) else { return }
-            client.placeBlock(Block(kind), at: place)
-        } else if buttons.contains(2) {
-            pick(client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind)
+            self.digging = nil
+            digProgress = 0
+            nextAction = now + (isCreative ? 0.22 : 0.08)
+        }
+    }
+
+    /// The nearest creature on the line of the view.
+    private func creature(before limit: Double, _ now: Double) -> UInt32? {
+        let eye = body.eye, line = direction
+        var best: (id: UInt32, distance: Double)?
+        for (id, entity) in client.entities where ![.drop, .spore].contains(entity.state.kind) {
+            let offset = entity.pose(at: now).position + [0, 0.65, 0] - eye
+            let along = (offset * line).sum()
+            guard along > 0, along < min(limit + 0.5, 4.5), along < best?.distance ?? .infinity else { continue }
+            let side = offset - line * along
+            if (side * side).sum() < 0.65 * 0.65 { best = (id, along) }
+        }
+        return best?.id
+    }
+
+    private func useOrPlace(_ hit: BlockHit?) {
+        let held = bar[selectedSlot]
+        if let hit, let kind = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind {
+            if kind == .chest, !isShiftDown {
+                client.openChest(at: hit.position)
+                buttons = []
+                return panel = .satchel
+            }
+            if kind == .dimLantern { return client.use(hit.position) }
+            if let block = held?.item.block {
+                let isPlant = BlockDefinition.of(kind).shape == .plant
+                let place = isPlant ? hit.position : hit.neighbor
+                guard place.isInHeightRange, !(BlockDefinition.of(block).isSolid && body.overlaps(place)) else { return }
+                return client.placeBlock(Block(block), at: place)
+            }
+        }
+        if held?.item.food != nil {
+            nextAction = lastFrame + 0.6
+            client.eat()
         }
     }
 
     /// Puts a block in the bar, or selects it if it is already there.
     func pick(_ kind: BlockKind?) {
         guard let kind, kind != .air else { return }
+        guard isCreative else {
+            if let slot = bar.firstIndex(where: { $0?.item == .block(kind) }) { selectedSlot = slot }
+            return
+        }
         if let slot = slots.firstIndex(of: kind) { selectedSlot = slot } else { slots[selectedSlot] = kind }
     }
 
@@ -357,6 +448,25 @@ final class GameSession {
                 speed: walk.speed, isSneaking: pose.isSneaking, seconds: Float(now - startTime),
                 light: light(at: pose.position + [0, 0.9, 0]))
         }
+        let seconds = Float(now - startTime)
+        for (id, entity) in client.entities {
+            let pose = entity.pose(at: now), light = light(at: pose.position + [0, 0.5, 0])
+            // The number changes the start time, so creatures of one group do not move together.
+            let phase = seconds + Float(id % 17) * 0.37, isHurt = pose.detail == 1
+            switch pose.kind {
+            case .drop:
+                if let item = Item(rawValue: pose.detail) {
+                    shapes += CreatureFigures.drop(item, position: pose.position, seconds: phase, light: light)
+                }
+            case .gloomcap:
+                shapes += CreatureFigures.gloomcap(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
+            case .rattlekin:
+                shapes += CreatureFigures.rattlekin(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
+            case .duskwing:
+                shapes += CreatureFigures.duskwing(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
+            case .spore: shapes += CreatureFigures.spore(position: pose.position, seconds: phase, light: light)
+            }
+        }
         return shapes
     }
 
@@ -369,6 +479,24 @@ final class GameSession {
                            place: CGPoint(x: Double(place.x), y: Double(place.y)))
         }.sorted { $0.id < $1.id }
         if newTags != tags { tags = newTags }
+        if isCreative != client.isCreative { isCreative = client.isCreative }
+        if satchel != client.satchel { satchel = client.satchel }
+        if vitals != client.vitals { vitals = client.vitals }
+        if chest != client.chest?.satchel {
+            chest = client.chest?.satchel
+        }
+        if faintReason != client.faintReason {
+            faintReason = client.faintReason
+            if faintReason != nil {
+                panel = .none
+                view?.releaseMouse()
+            }
+        }
+        if panel == .satchel, now >= nextStationCheck {
+            nextStationCheck = now + 0.3
+            let near = client.stations(near: body.position)
+            if near != stations { stations = near }
+        }
         let lines = client.chat.suffix(panel == .chat ? 12 : 6).filter { panel == .chat || now - $0.time < 9 }
         if lines != chat { chat = lines }
     }

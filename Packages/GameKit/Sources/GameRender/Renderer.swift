@@ -163,7 +163,7 @@ public final class Renderer {
     // MARK: Drawing
 
     public func draw(camera: Camera, daylight: Daylight, seconds: Float, isUnderwater: Bool = false,
-                     shapes: [Shape] = [], selected: BlockPosition? = nil, to output: MTLTexture, commands: MTLCommandBuffer) throws {
+                     shapes: [Shape] = [], selected: BlockPosition? = nil, progress: Float = 0, to output: MTLTexture, commands: MTLCommandBuffer) throws {
         try prepareTargets(width: output.width, height: output.height)
         statistics = Statistics()
         let colors = daylight.colors
@@ -177,7 +177,7 @@ public final class Renderer {
             camera: SIMD4(SIMD3<Float>(camera.position), seconds),
             fog: SIMD4(viewDistance * 0.62, viewDistance * 0.97, isUnderwater ? 1 : 0, 0),
             selected: selected.map {
-                SIMD4(SIMD3<Float>(SIMD3(Double($0.x), Double($0.y), Double($0.z)) - camera.position), 1)
+                SIMD4(SIMD3<Float>(SIMD3(Double($0.x), Double($0.y), Double($0.z)) - camera.position), 1 + progress)
             } ?? .zero)
         let groups = makeShapeGroups(shapes, camera: camera)
 

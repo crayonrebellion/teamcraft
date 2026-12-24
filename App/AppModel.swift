@@ -68,10 +68,12 @@ final class AppModel {
         loadWorlds()
     }
 
-    func createWorld(name: String, seedText: String, isShared: Bool) {
+    func createWorld(name: String, seedText: String, mode: WorldSettings.Mode, isPeaceful: Bool, keepsItems: Bool, isShared: Bool) {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let seed = seedText.isEmpty ? UInt32.random(in: 0...UInt32.max) : UInt32(seedText) ?? Self.seed(from: seedText)
-        let settings = WorldSettings(name: clean.isEmpty ? "New World" : clean, seed: seed, mode: .creative)
+        var settings = WorldSettings(name: clean.isEmpty ? "New World" : clean, seed: seed, mode: mode)
+        settings.isPeaceful = isPeaceful
+        settings.keepsItems = keepsItems
         open(settings: settings, file: Self.worldFolder.appending(path: UUID().uuidString + ".glimmer"), isShared: isShared)
     }
 

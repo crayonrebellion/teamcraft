@@ -195,8 +195,9 @@ fragment float4 blockFragment(BlockVertex in [[stage_in]],
         float3 local = in.relative - u.selected.xyz;
         if (all(local > -0.02) && all(local < 1.02)) {
             float2 edge = abs(fract(in.uv) - 0.5);
-            float rim = smoothstep(0.36, 0.5, max(edge.x, edge.y));
-            result += float3(1.0, 0.72, 0.30) * (0.05 + rim * 0.45) * (0.35 + u.ambientColor.g);
+            float progress = u.selected.w - 1;
+            float rim = smoothstep(0.36 - progress * 0.36, 0.5, max(edge.x, edge.y));
+            result += float3(1.0, 0.72, 0.30) * (0.05 + rim * (0.45 + progress * 0.5)) * (0.35 + u.ambientColor.g);
         }
     }
     return float4(addFog(result, in.relative, u), 1);

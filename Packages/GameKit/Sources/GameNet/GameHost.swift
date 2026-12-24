@@ -25,6 +25,7 @@ public actor GameHost {
         /// The health, energy, and air that the client knows, in half points.
         var sentVitals = SIMD3<Int>(repeating: -1)
         var hadEntities = false
+        var lastAttack = -1000
 
         var heldItem: ItemStack? { satchel.slots[selectedSlot] }
     }
@@ -60,6 +61,8 @@ public actor GameHost {
     private var loading: Set<ColumnPosition> = []
     var stepNumber = 0
     var drops: [UInt32: Drop] = [:]
+    var creatures: [UInt32: Creature] = [:]
+    var spores: [UInt32: Spore] = [:]
     var nextEntity: UInt32 = 1
     /// The chests that are in memory. The host saves a chest when it changes.
     var chests: [BlockPosition: Satchel] = [:]
@@ -133,6 +136,7 @@ public actor GameHost {
         receivePlayers()
         if stepNumber % 3 == 0 {
             stepSurvival(time: 3 / Double(Self.stepsPerSecond))
+            stepCreatures(time: 3 / Double(Self.stepsPerSecond))
             sendPoses()
             sendEntities()
             sendColumns()
@@ -283,6 +287,8 @@ public actor GameHost {
         case .openChest(let position): openChest(position, number)
         case .closeChest: players[number]?.openChest = nil
         case .wakeUp: wakeUp(number)
+        case .attack(let id): attack(id, number)
+        case .use(let position): use(position, number)
         }
     }
 

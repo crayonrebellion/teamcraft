@@ -29,7 +29,8 @@ import GameCore
         }
     }
     #expect(natural.contains(.berryBush))
-    var items: Set<Item> = [], last = -1
+    var items = Set(CreatureKind.allCases.flatMap { $0.drops(random: 0) + $0.drops(random: 0.99) }.map(\.item))
+    var last = -1
     while items.count != last {
         last = items.count
         let tools: [ToolInfo?] = [nil] + items.compactMap(\.tool)

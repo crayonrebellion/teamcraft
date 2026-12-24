@@ -9,6 +9,7 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case woodShovel, stoneShovel, copperShovel, ironShovel, starglassShovel
     case woodBlade, stoneBlade, copperBlade, ironBlade, starglassBlade
     case shears
+    case capSlice, roastedCap, duskDust
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -64,6 +65,8 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
     public var food: Float? {
         switch thing {
         case .berries: 3
+        case .capSlice: 1
+        case .roastedCap: 7
         default: nil
         }
     }
@@ -83,6 +86,9 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         case .ironLump: return "Iron Lump"
         case .ironBar: return "Iron Bar"
         case .sparkDust: return "Spark Dust"
+        case .capSlice: return "Cap Slice"
+        case .roastedCap: return "Roasted Cap"
+        case .duskDust: return "Dusk Dust"
         default: return "\(thing)".prefix(1).uppercased() + "\(thing)".dropFirst()
         }
     }
@@ -123,6 +129,7 @@ public enum Mining {
         switch kind {
         case .air, .water, .rootstone, .glass, .ice, .thornbush: return []
         case .stone: return [ItemStack(.block(.rubble))]
+        case .dimLantern: return [ItemStack(.block(.lantern))]
         case .turf, .snowTurf: return [ItemStack(.block(.soil))]
         case .clay: return some(.clayLump, 3, 4)
         case .coalOre: return some(.coal, 1, 3)

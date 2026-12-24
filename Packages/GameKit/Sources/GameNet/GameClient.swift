@@ -279,6 +279,8 @@ public final class GameClient: BlockSource {
     public func make(_ recipe: Recipe) { send(.make(recipe: recipe.id)) }
     public func eat() { send(.eat) }
     public func openChest(at position: BlockPosition) { send(.openChest(position)) }
+    public func attack(_ id: UInt32) { send(.attack(id)) }
+    public func use(_ position: BlockPosition) { send(.use(position)) }
     public func wakeUp() { send(.wakeUp) }
 
     public func closeChest() {

@@ -188,3 +188,48 @@ private final class TestGame {
     #expect(mia.chest?.satchel.slots[3] == ItemStack(.thing(.starglass), 5))
     #expect(mia.entities.values.contains { $0.state.detail == Item.thing(.starglass).rawValue })
 }
+
+@Test func creaturesHurtPlayersAndLeaveItems() async throws {
+    let game = try TestGame(), mia = try await game.join("Mia")
+    await game.host.setTime(0.95)
+    for y in Int32(0)...3 { for x in Int32(-5)...5 { for z in Int32(-5)...5 { _ = await game.host.edit(.air, at: .init(
+        x: Int32(game.place.x.rounded(.down)) + x, y: Int32(game.place.y) + y, z: Int32(game.place.z.rounded(.down)) + z)) } } }
+    let id = await game.host.spawn(.rattlekin, at: game.place + [3, 0, 0])
+    await game.step(240)
+    #expect(mia.vitals.health < 20)
+    #expect(mia.entities[id]?.state.kind == .rattlekin)
+    await game.host.give(ItemStack(.thing(.ironBlade)), to: mia.number)
+    for _ in 0..<12 {
+        mia.attack(id)
+        await game.step(20)
+    }
+    #expect(mia.entities[id] == nil)
+    let twigs = mia.satchel.count(of: .thing(.stick)) + mia.satchel.count(of: .thing(.fiber))
+    let onGround = mia.entities.values.contains { $0.state.kind == .drop }
+    #expect(twigs > 0 || onGround)
+}
+
+@Test func duskwingPutsOutALanternAndAPlayerLightsItAgain() async throws {
+    let game = try TestGame(), mia = try await game.join("Mia")
+    await game.host.setTime(0.95)
+    let lamp = await game.block(2, 5, 0, .lantern)
+    _ = await game.host.spawn(.duskwing, at: game.place + [5, 6, 1])
+    var steps = 0
+    while mia.block(x: lamp.x, y: lamp.y, z: lamp.z)?.kind == .lantern, steps < 1200 {
+        await game.step(10)
+        steps += 10
+    }
+    #expect(mia.block(x: lamp.x, y: lamp.y, z: lamp.z)?.kind == .dimLantern)
+    mia.move(to: PlayerPose(position: game.place + [0, 3, 0]))
+    mia.use(lamp)
+    await game.step(3)
+    #expect(await game.host.column(at: lamp.column)?[lamp.localX, Int(lamp.y), lamp.localZ].kind == .lantern)
+}
+
+@Test func peacefulWorldHasNoCreatures() async throws {
+    let game = try TestGame(), mia = try await game.join("Mia")
+    await game.host.setPeaceful(true)
+    _ = await game.host.spawn(.gloomcap, at: game.place + [3, 0, 0])
+    await game.step(6)
+    #expect(mia.entities.isEmpty)
+}

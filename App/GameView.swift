@@ -69,7 +69,7 @@ final class GameView: MTKView, MTKViewDelegate {
     }
 
     private func press(_ button: Int) {
-        if !isCaptured, session.panel == .none { captureMouse() } else { session.buttonDown(button) }
+        if !isCaptured, session.isControlling { captureMouse() } else { session.buttonDown(button) }
     }
 
     private func turn(_ event: NSEvent) {

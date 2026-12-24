@@ -1,0 +1,274 @@
+import Foundation
+import GameCore
+
+struct Creature {
+    var kind: CreatureKind
+    var body: PlayerBody
+    var yaw: Float = 0
+    var health: Float
+    /// The seconds until the next attack or the next decision.
+    var attackDelay = 1.0
+    var thinkDelay = 0.0
+    var hurtTime = 0.0
+    var timeInSunlight = 0.0
+    var input = MoveInput()
+    var goal: BlockPosition?
+}
+
+struct Spore {
+    var position: SIMD3<Double>
+    var velocity: SIMD3<Double>
+    var age = 0.0
+}
+
+private func length(_ v: SIMD3<Double>) -> Double { (v * v).sum().squareRoot() }
+
+private func cell(_ p: SIMD3<Double>) -> BlockPosition {
+    BlockPosition(x: Int32(p.x.rounded(.down)), y: Int32(p.y.rounded(.down)), z: Int32(p.z.rounded(.down)))
+}
+
+extension GameHost {
+    private static let creaturesPerPlayer = 6
+
+    var isNight: Bool { settings.timeOfDay > 0.79 || settings.timeOfDay < 0.21 }
+
+    /// Puts one creature in the world.
+    @discardableResult
+    public func spawn(_ kind: CreatureKind, at position: SIMD3<Double>) -> UInt32 {
+        let id = nextEntity
+        nextEntity &+= 1
+        var body = PlayerBody(position: position)
+        body.isFlying = kind == .duskwing
+        creatures[id] = Creature(kind: kind, body: body, health: kind.health)
+        return id
+    }
+
+    func stepCreatures(time: Double) {
+        guard settings.mode == .survival, !settings.isPeaceful else {
+            creatures = [:]
+            spores = [:]
+            return
+        }
+        if stepNumber % (3 * 40) == 0 { for number in players.keys.sorted() { trySpawn(near: number) } }
+        for id in creatures.keys.sorted() {
+            guard var creature = creatures[id] else { continue }
+            let isKept = step(&creature, time)
+            creatures[id] = isKept ? creature : nil
+        }
+        stepSpores(time)
+    }
+
+    // MARK: Start
+
+    private func trySpawn(near number: UInt16) {
+        guard let player = players[number], player.vitals.isAlive else { return }
+        let near = creatures.values.count { length($0.body.position - player.pose.position) < 64 }
+        guard near < Self.creaturesPerPlayer else { return }
+        let angle = Double.random(in: 0..<(2 * .pi)), distance = Double.random(in: 18...38)
+        let x = player.pose.position.x + cos(angle) * distance, z = player.pose.position.z + sin(angle) * distance
+        let start = Int32(player.pose.position.y) + .random(in: -8...10)
+        guard let place = openPlace(x: Int32(x.rounded(.down)), y: start, z: Int32(z.rounded(.down))) else { return }
+        let isOutside = isOpenToSky(place)
+        guard !isOutside || isNight, !hasLight(near: place) else { return }
+        // No creature starts next to a player.
+        let point = SIMD3(Double(place.x) + 0.5, Double(place.y), Double(place.z) + 0.5)
+        guard !players.values.contains(where: { length($0.pose.position - point) < 14 }) else { return }
+        switch Int.random(in: 0..<10) {
+        case 0..<4: spawn(.gloomcap, at: point)
+        case 4..<8: for step in 0..<3 { spawn(.rattlekin, at: point + [0, Double(step) * 0.01, 0]) }
+        default: if isOutside { spawn(.duskwing, at: point + [0, 2, 0]) } else { spawn(.gloomcap, at: point) }
+        }
+    }
+
+    private func openPlace(x: Int32, y: Int32, z: Int32) -> BlockPosition? {
+        for level in stride(from: y + 12, to: y - 12, by: -1) {
+            guard let floor = block(at: .init(x: x, y: level - 1, z: z)), let feet = block(at: .init(x: x, y: level, z: z)),
+                  let head = block(at: .init(x: x, y: level + 1, z: z)) else { continue }
+            let isDry = feet.definition.shape != .fluid && floor.definition.shape != .fluid
+            if floor.definition.isSolid, !feet.definition.isSolid, !head.definition.isSolid, isDry {
+                return .init(x: x, y: level, z: z)
+            }
+        }
+        return nil
+    }
+
+    private func isOpenToSky(_ p: BlockPosition) -> Bool {
+        guard let column = column(at: p.column) else { return false }
+        return column.surfaceHeight(x: p.localX, z: p.localZ) <= Int(p.y) + 1
+    }
+
+    private func hasLight(near p: BlockPosition) -> Bool {
+        find(near: p, across: 9, up: 6) { $0.definition.light.max() >= 9 } != nil
+    }
+
+    private func find(near p: BlockPosition, across: Int32, up: Int32, _ isCorrect: (Block) -> Bool) -> BlockPosition? {
+        var best: BlockPosition?, bestDistance = Int32.max
+        for y in -up...up {
+            for z in -across...across {
+                for x in -across...across {
+                    let place = BlockPosition(x: p.x + x, y: p.y + y, z: p.z + z), distance = x * x + y * y + z * z
+                    if distance < bestDistance, let block = block(at: place), !block.isAir, isCorrect(block) {
+                        (best, bestDistance) = (place, distance)
+                    }
+                }
+            }
+        }
+        return best
+    }
+
+    // MARK: Action
+
+    /// Returns false when the creature goes away.
+    private func step(_ creature: inout Creature, _ time: Double) -> Bool {
+        let position = creature.body.position
+        let target = players.values.filter { $0.vitals.isAlive }
+            .min { length($0.pose.position - position) < length($1.pose.position - position) }
+        guard let target, creature.health > 0, position.y > 0 else { return false }
+        let offset = target.pose.position - position, distance = length(offset)
+        if distance > 72 { return false }
+        if !isNight, isOpenToSky(cell(position)) {
+            creature.timeInSunlight += time
+            if creature.timeInSunlight > 5 { return false }
+        }
+        creature.attackDelay -= time
+        creature.thinkDelay -= time
+        creature.hurtTime = max(creature.hurtTime - time, 0)
+        let toTarget = Float(atan2(offset.x, -offset.z))
+
+        switch creature.kind {
+        case .gloomcap:
+            if distance < 14 {
+                creature.yaw = toTarget
+                creature.input.forward = distance > 9 ? 0.4 : distance < 5 ? -0.45 : 0
+                if creature.attackDelay <= 0, canSee(from: position + [0, 1, 0], to: target.pose.position + [0, 1, 0]) {
+                    creature.attackDelay = 2.6
+                    throwSpore(from: position + [0, 1.2, 0], to: target.pose.position + [0, 0.9, 0])
+                }
+            } else {
+                walkAround(&creature)
+            }
+        case .rattlekin:
+            if distance < 16 {
+                creature.yaw = toTarget + Float(sin(Double(stepNumber) / 40 + position.x)) * 0.35
+                creature.input.forward = distance > 1 ? 0.72 : 0
+                if distance < 1.5, creature.attackDelay <= 0 {
+                    creature.attackDelay = 1.1
+                    hurt(target.number, 1.5, "The rattlekin were too many.")
+                }
+            } else {
+                walkAround(&creature)
+            }
+        case .duskwing: fly(&creature)
+        }
+
+        let blocks = HostBlocks { self.block(at: $0) }
+        for _ in 0..<3 {
+            creature.body.step(creature.input, yaw: creature.yaw, world: blocks, time: time / 3)
+        }
+        return true
+    }
+
+    private func walkAround(_ creature: inout Creature) {
+        guard creature.thinkDelay <= 0 else { return }
+        creature.thinkDelay = .random(in: 1.5...4)
+        creature.yaw = .random(in: -.pi ... .pi)
+        creature.input.forward = Bool.random() ? 0.3 : 0
+    }
+
+    private func fly(_ creature: inout Creature) {
+        let position = creature.body.position
+        creature.body.isFlying = true
+        if creature.thinkDelay <= 0 {
+            creature.thinkDelay = 1.2
+            creature.goal = find(near: cell(position), across: 14, up: 8) { $0.kind == .lantern }
+            if creature.goal == nil { creature.yaw += .random(in: -1.2...1.2) }
+        }
+        var height = 0.0
+        if let goal = creature.goal {
+            let offset = SIMD3(Double(goal.x) + 0.5, Double(goal.y) + 0.5, Double(goal.z) + 0.5) - position
+            creature.yaw = Float(atan2(offset.x, -offset.z))
+            height = offset.y
+            if length(offset) < 1.9 {
+                if block(at: goal)?.kind == .lantern { setBlock(Block(.dimLantern), at: goal) }
+                creature.goal = nil
+            }
+        } else {
+            let below = cell(position - [0, 3, 0])
+            height = block(at: below)?.isAir == true ? -1 : 1
+        }
+        creature.input.forward = 0.32
+        creature.input.jump = height > 0.3
+        creature.input.sneak = height < -0.3
+    }
+
+    private func canSee(from a: SIMD3<Double>, to b: SIMD3<Double>) -> Bool {
+        let offset = b - a, distance = length(offset)
+        guard distance > 0.1 else { return true }
+        return HostBlocks { self.block(at: $0) }.firstBlock(from: a, direction: offset / distance, reach: distance) == nil
+    }
+
+    // MARK: Attack
+
+    private func throwSpore(from start: SIMD3<Double>, to end: SIMD3<Double>) {
+        let offset = end - start, time = max(length(offset) / 9, 0.1)
+        spores[nextEntity] = Spore(position: start, velocity: offset / time + [0, 3 * time, 0])
+        nextEntity &+= 1
+    }
+
+    private func stepSpores(_ time: Double) {
+        for (id, var spore) in spores {
+            spore.age += time
+            spore.velocity.y -= 6 * time
+            spore.position += spore.velocity * time
+            let hitPlayer = players.values.first {
+                $0.vitals.isAlive && length($0.pose.position + [0, 0.9, 0] - spore.position) < 0.85
+            }
+            if let hitPlayer { hurt(hitPlayer.number, 2, "The spores made you sleepy.") }
+            let isStopped = block(at: cell(spore.position))?.definition.isSolid ?? true
+            spores[id] = hitPlayer != nil || isStopped || spore.age > 5 ? nil : spore
+        }
+    }
+
+    func attack(_ id: UInt32, _ number: UInt16) {
+        guard let player = players[number], player.vitals.isAlive, var creature = creatures[id],
+              stepNumber - player.lastAttack >= 18 else { return }
+        let offset = creature.body.position - player.pose.position, distance = length(offset)
+        guard distance < 5 else { return }
+        players[number]!.lastAttack = stepNumber
+        creature.health -= player.heldItem?.item.tool?.damage ?? 1.5
+        creature.hurtTime = 0.3
+        creature.body.velocity += offset / max(distance, 0.5) * [9, 0, 9] + [0, 4.5, 0]
+        if player.heldItem?.item.tool != nil {
+            _ = players[number]!.satchel.useTool(at: player.selectedSlot)
+            sendSatchel(number)
+        }
+        creatures[id] = creature.health > 0 ? creature : nil
+        if creature.health <= 0 {
+            for stack in creature.kind.drops(random: .random(in: 0..<1)) {
+                addDrop(stack, at: creature.body.position + [0, 0.5, 0])
+            }
+        }
+    }
+
+    /// Uses a block that the player looks at.
+    func use(_ position: BlockPosition, _ number: UInt16) {
+        guard let player = players[number], player.vitals.isAlive, canReach(position, player) else { return }
+        switch block(at: position)?.kind {
+        case .chest: openChest(position, number)
+        case .dimLantern: setBlock(Block(.lantern), at: position)
+        default: break
+        }
+    }
+
+    var creatureStates: [EntityState] {
+        creatures.map { id, creature in
+            let kind: EntityKind = switch creature.kind {
+            case .gloomcap: .gloomcap
+            case .rattlekin: .rattlekin
+            case .duskwing: .duskwing
+            }
+            return EntityState(id: id, kind: kind, detail: creature.hurtTime > 0 ? 1 : 0, position: creature.body.position,
+                               yaw: creature.yaw)
+        } + spores.map { EntityState(id: $0.key, kind: .spore, detail: 0, position: $0.value.position, yaw: 0) }
+    }
+}

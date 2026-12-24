@@ -12,6 +12,7 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case stoneBrick, clayBrick, glass, lantern
     case tallGrass, bluebell, sunpetal, reed, thornbush
     case workbench, kiln, chest, berryBush
+    case dimLantern
 }
 
 public enum BlockShape: UInt8, Sendable {
@@ -127,6 +128,7 @@ public struct BlockDefinition: Sendable {
         case .kiln: .init(kind, "Kiln", light: [9, 5, 2], hardness: 6, tool: .pick, tier: 1)
         case .chest: .init(kind, "Chest", hardness: 2.5, tool: .axe)
         case .berryBush: plant(kind, "Berry Bush")
+        case .dimLantern: .init(kind, "Dim Lantern", opacity: 0, hardness: 0.6)
         }
     }
 }

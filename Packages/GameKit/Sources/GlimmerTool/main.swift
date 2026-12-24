@@ -79,9 +79,31 @@ func snapshot() throws {
     let light = Daylight(time: Float(number("time", 0.42)))
     let width = Int(number("width", 1280)), height = Int(number("height", 720))
     let isUnderwater = option("underwater") == "yes"
-    try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater,
+    var shapes: [Shape] = []
+    if option("figures") == "yes" {
+        // One figure of each type stands on the ground in front of the camera.
+        let forward = SIMD3<Double>(Double(sin(camera.yaw)), 0, -Double(cos(camera.yaw)))
+        let right = SIMD3<Double>(-forward.z, 0, forward.x), light = SIMD4<Float>(1, 0, 0, 0)
+        for index in 0..<5 {
+            var p = camera.position + forward * 4.2 + right * (Double(index) - 2) * 1.35
+            p.y = Double(generator.surface(x: Int32(p.x.rounded(.down)), z: Int32(p.z.rounded(.down))).height)
+            let yaw = camera.yaw + .pi + 0.25
+            switch index {
+            case 0: shapes += CreatureFigures.gloomcap(position: p, yaw: yaw, seconds: 1, isHurt: false, light: light)
+            case 1: shapes += CreatureFigures.rattlekin(position: p, yaw: yaw, seconds: 1.2, isHurt: false, light: light)
+            case 2: shapes += Explorer.shapes(position: p, yaw: yaw, pitch: 0, color: 1, walk: 1, speed: 3, isSneaking: false,
+                                              seconds: 1, light: light)
+            case 3: shapes += CreatureFigures.duskwing(position: p + [0, 0.5, 0], yaw: yaw, seconds: 1.05, isHurt: false, light: light)
+            default:
+                shapes += CreatureFigures.drop(.thing(.berries), position: p, seconds: 1, light: light)
+                shapes += CreatureFigures.drop(.block(.amberPlanks), position: p + right * 0.6, seconds: 1, light: light)
+                shapes += CreatureFigures.spore(position: p + [0, 1.2, 0], seconds: 1, light: light)
+            }
+        }
+    }
+    try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater, shapes: shapes,
                               width: width, height: height, to: url)
-    let gpu = try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater,
+    let gpu = try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater, shapes: shapes,
                                         width: width, height: height, to: url)
     print("biome \(ground.biome), position \(Int(x)) \(Int(y)) \(Int(z))")
     print("terrain \(terrainTime) for \(side * side) columns")
