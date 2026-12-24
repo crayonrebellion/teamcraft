@@ -9,6 +9,7 @@ public enum ItemIcon {
         guard let thing = item.thing else { return nil }
         var painter = TexturePainter(seed: UInt64(thing.rawValue) + 500)
         painter.draw(thing)
+        painter.makePixels(4, isCutout: true)
         let bytes = painter.pixels.flatMap { color in
             [color.x * color.w, color.y * color.w, color.z * color.w, color.w].map { UInt8(min(max($0, 0), 1) * 255) }
         }
@@ -17,7 +18,7 @@ public enum ItemIcon {
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
                        space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
     /// The main color of an item in linear light. Items on the ground use it.

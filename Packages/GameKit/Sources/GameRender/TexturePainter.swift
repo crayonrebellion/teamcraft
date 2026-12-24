@@ -1,6 +1,7 @@
 import Foundation
+import GameCore
 
-/// Paints all block pictures with soft brush marks. The game does not load picture files.
+/// Paints all block pictures with brush marks, and then changes them into large square pixels. The game does not load picture files.
 struct TexturePainter {
     static let size = 64
     typealias Color = SIMD4<Float>
@@ -15,8 +16,32 @@ struct TexturePainter {
     static func paint(_ id: TextureID) -> [UInt8] {
         var painter = TexturePainter(seed: UInt64(id.rawValue) + 11)
         painter.draw(id)
+        painter.makePixels(4, isCutout: cutouts.contains(id))
         return painter.pixels.flatMap { color in
             (0..<4).map { UInt8(min(max(color[$0], 0), 1) * 255) }
+        }
+    }
+
+    /// The pictures with fully clear parts.
+    private static let cutouts: Set<TextureID> = Set(BlockDefinition.all.filter {
+        $0.shape == .plant || $0.tool == .shears || $0.kind == .glass
+    }.map { TextureID.faces(of: $0.kind).side } + [.grain0, .grain1, .grain2, .grain3])
+
+    /// Gives each square of pixels one color.
+    mutating func makePixels(_ count: Int, isCutout: Bool) {
+        for y in stride(from: 0, to: Self.size, by: count) {
+            for x in stride(from: 0, to: Self.size, by: count) {
+                var total = Color.zero, alpha: Float = 0
+                let cells = (0..<(count * count)).map { x + $0 % count + (y + $0 / count) * Self.size }
+                for i in cells {
+                    let weight = isCutout ? pixels[i].w : 1
+                    total += pixels[i] * weight
+                    alpha += weight
+                }
+                var color = alpha > 0 ? total / alpha : .zero
+                if isCutout { color.w = alpha / Float(cells.count) > 0.4 ? 1 : 0 }
+                for i in cells { pixels[i] = color }
+            }
         }
     }
 
@@ -96,14 +121,42 @@ struct TexturePainter {
 
     mutating func rings(_ bark: UInt32, _ light: UInt32, _ dark: UInt32) {
         fill(bark)
-        dab(32, 32, 29, 29, Self.hex(light), soft: 0.1)
-        for ring in 1...5 {
-            let radius = Float(ring) * 5
-            for step in 0..<80 {
-                let a = Float(step) / 80 * 2 * .pi
-                let wave = radius + sin(a * 3 + Float(ring)) * 0.8
-                dab(32 + cos(a) * wave, 32 + sin(a) * wave, 1.4, 1.4, Self.hex(dark), strength: 0.45)
+        square(5, 5, 59, 59, light)
+        // The rings are square, as the trunk is.
+        for ring in 0..<3 {
+            let low = 10 + Float(ring) * 8, high = 64 - low
+            square(low, low, high, high, dark, strength: 0.55)
+            square(low + 4, low + 4, high - 4, high - 4, light)
+        }
+        dabs(30, [dark, light], width: 2...5, strength: 0.25)
+    }
+
+    /// Paints a rectangle with hard edges.
+    mutating func square(_ x0: Float, _ y0: Float, _ x1: Float, _ y1: Float, _ color: UInt32, strength: Float = 1) {
+        for y in Int(y0)..<Int(y1) {
+            for x in Int(x0)..<Int(x1) {
+                let i = x + y * Self.size, alpha = pixels[i].w
+                pixels[i] += (Self.hex(color) - pixels[i]) * strength
+                pixels[i].w = max(alpha, strength)
             }
+        }
+    }
+
+    mutating func door(_ base: UInt32, _ dark: UInt32, _ light: UInt32, isUpper: Bool) {
+        fill(base)
+        dabs(70, [light, base, dark], width: 4...12, shape: 0.15, angle: 1.5...1.64, strength: 0.25)
+        for x in [Float(1), 62] { line(x, 0, x, 63, width: 2, dark) }
+        line(0, isUpper ? 1 : 62, 63, isUpper ? 1 : 62, width: 2.4, dark)
+        if isUpper {
+            // A window makes the top half different from the bottom half.
+            square(12, 12, 52, 48, dark)
+            square(16, 16, 48, 44, 0x6FA9B5)
+            square(16, 16, 28, 24, 0xBFE6E6)
+            square(30, 16, 34, 44, dark)
+        } else {
+            for y in [Float(14), 46] { line(12, y, 52, y, width: 2, dark, strength: 0.8) }
+            for x in [Float(12), 52] { line(x, 14, x, 46, width: 2, dark, strength: 0.8) }
+            dab(55, 6, 4, 4, Self.hex(0xF2B04A), soft: 0.2)
         }
     }
 
@@ -126,23 +179,6 @@ struct TexturePainter {
             let r = between(2.5, 5.5)
             let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
             dab(next() * 64, next() * 64, r, r * shape, angle: next() * 3.14, color, strength: 0.9, soft: 0.25)
-        }
-    }
-
-    /// A round group of leaves. No mark goes past the edge of the picture.
-    mutating func tuft(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
-        func place(_ painter: inout TexturePainter, _ reach: Float) -> (Float, Float) {
-            let a = painter.next() * 2 * .pi, d = painter.next().squareRoot() * reach
-            return (32 + cos(a) * d, 32 + sin(a) * d)
-        }
-        for _ in 0..<34 {
-            let (x, y) = place(&self, 18)
-            dab(x, y, between(5, 7), between(4, 6), angle: next() * 3, Self.hex(shadow), soft: 0.2)
-        }
-        for _ in 0..<95 {
-            let (x, y) = place(&self, 25), r = between(2.5, 5)
-            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
-            dab(x, y, r, r * shape, angle: next() * 3.14, color, strength: 0.9, soft: 0.25)
         }
     }
 
@@ -268,9 +304,6 @@ struct TexturePainter {
         case .amberLog: log(0x7E573C, [0x8E6545, 0x6C4934, 0x9C7450], 0x4B3329)
         case .amberRings: rings(0x6C4934, 0xD9A766, 0xAC7B45)
         case .amberLeaves: leaves(0x9C5F3C, [0xCF9150, 0xDBA863, 0xBC7845, 0xE3BB7C, 0xAE693F], shape: 0.6)
-        case .amberTuft: tuft(0x9C5F3C, [0xCF9150, 0xDBA863, 0xBC7845, 0xE3BB7C], shape: 0.6)
-        case .silverTuft: tuft(0x4A827C, [0x6FAE9F, 0x8CC2AE, 0x5B9A8F, 0xA9D5C0], shape: 0.5)
-        case .needleTuft: tuft(0x34544F, [0x47705F, 0x587F6A, 0x3D6359, 0x6E9478], shape: 0.3)
         case .amberPlanks: planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
         case .silverLog: log(0xC3CBC8, [0xD6DCD7, 0xAFB9B9, 0xE3E6DF], 0x68757A)
         case .silverRings: rings(0xAFB9B9, 0xE8E0CC, 0xBFB49B)
@@ -335,6 +368,51 @@ struct TexturePainter {
             dabs(60, [0x478E94, 0x36727A], width: 4...10, strength: 0.5)
             for row in [Float(20), 32, 44] { line(0, row, 63, row, width: 2, 0xF2B04A) }
             for y in 0..<14 { for x in 0..<64 { pixels[x + y * 64] = Self.hex(y > 11 ? 0xD9C7B2 : 0xEFE3CF) } }
+        case .amberDoorLow, .amberDoorHigh: door(0xCF9A5B, 0x7E5735, 0xE3B679, isUpper: id == .amberDoorHigh)
+        case .silverDoorLow, .silverDoorHigh: door(0xDAD5C3, 0x8E8B80, 0xEFEBDD, isUpper: id == .silverDoorHigh)
+        case .needleDoorLow, .needleDoorHigh: door(0x94694F, 0x4F382F, 0xB18666, isUpper: id == .needleDoorHigh)
+        case .ironDoorLow, .ironDoorHigh: door(0xA9B0B4, 0x5C666E, 0xD3D9DB, isUpper: id == .ironDoorHigh)
+        case .sparkDark:
+            fill(0x7A4B36)
+            dabs(50, [0x8E5A40, 0x643B2C], width: 3...8, strength: 0.6)
+        case .sparkLit:
+            fill(0x3FD0D6)
+            dabs(50, [0x9CF6EE, 0x2FB3C4, 0xD6FFFA], width: 3...8, strength: 0.6)
+            for i in pixels.indices { pixels[i].w = 0.45 }
+        case .metal:
+            fill(0xB4774E)
+            dabs(60, [0xC98B5E, 0x9C6341, 0xDBA277], width: 3...9, shape: 0.4, strength: 0.6)
+        case .lampDark, .lampLit:
+            let isLit = id == .lampLit
+            fill(0x3D4653)
+            // Four square lenses are in a dark frame.
+            for (x, y) in [(Float(8), Float(8)), (36, 8), (8, 36), (36, 36)] {
+                square(x, y, x + 20, y + 20, isLit ? 0x8FF0EE : 0x6C8791)
+                square(x + 4, y + 4, x + 16, y + 16, isLit ? 0xE9FFFA : 0x86A3A9)
+                guard isLit else { continue }
+                for py in Int(y)..<Int(y + 20) { for px in Int(x)..<Int(x + 20) { pixels[px + py * 64].w = 0.55 } }
+            }
+        case .notGate, .andGate, .timer:
+            bricks(0x596167, [0x8A918F, 0x7D8588, 0x969C97])
+            // The arrow shows the direction of the output.
+            line(32, 54, 32, 14, width: 2.6, 0x7A4B36)
+            if id == .andGate { line(8, 32, 56, 32, width: 2.6, 0x7A4B36) }
+            line(32, 8, 22, 20, width: 2.6, 0xF2B04A)
+            line(32, 8, 42, 20, width: 2.6, 0xF2B04A)
+        case .pusherSide:
+            planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
+            line(0, 3, 63, 3, width: 3, 0x5C666E)
+            line(0, 60, 63, 60, width: 3, 0x5C666E)
+        case .pusherFront, .pullerFront:
+            planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
+            for i in [Float(4), 59] {
+                line(i, 4, i, 59, width: 2.6, 0x5C666E)
+                line(4, i, 59, i, width: 2.6, 0x5C666E)
+            }
+            if id == .pullerFront {
+                square(16, 16, 48, 48, 0x4B8F86)
+                square(20, 20, 32, 28, 0x9ADCCB)
+            }
         case .tallGrass: blades(26, greens, height: 20...44, width: 2.2, lean: 12)
         case .bluebell:
             blades(9, greens, height: 14...26, width: 2, lean: 8)

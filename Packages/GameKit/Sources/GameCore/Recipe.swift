@@ -81,6 +81,32 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.thing(.omelet), at: .kiln, thing(.egg, 1), thing(.capSlice, 1))
         add(.thing(.berryTart), at: .kiln, thing(.grain, 2), thing(.berries, 3), thing(.egg, 1))
         add(.thing(.grilledFin), at: .kiln, thing(.glimmerfin, 1), thing(.stick, 1))
+
+        let materials: [BlockKind] = [.stone, .rubble, .stoneBrick, .clayBrick, .sandstone, .amberPlanks, .silverPlanks, .needlePlanks]
+        for (i, material) in materials.enumerated() {
+            for (form, count) in [UInt16(2), 1, 1].enumerated() {
+                let kind = BlockKind(rawValue: BlockKind.stoneSlab.rawValue + UInt16(form * materials.count + i))!
+                add(.block(kind), count, at: .workbench, block(material, 1))
+            }
+        }
+        let woods: [(BlockKind, BlockKind, BlockKind)] = [(.amberPlanks, .amberDoor, .amberFence), (.silverPlanks, .silverDoor, .silverFence),
+                                                          (.needlePlanks, .needleDoor, .needleFence)]
+        for (wood, door, fence) in woods {
+            add(.block(door), at: .workbench, block(wood, 6))
+            add(.block(fence), 3, at: .workbench, block(wood, 2), thing(.stick, 2))
+        }
+        add(.block(.ironDoor), at: .workbench, thing(.ironBar, 4))
+        add(.block(.ladder), 4, at: .workbench, thing(.stick, 5), thing(.cord, 1))
+
+        add(.block(.sparkWire), 4, at: .workbench, thing(.sparkDust, 1), thing(.copperBar, 1))
+        add(.block(.sparkSwitch), at: .workbench, block(.rubble, 1), thing(.stick, 1), thing(.sparkDust, 1))
+        add(.block(.stepPlate), at: .workbench, block(.stone, 2), thing(.sparkDust, 1))
+        add(.block(.sparkLamp), at: .workbench, block(.glass, 1), thing(.sparkDust, 2))
+        add(.block(.notGate), at: .workbench, block(.stone, 1), thing(.sparkDust, 2))
+        add(.block(.andGate), at: .workbench, block(.stone, 1), thing(.sparkDust, 3))
+        add(.block(.timer), at: .workbench, block(.stone, 1), thing(.sparkDust, 2), thing(.copperBar, 1))
+        add(.block(.pusher), at: .workbench, planks(3), block(.rubble, 4), thing(.ironBar, 1), thing(.sparkDust, 1))
+        add(.block(.puller), at: .workbench, block(.pusher, 1), thing(.cord, 2))
         return list
     }
 }

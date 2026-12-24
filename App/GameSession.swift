@@ -291,10 +291,11 @@ final class GameSession {
         while physicsTime >= 1.0 / 60 {
             physicsTime -= 1.0 / 60
             previousPosition = body.position
+            let wasOnGround = body.isOnGround
             body.step(input, yaw: yaw, world: client, time: 1.0 / 60)
             // A step up moves the eyes slowly, so the view does not jump.
             let rise = body.position.y - previousPosition.y
-            if rise > 0.3 {
+            if abs(rise) > 0.1, wasOnGround, body.isOnGround {
                 eyeDrop += rise
                 previousPosition.y = body.position.y
             }
@@ -381,7 +382,7 @@ final class GameSession {
                 return panel = .satchel
             }
             if kind == .dimLantern { return client.use(hit.position) }
-            if kind == .bedroll, !isShiftDown {
+            if kind == .bedroll || [.amberDoor, .silverDoor, .needleDoor, .sparkSwitch, .timer].contains(kind), !isShiftDown {
                 buttons = []
                 return client.use(hit.position)
             }
@@ -390,13 +391,12 @@ final class GameSession {
             let isBerry = held?.item == .thing(.berries) && vitals.energy >= Vitals.limit
             if isSeed || isDigTool || isBerry { return client.use(hit.position) }
             if let block = held?.item.block {
-                let isPlant = BlockDefinition.of(kind).shape == .plant
-                let place = isPlant ? hit.position : hit.neighbor
+                guard let (new, place) = Placement.find(block, hit: hit, look: direction, in: client) else { return }
                 if BlockDefinition.of(block).shape == .plant {
                     guard let ground = client.block(x: place.x, y: place.y - 1, z: place.z)?.kind, Farming.canStand(block, on: ground) else { return }
                 }
-                guard place.isInHeightRange, !(BlockDefinition.of(block).isSolid && body.overlaps(place)) else { return }
-                return client.placeBlock(Block(block), at: place)
+                guard !body.overlaps(new, at: place) else { return }
+                return client.placeBlock(new, at: place)
             }
         }
         if held?.item.food != nil {
@@ -407,7 +407,7 @@ final class GameSession {
 
     /// Puts a block in the bar, or selects it if it is already there.
     func pick(_ kind: BlockKind?) {
-        guard let kind, kind != .air else { return }
+        guard let kind = kind?.usualKind, kind != .air else { return }
         guard isCreative else {
             if let slot = bar.firstIndex(where: { $0?.item == .block(kind) }) { selectedSlot = slot }
             return

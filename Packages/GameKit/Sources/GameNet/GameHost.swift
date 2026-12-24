@@ -68,6 +68,11 @@ public actor GameHost {
     var spores: [UInt32: Spore] = [:]
     var animals: [UInt32: Animal] = [:]
     var growing: Set<BlockPosition> = []
+    /// The places near which a circuit can change.
+    var circuitPlaces: Set<BlockPosition> = []
+    var waitingGates: [BlockPosition: (step: Int, isOn: Bool)] = [:]
+    /// The last step in which something was on each plate.
+    var pressedPlates: [BlockPosition: Int] = [:]
     var nextEntity: UInt32 = 1
     /// The chests that are in memory. The host saves a chest when it changes.
     var chests: [BlockPosition: Satchel] = [:]
@@ -145,6 +150,7 @@ public actor GameHost {
             stepCreatures(time: 3 / Double(Self.stepsPerSecond))
             stepAnimals(time: 3 / Double(Self.stepsPerSecond))
             stepLines()
+            stepCircuits()
             sendPoses()
             sendEntities()
             sendColumns()
@@ -307,36 +313,67 @@ public actor GameHost {
     // MARK: Blocks
 
     private func breakBlock(_ position: BlockPosition, _ player: Player) {
-        guard let old = block(at: position) else { return }
+        guard let selected = block(at: position) else { return }
+        // The two halves of a door, or the two parts of a pusher, break together.
+        let place = position, position = mainPlace(of: selected, at: position), isSecond = place != position
+        let old = block(at: position) ?? .air
         guard player.vitals.isAlive, canReach(position, player), old.definition.isBreakable,
-              settings.mode == .creative || canDig(old.kind, at: position, player) else {
-            return send(.blockChanged(position, old), to: player)
+              settings.mode == .creative || canDig(old.kind, at: place, player) else {
+            send(.blockChanged(position, old), to: player)
+            if isSecond { send(.blockChanged(place, selected), to: player) }
+            return
         }
         setBlock(.air, at: position)
+        if [.pusher, .puller].contains(old.kind), old.state & CircuitState.extended != 0 {
+            setBlock(.air, at: position + Direction.all[Int(old.state & 7)])
+        }
         collect(old, from: position, player.number)
-        let above = BlockPosition(x: position.x, y: position.y + 1, z: position.z)
-        if let plant = block(at: above), plant.definition.shape == .plant {
-            setBlock(.air, at: above)
+        removeLoose(near: position)
+    }
+
+    /// The place of the part that holds the item of a block with two parts.
+    private func mainPlace(of block: Block, at position: BlockPosition) -> BlockPosition {
+        if block.kind.isDoor, block.state & DoorState.upper != 0 { return position + [0, -1, 0] }
+        if block.kind == .pusherHead { return position - Direction.all[Int(block.state & 7) % 6] }
+        return position
+    }
+
+    /// Removes the blocks that lost the block that held them.
+    func removeLoose(near position: BlockPosition) {
+        let blocks = HostBlocks { self.block(at: $0) }
+        for direction in Direction.all.indices {
+            let place = position + Direction.all[direction]
+            guard let block = block(at: place), Placement.supportDirection(of: block) == Direction.opposite(direction),
+                  !Placement.isSupported(block, at: place, in: blocks) else { continue }
+            setBlock(.air, at: place)
             if settings.mode == .survival {
-                for stack in Mining.drops(from: plant, with: nil, random: .random(in: 0..<1)) { addDrop(stack, at: above) }
+                for stack in Mining.drops(from: block, with: nil, random: .random(in: 0..<1)) { addDrop(stack, at: place) }
             }
+            removeLoose(near: place)
         }
     }
 
     private func placeBlock(_ position: BlockPosition, _ block: Block, _ player: Player) {
         guard let old = self.block(at: position) else { return }
         let new = block.definition
-        let isFree = old.definition.shape != .cube
-        let isBlocked = new.isSolid && players.values.contains {
-            PlayerBody(position: $0.pose.position).overlaps(position)
+        let isDoor = block.kind.isDoor, above = position + [0, 1, 0]
+        var isFree = Placement.isReplaceable(old) && Placement.isCorrect(block)
+        if block.kind.form?.form == .slab, block.state == 2 { isFree = old.kind == block.kind && old.state < 2 }
+        if isDoor { isFree = isFree && self.block(at: above).map(Placement.isReplaceable) == true }
+        let upper = Block(block.kind, state: block.state | DoorState.upper)
+        let isBlocked = players.values.contains {
+            let body = PlayerBody(position: $0.pose.position)
+            return body.overlaps(block, at: position) || (isDoor && body.overlaps(upper, at: above))
         }
         let below = self.block(at: .init(x: position.x, y: position.y - 1, z: position.z))
-        let hasGround = new.shape != .plant || Farming.canStand(block.kind, on: below?.kind ?? .air)
+        let hasGround = new.shape == .plant ? Farming.canStand(block.kind, on: below?.kind ?? .air)
+            : Placement.isSupported(block, at: position, in: HostBlocks { self.block(at: $0) })
         let hasItem = settings.mode == .creative || player.heldItem?.item.block == block.kind
         guard player.vitals.isAlive, hasItem, hasGround, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(block, at: position)
+        if isDoor { setBlock(upper, at: above) }
         if settings.mode == .survival {
             _ = players[player.number]!.satchel.take(1, from: player.selectedSlot)
             sendSatchel(player.number)
@@ -360,6 +397,7 @@ public actor GameHost {
         columns[position.column]!.bytes = nil
         columns[position.column]!.isChanged = true
         if Farming.isGrowing(block) { growing.insert(position) }
+        circuitPlaces.insert(position)
         let message = HostMessage.blockChanged(position, block).encoded
         for player in players.values where player.sent.contains(position.column) { player.link.send(message) }
     }
@@ -443,7 +481,7 @@ public actor GameHost {
         loading.remove(column.position)
         guard columns[column.position] == nil else { return }
         columns[column.position] = LoadedColumn(column: column, bytes: bytes)
-        if isNew { columns[column.position]!.isChanged = addFirstAnimals(to: column) } else { findPlants(in: column) }
+        if isNew { columns[column.position]!.isChanged = addFirstAnimals(to: column) } else { findParts(in: column) }
     }
 
     private func failLoad(_ position: ColumnPosition, _ error: any Error) {

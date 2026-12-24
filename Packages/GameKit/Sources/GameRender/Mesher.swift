@@ -13,10 +13,12 @@ public struct Quad: Sendable, Equatable {
     static let cutout: UInt32 = 1 << 26
     static let glow: UInt32 = 1 << 27
     static let sway: UInt32 = 1 << 28
-    /// A large tuft of leaves that goes past the edges of its block.
-    static let puff: UInt32 = 1 << 29
     /// A flat block, such as a bedroll.
     static let flat: UInt32 = 1 << 30
+    /// A small box in a block. The look value then holds u0, v0, u1 - 1, v1 - 1 (4 bits each), and the depth.
+    static let box: UInt32 = 1 << 31
+    /// In a box, this bit of the look value makes a triangle. The v0 value gives the side that goes down.
+    static let triangle: UInt32 = 1 << 31
 }
 
 public struct ColumnMesh: Sendable {
@@ -41,10 +43,11 @@ public enum Mesher {
     private struct Look {
         var shape = BlockShape.empty
         var isOpaque = false
-        var isLeaf = false
+        /// A block of small boxes that stops light. Its own cell is dark.
+        var isDark = false
         var isCrop = false
         var flags: UInt32 = 0
-        var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0, tuft: UInt32 = 0
+        var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0
     }
 
     private static let looks: [Look] = {
@@ -57,10 +60,9 @@ public enum Mesher {
             if block.shape == .mat { flags = Quad.flat }
             if block.light != .zero { flags |= Quad.glow }
             table[Int(block.kind.rawValue)] = Look(
-                shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15,
-                isLeaf: block.tool == .shears, isCrop: block.kind == .grainCrop, flags: flags,
-                top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue,
-                tuft: TextureID.tuft(of: block.kind).rawValue)
+                shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15, isDark: block.shape == .parts && block.opacity == 15,
+                isCrop: block.kind == .grainCrop, flags: flags,
+                top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue)
         }
         return table
     }()
@@ -105,6 +107,7 @@ public enum Mesher {
                         }
                     }
                     addPlants(bottom: section * 32, &mesh)
+                    addParts(bottom: section * 32, &mesh)
                 }
                 mesh.solidRanges.append(solidStart..<mesh.solid.count)
                 mesh.waterRanges.append(waterStart..<mesh.water.count)
@@ -172,9 +175,17 @@ public enum Mesher {
         /// The mean light of the four cells that touch one corner.
         private func corner(_ front: Int, _ du: Int, _ dv: Int?) -> UInt32 {
             var total = SIMD4<Int32>.zero, count: Int32 = 0
+            @inline(__always) func light(_ i: Int) -> SIMD4<Int32> {
+                SIMD4(Int32(sky[i]), Int32(red[i]), Int32(green[i]), Int32(blue[i]))
+            }
             @inline(__always) func add(_ i: Int) {
-                total &+= SIMD4(Int32(sky[i]), Int32(red[i]), Int32(green[i]), Int32(blue[i]))
                 count += 1
+                guard look(i).isDark else { return total &+= light(i) }
+                var best = SIMD4<Int32>.zero
+                for j in [i + 1, i - 1, i + 64, i - 64, i + 4096, i - 4096] where j >= 0 && j < sky.count && !look(j).isOpaque {
+                    best = pointwiseMax(best, light(j))
+                }
+                total &+= best
             }
             add(front)
             let sideU = look(front + du).isOpaque
@@ -224,11 +235,6 @@ public enum Mesher {
             }
         }
 
-        private func isOpenToAir(_ i: Int, _ y: Int) -> Bool {
-            for step in [1, -1, 64, -64, 4096] where blocks[i + step].isAir { return true }
-            return y > 0 && blocks[i - 4096].isAir
-        }
-
         private func addPlants(bottom: Int, _ mesh: inout ColumnMesh) {
             for y in bottom..<(bottom + 32) {
                 for z in 0..<32 {
@@ -236,16 +242,108 @@ public enum Mesher {
                         let i = LitRegion.index(x + 16, y, z + 16)
                         if blocks[i].isAir { continue }
                         let own = look(i)
-                        guard own.shape == .plant || (own.isLeaf && isOpenToAir(i, y)) else { continue }
-                        let flags = own.isLeaf ? own.flags | Quad.sway | Quad.puff : own.flags
+                        guard own.shape == .plant else { continue }
                         let light = UInt32(sky[i]) * 4 | UInt32(red[i]) * 4 << 6
                             | UInt32(green[i]) * 4 << 12 | UInt32(blue[i]) * 4 << 18 | 3 << 24
                         for face in UInt32(6)...9 {
                             mesh.solid.append(Quad(
-                                place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | flags,
-                                look: own.isLeaf ? own.tuft : own.side + (own.isCrop ? UInt32(min(blocks[i].state, 3)) : 0), corner0: light, corner1: light, corner2: light, corner3: light))
+                                place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | own.flags,
+                                look: own.side + (own.isCrop ? UInt32(min(blocks[i].state, 3)) : 0),
+                                corner0: light, corner1: light, corner2: light, corner3: light))
                         }
                     }
+                }
+            }
+        }
+
+        // MARK: Small boxes
+
+        private func addParts(bottom: Int, _ mesh: inout ColumnMesh) {
+            for y in bottom..<(bottom + 32) {
+                for z in 0..<32 {
+                    for x in 0..<32 {
+                        let i = LitRegion.index(x + 16, y, z + 16)
+                        guard !blocks[i].isAir, look(i).shape == .parts else { continue }
+                        let block = blocks[i], place = UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12
+                        if block.kind.form?.form == .slope {
+                            addSlope(block, i, y, place, &mesh)
+                        } else {
+                            for box in block.boxes { add(box, of: block, i, y, place, &mesh) }
+                            addArms(of: block, i, y, place, &mesh)
+                        }
+                    }
+                }
+            }
+        }
+
+        private func isHidden(_ face: Int, _ i: Int, _ y: Int) -> Bool {
+            if face == 3, y == 0 { return true }
+            return look(i + step(face)).isOpaque
+        }
+
+        private func step(_ face: Int) -> Int { [1, -1, 4096, -4096, 64, -64][face] }
+
+        /// The light of the four corners of a face.
+        private func corners(_ face: Int, _ i: Int, _ y: Int, isAtEdge: Bool) -> [UInt32] {
+            let axis = face >> 1, front = isAtEdge ? i + step(face) : i
+            let u = axis == 0 ? 64 : 1, v = axis == 1 ? 64 : 4096
+            let down: Int? = axis != 1 && y == 0 ? nil : -v
+            return [corner(front, -u, down), corner(front, u, down), corner(front, -u, v), corner(front, u, v)]
+        }
+
+        private func add(_ box: BlockBox, of block: Block, _ i: Int, _ y: Int, _ place: UInt32, _ mesh: inout ColumnMesh) {
+            let faces = TextureID.faces(of: block, box.part)
+            let glow = faces.side == .sparkLit ? Quad.glow : 0
+            for face in 0..<6 {
+                let axis = face >> 1, isPositive = face & 1 == 0
+                let depth = isPositive ? box.high[axis] : box.low[axis], isAtEdge = depth == (isPositive ? 16 : 0)
+                if isAtEdge, isHidden(face, i, y) { continue }
+                let u = axis == 0 ? 2 : 0, v = axis == 1 ? 2 : 1
+                let texture = face == 2 ? faces.top : face == 3 ? faces.bottom : faces.side
+                let light = corners(face, i, y, isAtEdge: isAtEdge)
+                var look = texture.rawValue | UInt32(box.low[u]) << 10 | UInt32(box.low[v]) << 14
+                look |= UInt32(box.high[u] - 1) << 18 | UInt32(box.high[v] - 1) << 22 | UInt32(depth) << 26
+                mesh.solid.append(Quad(place: place | UInt32(face) << 21 | Quad.box | glow, look: look,
+                                       corner0: light[0], corner1: light[1], corner2: light[2], corner3: light[3]))
+            }
+        }
+
+        private func addSlope(_ block: Block, _ i: Int, _ y: Int, _ place: UInt32, _ mesh: inout ColumnMesh) {
+            let facing = Int(block.state & 3), faces = TextureID.faces(of: block, .main)
+            let light = corner(i, 0, 0)
+            mesh.solid.append(Quad(place: place | UInt32(10 + facing) << 21, look: faces.top.rawValue,
+                                   corner0: light, corner1: light, corner2: light, corner3: light))
+            // The face numbers of the high side for each direction.
+            let back = [5, 0, 4, 1][facing], isAlongX = facing % 2 == 1
+            let lowSide: UInt32 = facing == 0 || facing == 3 ? 1 : 0
+            for face in [3, back] + (isAlongX ? [4, 5] : [0, 1]) where !isHidden(face, i, y) {
+                let depth: UInt32 = face & 1 == 0 ? 16 : 0, light = corners(face, i, y, isAtEdge: true)
+                var look = (face == 3 ? faces.bottom : faces.side).rawValue | 15 << 18 | 15 << 22 | depth << 26
+                if face != 3, face != back { look |= Quad.triangle | lowSide << 14 }
+                mesh.solid.append(Quad(place: place | UInt32(face) << 21 | Quad.box, look: look,
+                                       corner0: light[0], corner1: light[1], corner2: light[2], corner3: light[3]))
+            }
+        }
+
+        /// Adds the parts that go from a fence or a wire to its neighbors.
+        private func addArms(of block: Block, _ i: Int, _ y: Int, _ place: UInt32, _ mesh: inout ColumnMesh) {
+            let steps = [-64, 1, 64, -1]
+            if block.kind.isFence {
+                for (direction, step) in steps.enumerated() {
+                    let other = blocks[i + step]
+                    guard other.kind.isFence || other.kind.isDoor || look(i + step).isOpaque else { continue }
+                    for low in [UInt8(5), 11] {
+                        add(BlockBox(from: [7, low, 0], to: [9, low + 3, 6], .main).turned(to: direction), of: block, i, y, place, &mesh)
+                    }
+                }
+            } else if block.isWire {
+                let part: BlockBox.Part = block.state > 0 ? .lit : .dark
+                for (direction, step) in steps.enumerated() {
+                    let other = blocks[i + step], isUp = blocks[i + step + 4096].isWire && !look(i + 4096).isOpaque
+                    let isDown = y > 0 && !look(i + step).isOpaque && blocks[i + step - 4096].isWire
+                    guard other.isCircuitPart || isUp || isDown else { continue }
+                    add(BlockBox(from: [7, 0, 0], to: [9, 1, 6], part).turned(to: direction), of: block, i, y, place, &mesh)
+                    if isUp { add(BlockBox(from: [7, 0, 0], to: [9, 16, 1], part).turned(to: direction), of: block, i, y, place, &mesh) }
                 }
             }
         }

@@ -2,13 +2,10 @@ import Foundation
 import Metal
 import simd
 
-/// A simple solid form. Figures and creatures are groups of these forms.
+/// A box with flat sides. All figures and creatures are groups of boxes, so they agree with the block world.
 public struct Shape: Sendable {
-    public enum Model: CaseIterable, Sendable { case ball, softBox }
-
-    public var model: Model
     public var position: SIMD3<Double>
-    /// The three axes of the form. Their lengths are half of the size.
+    /// The three axes of the box. Their lengths are half of the size.
     public var axes: simd_float3x3
     /// The color in linear light.
     public var color: SIMD3<Float>
@@ -16,9 +13,8 @@ public struct Shape: Sendable {
     /// Sky, red, green, and blue light from 0 to 1.
     public var light: SIMD4<Float>
 
-    public init(_ model: Model, position: SIMD3<Double>, axes: simd_float3x3, color: SIMD3<Float>,
+    public init(position: SIMD3<Double>, axes: simd_float3x3, color: SIMD3<Float>,
                 glow: Float = 0, light: SIMD4<Float>) {
-        self.model = model
         self.position = position
         self.axes = axes
         self.color = color
@@ -33,41 +29,37 @@ public struct Shape: Sendable {
     }
 }
 
-/// The triangles of one form.
-struct ShapeModel {
+/// The triangles of the box. Each side has its own corners, so the edges are hard.
+struct BoxModel {
     let points: MTLBuffer
     let indices: MTLBuffer
-    let indexCount: Int
+    let indexCount = 36
 
-    init(_ model: Shape.Model, _ device: MTLDevice) throws {
-        let power: Float = model == .ball ? 1 : 0.35, rows = 14, sides = 24
-        func curve(_ value: Float, _ power: Float) -> Float { copysign(powf(abs(value), power), value) }
+    init(_ device: MTLDevice) throws {
         var values: [Float] = [], order: [UInt16] = []
-        for row in 0...rows {
-            let up = (Float(row) / Float(rows) - 0.5) * .pi
-            for side in 0...sides {
-                let around = Float(side) / Float(sides) * 2 * .pi
-                values += [curve(cos(up), power) * curve(cos(around), power), curve(sin(up), power),
-                           curve(cos(up), power) * curve(sin(around), power)]
-                let n = 2 - power
-                values += [curve(cos(up), n) * curve(cos(around), n), curve(sin(up), n),
-                           curve(cos(up), n) * curve(sin(around), n)]
-                guard row < rows, side < sides else { continue }
-                let a = UInt16(row * (sides + 1) + side), b = a + UInt16(sides + 1)
-                order += [a, b, a + 1, a + 1, b, b + 1]
+        for axis in 0..<3 {
+            for sign in [Float(1), -1] {
+                var normal = SIMD3<Float>.zero, across = SIMD3<Float>.zero
+                normal[axis] = sign
+                across[(axis + 1) % 3] = 1
+                let up = cross(normal, across), first = UInt16(values.count / 6)
+                for (u, v) in [(Float(-1), Float(-1)), (1, -1), (-1, 1), (1, 1)] {
+                    let p = normal + across * u + up * v
+                    values += [p.x, p.y, p.z, normal.x, normal.y, normal.z]
+                }
+                order += [0, 1, 2, 2, 1, 3].map { first + $0 }
             }
         }
         guard let points = device.makeBuffer(bytes: values, length: values.count * 4),
               let indices = device.makeBuffer(bytes: order, length: order.count * 2) else {
-            throw RenderError.resourceFailed("shape")
+            throw RenderError.resourceFailed("box")
         }
         self.points = points
         self.indices = indices
-        indexCount = order.count
     }
 }
 
-/// Makes groups of forms that turn together around one point.
+/// Makes groups of boxes that turn together around one point.
 struct ShapeBuilder {
     var shapes: [Shape] = []
     let origin: SIMD3<Double>
@@ -82,10 +74,10 @@ struct ShapeBuilder {
     }
 
     /// The center uses blocks: x to the right, y up, and -z to the front.
-    mutating func add(_ model: Shape.Model, _ center: SIMD3<Float>, _ half: SIMD3<Float>, _ color: SIMD3<Float>,
+    mutating func add(_ center: SIMD3<Float>, _ half: SIMD3<Float>, _ color: SIMD3<Float>,
                       rotation: simd_quatf = simd_quatf(angle: 0, axis: [0, 1, 0]), glow: Float = 0) {
         let axes = turn * simd_float3x3(rotation) * simd_float3x3(diagonal: half)
-        shapes.append(Shape(model, position: origin + SIMD3<Double>(turn * center), axes: axes, color: color,
+        shapes.append(Shape(position: origin + SIMD3<Double>(turn * center), axes: axes, color: color,
                             glow: glow, light: light))
     }
 }

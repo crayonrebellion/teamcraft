@@ -14,13 +14,13 @@ extension Color {
     static func explorer(_ number: Int) -> Color { Color(hex: Explorer.colors[abs(number) % Explorer.colors.count]) }
 }
 
-/// The dark, round surface behind menus.
+/// The dark surface behind menus.
 struct PanelBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(24)
-            .background(Color.night.opacity(0.88), in: .rect(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(Color.mist.opacity(0.14)))
+            .background(Color.night.opacity(0.88), in: .rect(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.mist.opacity(0.14)))
             .foregroundStyle(Color.mist)
     }
 }
@@ -42,16 +42,16 @@ struct GameButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(.body, design: .rounded, weight: .semibold))
+                .font(.system(.body, weight: .semibold))
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
                 .frame(minWidth: 44)
                 .foregroundStyle(isMain ? Color.night : Color.mist)
-                .background(isMain ? Color.amber : Color.mist.opacity(0.13), in: .capsule)
+                .background(isMain ? Color.amber : Color.mist.opacity(0.13), in: .rect(cornerRadius: 3))
                 .brightness(isHovered && isEnabled ? 0.08 : 0)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .opacity(isEnabled ? 1 : 0.45)
-                .contentShape(.capsule)
+                .contentShape(.rect)
                 .onHover { isHovered = $0 }
         }
     }

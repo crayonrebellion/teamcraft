@@ -14,12 +14,20 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case workbench, kiln, chest, berryBush
     case dimLantern
     case tilledSoil, grainCrop, amberSeedling, silverSeedling, needleSeedling, bedroll
+    // The order of the materials is the same for each form.
+    case stoneSlab, rubbleSlab, stoneBrickSlab, clayBrickSlab, sandstoneSlab, amberSlab, silverSlab, needleSlab
+    case stoneStairs, rubbleStairs, stoneBrickStairs, clayBrickStairs, sandstoneStairs, amberStairs, silverStairs, needleStairs
+    case stoneSlope, rubbleSlope, stoneBrickSlope, clayBrickSlope, sandstoneSlope, amberSlope, silverSlope, needleSlope
+    case amberDoor, silverDoor, needleDoor, ironDoor, amberFence, silverFence, needleFence, ladder
+    case sparkWire, sparkSwitch, stepPlate, sparkLamp, sparkLampLit, notGate, andGate, timer, pusher, puller, pusherHead
 }
 
 public enum BlockShape: UInt8, Sendable {
     case empty, cube, fluid, plant
     /// A flat block that players can walk through.
     case mat
+    /// A block that consists of small boxes, such as a stair.
+    case parts
 }
 
 public enum ToolKind: UInt8, Sendable, Codable {
@@ -86,6 +94,19 @@ public struct BlockDefinition: Sendable {
         .init(kind, name, .plant, solid: false, opacity: 0, hardness: 0.1)
     }
 
+    /// A slab, a stair, or a slope has the properties of its material.
+    private static func shaped(_ kind: BlockKind) -> BlockDefinition {
+        guard let form = kind.form else { preconditionFailure("The block has no definition.") }
+        let base = define(form.material), names = ["Slab", "Stairs", "Slope"]
+        return .init(kind, "\(base.name) \(names[form.form.rawValue])", .parts, hardness: base.hardness, tool: base.tool,
+                     tier: base.minimumTier)
+    }
+
+    private static func part(_ kind: BlockKind, _ name: String, solid: Bool = true, light: SIMD3<UInt8> = .zero,
+                             hardness: Float, tool: ToolKind = .none, tier: UInt8 = 0) -> BlockDefinition {
+        .init(kind, name, .parts, solid: solid, opacity: 0, light: light, hardness: hardness, tool: tool, tier: tier)
+    }
+
     private static func define(_ kind: BlockKind) -> BlockDefinition {
         switch kind {
         case .air: .init(kind, "Air", .empty, solid: false, opacity: 0, hardness: 0)
@@ -138,6 +159,26 @@ public struct BlockDefinition: Sendable {
         case .silverSeedling: plant(kind, "Silverwood Seedling")
         case .needleSeedling: plant(kind, "Needlewood Seedling")
         case .bedroll: .init(kind, "Bedroll", .mat, solid: false, opacity: 0, hardness: 0.4)
+        case .amberDoor: part(kind, "Amberwood Door", hardness: 2, tool: .axe)
+        case .silverDoor: part(kind, "Silverwood Door", hardness: 2, tool: .axe)
+        case .needleDoor: part(kind, "Needlewood Door", hardness: 2, tool: .axe)
+        case .ironDoor: part(kind, "Iron Door", hardness: 6, tool: .pick, tier: 1)
+        case .amberFence: part(kind, "Amberwood Fence", hardness: 2, tool: .axe)
+        case .silverFence: part(kind, "Silverwood Fence", hardness: 2, tool: .axe)
+        case .needleFence: part(kind, "Needlewood Fence", hardness: 2, tool: .axe)
+        case .ladder: part(kind, "Ladder", solid: false, hardness: 0.6, tool: .axe)
+        case .sparkWire: part(kind, "Spark Wire", solid: false, hardness: 0.1)
+        case .sparkSwitch: part(kind, "Switch", solid: false, hardness: 0.5)
+        case .stepPlate: part(kind, "Step Plate", solid: false, hardness: 0.5)
+        case .sparkLamp: .init(kind, "Spark Lamp", hardness: 0.6)
+        case .sparkLampLit: .init(kind, "Lit Spark Lamp", light: [13, 14, 15], hardness: 0.6)
+        case .notGate: part(kind, "Opposite Gate", hardness: 0.3)
+        case .andGate: part(kind, "Both Gate", hardness: 0.3)
+        case .timer: part(kind, "Timer", hardness: 0.3)
+        case .pusher: part(kind, "Pusher", hardness: 2.5, tool: .pick)
+        case .puller: part(kind, "Puller", hardness: 2.5, tool: .pick)
+        case .pusherHead: part(kind, "Pusher Head", hardness: 2.5, tool: .pick)
+        default: shaped(kind)
         }
     }
 }

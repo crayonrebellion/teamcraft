@@ -29,7 +29,7 @@ struct StackView: View {
             .overlay(alignment: .bottomTrailing) {
                 if stack.count > 1 {
                     Text("\(stack.count)")
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(.system(size: 13, weight: .heavy))
                         .foregroundStyle(.white)
                         .shadow(color: .black, radius: 1.5)
                         .padding(2)
@@ -38,9 +38,9 @@ struct StackView: View {
             .overlay(alignment: .bottom) {
                 if let tool = stack.item.tool, stack.wear > 0 {
                     let part = 1 - Double(stack.wear) / Double(tool.durability)
-                    Capsule().fill(part > 0.3 ? Color(hex: 0x6FAE9F) : Color(hex: 0xE0604C))
+                    Rectangle().fill(part > 0.3 ? Color(hex: 0x6FAE9F) : Color(hex: 0xE0604C))
                         .frame(width: 32 * part, height: 3).frame(width: 32, alignment: .leading)
-                        .background(.black.opacity(0.5), in: .capsule)
+                        .background(.black.opacity(0.5), in: .rect(cornerRadius: 3))
                 }
             }
     }
@@ -89,7 +89,7 @@ struct SatchelPanel: View {
     }
 
     private func title(_ text: String) -> some View {
-        Text(text).font(.system(.title2, design: .rounded, weight: .bold))
+        Text(text).font(.system(.title2, weight: .bold))
     }
 
     private func places(_ satchel: Satchel, range: Range<Int>, isInChest: Bool) -> some View {
@@ -98,11 +98,11 @@ struct SatchelPanel: View {
                 let place = ItemPlace(isInChest: isInChest, slot: index), stack = satchel.slots[index]
                 Button { select(place, stack) } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 13).fill(Color.mist.opacity(source == place ? 0.3 : 0.09))
+                        RoundedRectangle(cornerRadius: 3).fill(Color.mist.opacity(source == place ? 0.3 : 0.09))
                         if let stack { StackView(stack: stack) }
                     }
                     .frame(width: 48, height: 48)
-                    .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(source == place ? Color.amber : .clear, lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(source == place ? Color.amber : .clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
                 .help(stack?.item.name ?? "")
@@ -138,7 +138,7 @@ struct SatchelPanel: View {
                 Toggle("Ready now", isOn: $showsOnlyPossible).toggleStyle(.checkbox).font(.callout)
             }
             TextField("Search", text: $search).textFieldStyle(.plain)
-                .padding(.horizontal, 14).padding(.vertical, 8).background(.black.opacity(0.3), in: .capsule)
+                .padding(.horizontal, 14).padding(.vertical, 8).background(.black.opacity(0.3), in: .rect(cornerRadius: 3))
             ScrollView {
                 LazyVStack(spacing: 7) {
                     ForEach(visibleRecipes) { recipe in RecipeRow(session: session, recipe: recipe) }
@@ -160,7 +160,7 @@ private struct RecipeRow: View {
         HStack(spacing: 10) {
             StackView(stack: recipe.result).frame(width: 42, height: 42)
             VStack(alignment: .leading, spacing: 2) {
-                Text(recipe.result.item.name).font(.system(.callout, design: .rounded, weight: .bold))
+                Text(recipe.result.item.name).font(.system(.callout, weight: .bold))
                 ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, part in
                     let amount = session.satchel.count(of: part)
                     Text("\(part.name) \(min(amount, 99))/\(part.count)").font(.caption)
@@ -174,7 +174,7 @@ private struct RecipeRow: View {
             Button("Make") { session.client.make(recipe) }.buttonStyle(GameButtonStyle(isMain: isReady)).disabled(!isReady)
         }
         .padding(8)
-        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 15))
+        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 3))
     }
 }
 
@@ -196,13 +196,13 @@ struct VitalsView: View {
         HStack(spacing: 6) {
             Image(systemName: symbol).foregroundStyle(part < 0.25 ? Color(hex: 0xE0604C) : color)
             ZStack(alignment: .leading) {
-                Capsule().fill(.black.opacity(0.45))
-                Capsule().fill(part < 0.25 ? Color(hex: 0xE0604C) : color).frame(width: max(CGFloat(part) * 128, 4))
+                Rectangle().fill(.black.opacity(0.45))
+                Rectangle().fill(part < 0.25 ? Color(hex: 0xE0604C) : color).frame(width: max(CGFloat(part) * 128, 4))
             }
             .frame(width: 128, height: 9)
         }
         .padding(.horizontal, 11).padding(.vertical, 6)
-        .background(Color.night.opacity(0.72), in: .capsule)
+        .background(Color.night.opacity(0.72), in: .rect(cornerRadius: 3))
         .animation(.easeOut(duration: 0.2), value: part)
         .accessibilityElement().accessibilityLabel("\(name) \(Int(part * 100)) percent")
     }
@@ -216,7 +216,7 @@ struct FaintPanel: View {
         ZStack {
             Color.night.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 14) {
-                Text("You need a rest").font(.system(.largeTitle, design: .rounded, weight: .bold))
+                Text("You need a rest").font(.system(.largeTitle, weight: .bold))
                 Text(reason).opacity(0.8)
                 Button("Wake Up") { session.wakeUp() }.buttonStyle(GameButtonStyle(isMain: true)).keyboardShortcut(.defaultAction)
             }

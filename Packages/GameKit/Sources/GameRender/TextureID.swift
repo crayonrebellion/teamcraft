@@ -10,19 +10,27 @@ enum TextureID: UInt32, CaseIterable {
     case coalOre, copperOre, ironOre, sparkOre, starglassOre
     case stoneBrick, clayBrick, glass, lantern
     case tallGrass, bluebell, sunpetal, reed, thornbush
-    case amberTuft, silverTuft, needleTuft
     case workbenchTop, workbenchSide, kiln, kilnTop, chest, chestTop, berryBush
     case dimLantern
     case tilledSoil, tilledSide, grain0, grain1, grain2, grain3
     case amberSeedling, silverSeedling, needleSeedling, bedroll
+    case amberDoorLow, amberDoorHigh, silverDoorLow, silverDoorHigh, needleDoorLow, needleDoorHigh, ironDoorLow, ironDoorHigh
+    case sparkDark, sparkLit, metal, lampDark, lampLit, notGate, andGate, timer, pusherSide, pusherFront, pullerFront
 
-    /// The round picture for the leaves that go past the edges of a block.
-    static func tuft(of kind: BlockKind) -> TextureID {
-        switch kind {
-        case .silverLeaves: .silverTuft
-        case .needleLeaves: .needleTuft
-        default: .amberTuft
+    /// The picture for one box of a block.
+    static func faces(of block: Block, _ part: BlockBox.Part) -> (top: TextureID, side: TextureID, bottom: TextureID) {
+        let one: TextureID
+        switch part {
+        case .main:
+            let faces = faces(of: block.kind)
+            guard block.kind.isDoor, block.state & DoorState.upper != 0 else { return faces }
+            one = TextureID(rawValue: faces.side.rawValue + 1)!
+        case .metal: one = .metal
+        case .dark: one = .sparkDark
+        case .front: one = .pusherFront
+        case .lit: one = [.puller, .pusherHead].contains(block.kind) ? .pullerFront : .sparkLit
         }
+        return (one, one, one)
     }
 
     /// The pictures for the top, the sides, and the bottom of a block.
@@ -78,6 +86,22 @@ enum TextureID: UInt32, CaseIterable {
         case .silverSeedling: all(.silverSeedling)
         case .needleSeedling: all(.needleSeedling)
         case .bedroll: all(.bedroll)
+        case .amberFence, .ladder: all(.amberPlanks)
+        case .silverFence: all(.silverPlanks)
+        case .needleFence: all(.needlePlanks)
+        case .sparkLamp: all(.lampDark)
+        case .sparkLampLit: all(.lampLit)
+        case .sparkSwitch, .stepPlate: all(.stoneBrick)
+        case .notGate: (.notGate, .stoneBrick, .stoneBrick)
+        case .andGate: (.andGate, .stoneBrick, .stoneBrick)
+        case .timer: (.timer, .stoneBrick, .stoneBrick)
+        case .pusher, .puller, .pusherHead: all(.pusherSide)
+        case .sparkWire: all(.sparkDark)
+        case .amberDoor: all(.amberDoorLow)
+        case .silverDoor: all(.silverDoorLow)
+        case .needleDoor: all(.needleDoorLow)
+        case .ironDoor: all(.ironDoorLow)
+        default: kind.form.map { faces(of: $0.material) } ?? all(.stone)
         }
     }
 }

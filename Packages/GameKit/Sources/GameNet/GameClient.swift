@@ -214,9 +214,12 @@ public final class GameClient: BlockSource {
         guard position.isInHeightRange, let old = self.block(x: position.x, y: position.y, z: position.z),
               old != block else { return }
         columns[position.column]![position.localX, Int(position.y), position.localZ] = block
+        let a = old.definition, b = block.definition
+        // A change without an effect on light needs only the pictures next to it. Circuits make many of these changes.
+        let distance: Int32 = a.opacity == b.opacity && a.light == b.light ? 1 : 16
         // Light goes 15 blocks, so a change can also have an effect on the near columns.
-        for z in [position.z - 16, position.z, position.z + 16] {
-            for x in [position.x - 16, position.x, position.x + 16] { markChanged(.init(x: x >> 5, z: z >> 5)) }
+        for z in Set([position.z - distance, position.z, position.z + distance].map { $0 >> 5 }) {
+            for x in Set([position.x - distance, position.x, position.x + distance].map { $0 >> 5 }) { markChanged(.init(x: x, z: z)) }
         }
     }
 

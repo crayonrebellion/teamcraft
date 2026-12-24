@@ -41,7 +41,7 @@ public final class Renderer {
 
     private let blockPipeline, waterPipeline, skyPipeline, shadowPipeline, finishPipeline: MTLRenderPipelineState
     private let shapePipeline, shapeShadowPipeline: MTLRenderPipelineState
-    private let shapeModels: [Shape.Model: ShapeModel]
+    private let boxModel: BoxModel
     private let writeDepth, readDepth, skyDepth, shadowDepth: MTLDepthStencilState
     private let textures, shadowMap: MTLTexture
     private let sampler: MTLSamplerState
@@ -83,7 +83,7 @@ public final class Renderer {
 
         shapePipeline = try pipeline("shapeVertex", "shapeFragment", color: hdr, depth: .depth32Float, samples: count)
         shapeShadowPipeline = try pipeline("shapeShadowVertex", nil, color: .invalid, depth: .depth32Float, samples: 1)
-        shapeModels = try Dictionary(uniqueKeysWithValues: Shape.Model.allCases.map { ($0, try ShapeModel($0, device)) })
+        boxModel = try BoxModel(device)
 
         func depthState(_ compare: MTLCompareFunction, write: Bool) throws -> MTLDepthStencilState {
             let descriptor = MTLDepthStencilDescriptor()
@@ -101,7 +101,7 @@ public final class Renderer {
 
         let samplerDescriptor = MTLSamplerDescriptor()
         samplerDescriptor.minFilter = .linear
-        samplerDescriptor.magFilter = .linear
+        samplerDescriptor.magFilter = .nearest
         samplerDescriptor.mipFilter = .linear
         samplerDescriptor.maxAnisotropy = 4
         samplerDescriptor.sAddressMode = .repeat
@@ -179,7 +179,7 @@ public final class Renderer {
             selected: selected.map {
                 SIMD4(SIMD3<Float>(SIMD3(Double($0.x), Double($0.y), Double($0.z)) - camera.position), 1 + progress)
             } ?? .zero)
-        let groups = makeShapeGroups(shapes, camera: camera)
+        let shapeBuffer = makeShapeBuffer(shapes, camera: camera)
 
         let shadowPass = MTLRenderPassDescriptor()
         shadowPass.depthAttachment.texture = shadowMap
@@ -196,7 +196,7 @@ public final class Renderer {
             encoder.setFragmentSamplerState(sampler, index: 0)
             drawColumns(encoder, camera: camera, planes: Self.planes(shadowMatrix, hasFar: false), water: false)
             encoder.setRenderPipelineState(shapeShadowPipeline)
-            drawShapes(encoder, groups)
+            drawShapes(encoder, shapeBuffer, shapes.count)
         }
 
         let scenePass = MTLRenderPassDescriptor()
@@ -223,7 +223,7 @@ public final class Renderer {
 
             encoder.setRenderPipelineState(shapePipeline)
             encoder.setCullMode(.none)
-            drawShapes(encoder, groups)
+            drawShapes(encoder, shapeBuffer, shapes.count)
 
             encoder.setRenderPipelineState(skyPipeline)
             encoder.setDepthStencilState(skyDepth)
@@ -284,32 +284,22 @@ public final class Renderer {
         }
     }
 
-    private struct ShapeGroup {
-        var model: ShapeModel
-        var buffer: MTLBuffer
-        var count: Int
+    /// The data of all boxes for one picture.
+    private func makeShapeBuffer(_ shapes: [Shape], camera: Camera) -> MTLBuffer? {
+        guard !shapes.isEmpty else { return nil }
+        let data = shapes.flatMap { item in
+            [SIMD4(item.axes[0], 0), SIMD4(item.axes[1], 0), SIMD4(item.axes[2], 0),
+             SIMD4(SIMD3<Float>(item.position - camera.position), item.glow), SIMD4(item.color, 1), item.light]
+        }
+        return device.makeBuffer(bytes: data, length: data.count * 16)
     }
 
-    private func makeShapeGroups(_ shapes: [Shape], camera: Camera) -> [ShapeGroup] {
-        Dictionary(grouping: shapes, by: \.model).compactMap { model, items in
-            let data = items.flatMap { item in
-                [SIMD4(item.axes[0], 0), SIMD4(item.axes[1], 0), SIMD4(item.axes[2], 0),
-                 SIMD4(SIMD3<Float>(item.position - camera.position), item.glow), SIMD4(item.color, 1), item.light]
-            }
-            guard let geometry = shapeModels[model],
-                  let buffer = device.makeBuffer(bytes: data, length: data.count * 16) else { return nil }
-            return ShapeGroup(model: geometry, buffer: buffer, count: items.count)
-        }
-    }
-
-    private func drawShapes(_ encoder: MTLRenderCommandEncoder, _ groups: [ShapeGroup]) {
-        for group in groups {
-            encoder.setVertexBuffer(group.model.points, offset: 0, index: 0)
-            encoder.setVertexBuffer(group.buffer, offset: 0, index: 2)
-            encoder.drawIndexedPrimitives(type: .triangle, indexCount: group.model.indexCount, indexType: .uint16,
-                                          indexBuffer: group.model.indices, indexBufferOffset: 0,
-                                          instanceCount: group.count)
-        }
+    private func drawShapes(_ encoder: MTLRenderCommandEncoder, _ buffer: MTLBuffer?, _ count: Int) {
+        guard let buffer else { return }
+        encoder.setVertexBuffer(boxModel.points, offset: 0, index: 0)
+        encoder.setVertexBuffer(buffer, offset: 0, index: 2)
+        encoder.drawIndexedPrimitives(type: .triangle, indexCount: boxModel.indexCount, indexType: .uint16,
+                                      indexBuffer: boxModel.indices, indexBufferOffset: 0, instanceCount: count)
     }
 
     /// The planes that limit the visible space.

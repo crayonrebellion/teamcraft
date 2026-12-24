@@ -257,8 +257,29 @@ extension GameHost {
         case .chest: openChest(position, number)
         case .dimLantern: setBlock(Block(.lantern), at: position)
         case .bedroll: rest(at: position, number)
+        case .amberDoor, .silverDoor, .needleDoor: toggleDoor(at: position)
+        case .sparkSwitch: change(position) { $0 ^ 1 }
+        case .timer: change(position) { ($0 + 8) & 31 }
         default: _ = useItem(on: position, number)
         }
+    }
+
+    private func change(_ position: BlockPosition, _ edit: (UInt8) -> UInt8) {
+        guard let block = block(at: position) else { return }
+        setBlock(Block(block.kind, state: edit(block.state)), at: position)
+    }
+
+    private func toggleDoor(at position: BlockPosition) {
+        guard let door = block(at: position) else { return }
+        setDoor(at: position, state: door.state ^ DoorState.open)
+    }
+
+    /// Changes the two halves of a door. The state can come from one of the two halves.
+    func setDoor(at position: BlockPosition, state: UInt8) {
+        guard let door = block(at: position), door.kind.isDoor else { return }
+        let low = door.state & DoorState.upper == 0 ? position : position + [0, -1, 0]
+        setBlock(Block(door.kind, state: state & ~DoorState.upper), at: low)
+        setBlock(Block(door.kind, state: state | DoorState.upper), at: low + [0, 1, 0])
     }
 
     var creatureStates: [EntityState] {

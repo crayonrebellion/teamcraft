@@ -220,9 +220,10 @@ extension GameHost {
                 areDropsChanged = true
                 continue
             }
-            if ground.definition.isSolid {
+            let top = Double(below.y) + ground.top
+            if ground.definition.isSolid, drop.position.y - 0.051 <= top {
                 drop.speed = 0
-                drop.position.y = max(drop.position.y, Double(below.y) + 1)
+                drop.position.y = max(drop.position.y, top)
             } else {
                 drop.speed = min(drop.speed + 20 * time, 15)
                 drop.position.y -= min(drop.speed * time, 0.9)
@@ -264,11 +265,16 @@ extension GameHost {
                                 z: Int32(position.z.rounded(.down))))?.definition.shape == .fluid
     }
 
+    private func isOnLadder(_ player: Player) -> Bool {
+        let p = player.pose.position
+        return block(at: BlockPosition(x: Int32(p.x.rounded(.down)), y: Int32((p.y + 0.5).rounded(.down)), z: Int32(p.z.rounded(.down))))?.kind == .ladder
+    }
+
     /// Calculates the damage when a player touches the ground.
     func checkFall(_ number: UInt16) {
         guard let player = players[number] else { return }
         let height = player.pose.position.y
-        if player.pose.isOnGround || player.pose.isFlying || isWater(at: player.pose.position + [0, 0.4, 0]) {
+        if player.pose.isOnGround || player.pose.isFlying || isWater(at: player.pose.position + [0, 0.4, 0]) || isOnLadder(player) {
             players[number]!.highestPoint = height
             if player.pose.isOnGround, !isWater(at: player.pose.position + [0, 0.4, 0]) {
                 hurt(number, Vitals.fallDamage(distance: player.highestPoint - height), "You fell from a high place.")

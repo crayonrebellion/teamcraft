@@ -23,14 +23,18 @@ extension GameHost {
 
     // MARK: Plants
 
-    /// Finds the plants that grow in a new column.
-    func findPlants(in column: Column) {
+    /// Finds the plants and the circuit parts in a column from the save file.
+    func findParts(in column: Column) {
         for (index, section) in column.sections.enumerated() where !section.isUniform {
             for y in 0..<32 {
                 for z in 0..<32 {
-                    for x in 0..<32 where Farming.isGrowing(section[x, y, z]) {
-                        growing.insert(BlockPosition(x: column.position.x * 32 + Int32(x), y: Int32(index * 32 + y),
-                                                     z: column.position.z * 32 + Int32(z)))
+                    for x in 0..<32 {
+                        let block = section[x, y, z]
+                        guard Farming.isGrowing(block) || block.isCircuitPart else { continue }
+                        let place = BlockPosition(x: column.position.x * 32 + Int32(x), y: Int32(index * 32 + y),
+                                                  z: column.position.z * 32 + Int32(z))
+                        if !block.isCircuitPart { growing.insert(place) } else { circuitPlaces.insert(place) }
+                        if block.kind == .stepPlate, block.state != 0 { pressedPlates[place] = stepNumber }
                     }
                 }
             }

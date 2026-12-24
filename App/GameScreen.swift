@@ -46,7 +46,7 @@ struct GameOverlay: View {
             if let reason = session.faintReason { FaintPanel(session: session, reason: reason) }
             if let problem = session.saveProblem {
                 VStack {
-                    Text("The world did not save: \(problem)").padding(12).background(.red.opacity(0.85), in: .capsule)
+                    Text("The world did not save: \(problem)").padding(12).background(.red.opacity(0.85), in: .rect(cornerRadius: 3))
                     Spacer()
                 }
                 .padding(20)
@@ -58,11 +58,11 @@ struct GameOverlay: View {
         GeometryReader { area in
             ForEach(session.tags) { tag in
                 Text(tag.name)
-                    .font(.system(.callout, design: .rounded, weight: .bold))
+                    .font(.system(.callout, weight: .bold))
                     .padding(.horizontal, 10).padding(.vertical, 3)
                     .foregroundStyle(.white)
-                    .background(Color.night.opacity(0.65), in: .capsule)
-                    .overlay(Capsule().strokeBorder(Color.explorer(tag.color), lineWidth: 1.5))
+                    .background(Color.night.opacity(0.65), in: .rect(cornerRadius: 3))
+                    .overlay(Rectangle().strokeBorder(Color.explorer(tag.color), lineWidth: 1.5))
                     .position(x: tag.place.x * area.size.width, y: tag.place.y * area.size.height)
             }
         }
@@ -73,7 +73,7 @@ struct GameOverlay: View {
 
 private struct Pointer: View {
     var body: some View {
-        Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2).frame(width: 12, height: 12)
+        Rectangle().strokeBorder(.white.opacity(0.9), lineWidth: 2).frame(width: 10, height: 10)
             .shadow(color: .black.opacity(0.6), radius: 1.5)
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -86,7 +86,7 @@ private struct BlockBar: View {
     var body: some View {
         VStack(spacing: 8) {
             Text(session.bar[session.selectedSlot]?.item.name ?? " ")
-                .font(.system(.callout, design: .rounded, weight: .semibold))
+                .font(.system(.callout, weight: .semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.7), radius: 2)
             HStack(spacing: 6) {
@@ -96,13 +96,13 @@ private struct BlockBar: View {
                         if let stack = session.bar[index] { StackView(stack: stack) }
                     }
                         .frame(width: 50, height: 50)
-                        .background(isSelected ? Color.amber.opacity(0.32) : .white.opacity(0.06), in: .circle)
-                        .overlay(Circle().strokeBorder(isSelected ? Color.amber : .clear, lineWidth: 2.5))
+                        .background(isSelected ? Color.amber.opacity(0.32) : .white.opacity(0.06), in: .rect(cornerRadius: 3))
+                        .overlay(Rectangle().strokeBorder(isSelected ? Color.amber : .clear, lineWidth: 2.5))
                         .scaleEffect(isSelected ? 1.1 : 1)
                 }
             }
             .padding(8)
-            .background(Color.night.opacity(0.72), in: .capsule)
+            .background(Color.night.opacity(0.72), in: .rect(cornerRadius: 3))
         }
         .animation(.snappy(duration: 0.15), value: session.selectedSlot)
         .allowsHitTesting(false)
@@ -118,17 +118,17 @@ private struct ChatPanel: View {
         VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(session.chat.enumerated()), id: \.offset) { _, line in
                 Text("\(Text(line.name.map { $0 + "  " } ?? "").bold().foregroundStyle(Color.amber))\(line.text)")
-                    .font(.system(.body, design: .rounded))
+                    .font(.system(.body))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(Color.night.opacity(0.62), in: .rect(cornerRadius: 12))
+                    .background(Color.night.opacity(0.62), in: .rect(cornerRadius: 3))
             }
             if session.panel == .chat {
                 TextField("Write a message", text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(.body, design: .rounded))
+                    .font(.system(.body))
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Color.night.opacity(0.9), in: .capsule)
+                    .background(Color.night.opacity(0.9), in: .rect(cornerRadius: 3))
                     .focused($isFocused)
                     .onAppear { isFocused = true }
                     .onSubmit {
@@ -147,7 +147,7 @@ private struct LoadingPanel: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("The world wakes up").font(.system(.title2, design: .rounded, weight: .bold))
+            Text("The world wakes up").font(.system(.title2, weight: .bold))
             ProgressView(value: min(part / 0.6, 1)).tint(.amber).frame(width: 240)
         }
         .panel()
@@ -160,11 +160,11 @@ private struct PausePanel: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Rest stop").font(.system(.largeTitle, design: .rounded, weight: .bold))
+            Text("Rest stop").font(.system(.largeTitle, weight: .bold))
             if let hosting = session.hosting, hosting.listener != nil {
                 VStack(spacing: 6) {
                     Text("Family code").opacity(0.75)
-                    Text(hosting.code).font(.system(size: 44, weight: .heavy, design: .rounded)).foregroundStyle(Color.amber)
+                    Text(hosting.code).font(.system(size: 44, weight: .heavy)).foregroundStyle(Color.amber)
                         .textSelection(.enabled)
                     ForEach(localAddresses(), id: \.self) { address in
                         Text(verbatim: "\(address):\(hosting.port)").font(.callout.monospaced()).textSelection(.enabled)
@@ -203,18 +203,18 @@ private struct BlockPanel: View {
 
     private var kinds: [BlockKind] {
         BlockDefinition.all.filter { block in
-            block.isBreakable && (search.isEmpty || block.name.localizedCaseInsensitiveContains(search))
+            block.isBreakable && block.kind.usualKind == block.kind && (search.isEmpty || block.name.localizedCaseInsensitiveContains(search))
         }.map(\.kind)
     }
 
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Blocks").font(.system(.title, design: .rounded, weight: .bold))
+                Text("Blocks").font(.system(.title, weight: .bold))
                 Spacer()
                 TextField("Search", text: $search).textFieldStyle(.plain)
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.black.opacity(0.3), in: .capsule).frame(width: 200)
+                    .background(.black.opacity(0.3), in: .rect(cornerRadius: 3)).frame(width: 200)
             }
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 8), count: 6), spacing: 8) {
@@ -230,7 +230,7 @@ private struct BlockPanel: View {
                             }
                             .padding(6)
                             .frame(width: 86)
-                            .background(Color.mist.opacity(0.08), in: .rect(cornerRadius: 16))
+                            .background(Color.mist.opacity(0.08), in: .rect(cornerRadius: 3))
                         }
                         .buttonStyle(.plain)
                     }

@@ -23,8 +23,6 @@ struct BlockVertex {
     float4 position [[position]];
     float3 relative;
     float3 normal;
-    float3 tangentU;
-    float3 tangentV;
     float2 uv;
     float4 light;
     float open;
@@ -56,32 +54,47 @@ static BlockVertex placeCorner(uint vid, Quad q, constant Uniforms& u, constant 
 
     uint4 open = uint4(q.corner[0], q.corner[1], q.corner[2], q.corner[3]) >> 24;
     bool turn = open.x + open.w > open.y + open.z;
-    bool reverse = face == 0 || face == 2 || face == 5 || face >= 8;
+    bool reverse = face == 0 || face == 2 || face == 5 || face == 8 || face == 9;
     const uint orders[4][4] = {{0, 1, 2, 3}, {1, 3, 0, 2}, {0, 2, 1, 3}, {1, 0, 3, 2}};
     uint c = orders[(turn ? 1 : 0) + (reverse ? 2 : 0)][vid];
     float2 corner = float2(c & 1, c >> 1);
 
     BlockVertex out;
-    float3 p;
-    if (face >= 6) {
+    float3 p, tangentU, tangentV;
+    if (face >= 10) {
+        // A slope goes up in one of four directions.
+        const float2 ways[4] = {float2(0, -1), float2(1, 0), float2(0, 1), float2(-1, 0)};
+        float2 way = ways[face - 10], across = float2(-way.y, way.x);
+        float2 flat = 0.5 + way * (corner.y - 0.5) + across * (corner.x - 0.5);
+        p = base + float3(flat.x, corner.y, flat.y);
+        out.normal = normalize(float3(-way.x, 1, -way.y));
+        out.uv = float2(corner.x, 1 - corner.y);
+    } else if (face >= 6) {
         bool first = (face & 1) == 0;
-        bool puff = (q.place & (1u << 29)) != 0;
-        float along = puff ? corner.x * 1.56 - 0.28 : 0.12 + corner.x * 0.76;
-        float rise = puff ? corner.y * 1.5 - 0.25 : corner.y;
-        p = base + float3(along, rise, first ? along : 1 - along);
+        float along = 0.12 + corner.x * 0.76;
+        p = base + float3(along, corner.y, first ? along : 1 - along);
         out.normal = float3(0, 1, 0);
-        out.tangentU = float3(0);
-        out.tangentV = float3(0);
         out.uv = float2(corner.x, 1 - corner.y);
     } else {
         uint axis = face >> 1;
         float side = (face & 1) == 0 ? 1 : 0;
         float3 n = float3(axis == 0, axis == 1, axis == 2);
-        out.tangentU = axis == 0 ? float3(0, 0, 1) : float3(1, 0, 0);
-        out.tangentV = axis == 1 ? float3(0, 0, 1) : float3(0, 1, 0);
-        p = base + n * side + out.tangentU * corner.x * size.x + out.tangentV * corner.y * size.y;
+        tangentU = axis == 0 ? float3(0, 0, 1) : float3(1, 0, 0);
+        tangentV = axis == 1 ? float3(0, 0, 1) : float3(0, 1, 0);
         out.normal = n * (side * 2 - 1);
-        out.uv = corner * size;
+        if ((q.place & (1u << 31)) != 0) {
+            float2 low = float2((q.look >> 10) & 15, (q.look >> 14) & 15);
+            float2 high = float2(((q.look >> 18) & 15) + 1, ((q.look >> 22) & 15) + 1);
+            if ((q.look & (1u << 31)) != 0) {
+                if (corner.x == low.y) corner.y = 0;
+                low.y = 0;
+            }
+            out.uv = mix(low, high, corner) / 16;
+            p = base + n * float((q.look >> 26) & 31) / 16 + tangentU * out.uv.x + tangentV * out.uv.y;
+        } else {
+            p = base + n * side + tangentU * corner.x * size.x + tangentV * corner.y * size.y;
+            out.uv = corner * size;
+        }
         if (axis != 1) out.uv.y = -out.uv.y;
         if ((q.place & (1u << 25)) != 0 && (face == 2 || (axis != 1 && corner.y > 0.5))) p.y -= 0.12;
         if ((q.place & (1u << 30)) != 0 && (face == 2 || (axis != 1 && corner.y > 0.5))) p.y -= 0.78;
@@ -175,11 +188,7 @@ fragment float4 blockFragment(BlockVertex in [[stage_in]],
     float3 world = in.relative + u.camera.xyz;
     float3 color = paint.rgb * (0.9 + 0.2 * softNoise(world.xz * 0.09 + world.y * 0.05));
 
-    // The normal turns a little near the edges, so each block looks round and soft.
-    float2 inside = fract(in.uv) - 0.5;
-    float2 bend = smoothstep(0.40, 0.5, abs(inside)) * sign(inside) * 0.38;
-    float3 normal = normalize(in.normal + in.tangentU * bend.x
-                              + in.tangentV * (abs(in.normal.y) > 0.5 ? bend.y : -bend.y));
+    float3 normal = normalize(in.normal);
 
     float3 light = in.light.yzw;
     float sky = in.light.x;
@@ -295,14 +304,16 @@ fragment float4 skyFragment(ScreenVertex in [[stage_in]], constant Uniforms& u [
     float3 d = normalize(far.xyz / far.w);
     if (u.fog.z > 0.5) return float4(addFog(float3(0), d * 60, u), 1);
     float3 color = skyColor(d, u);
-    float sun = dot(d, u.sunDirection.xyz);
-    color += u.sunColor.rgb * smoothstep(0.9990, 0.9994, sun) * 5;
+    // The sun is a square.
+    float3 s = u.sunDirection.xyz, right = normalize(cross(float3(0, 0, 1), s)), above = cross(s, right);
+    float2 place = float2(dot(d, right), dot(d, above)) / max(dot(d, s), 0.001);
+    if (dot(d, s) > 0 && max(abs(place.x), abs(place.y)) < 0.045) color += u.sunColor.rgb * 5;
     if (d.y > 0.02) {
         float2 grid = d.xz / (d.y + 0.35) * 90;
-        float star = step(0.9955, hash21(floor(grid))) * smoothstep(0.45, 0.1, length(fract(grid) - 0.5));
+        float star = step(0.9955, hash21(floor(grid))) * step(max(abs(fract(grid.x) - 0.5), abs(fract(grid.y) - 0.5)), 0.22);
         color += star * u.skyHorizon.w * float3(0.85, 0.93, 1.0) * smoothstep(0.02, 0.3, d.y);
         float2 p = d.xz / (d.y + 0.08) * 1.6 + u.camera.xz * 0.0015 + u.camera.w * 0.006;
-        float cloud = smoothstep(0.52, 0.80, cloudNoise(p)) * smoothstep(0.02, 0.22, d.y);
+        float cloud = step(0.56, cloudNoise(floor(p * 9) / 9)) * smoothstep(0.02, 0.22, d.y);
         float3 cloudColor = u.ambientColor.rgb * 0.75 + u.sunColor.rgb * 0.30;
         color = mix(color, cloudColor, cloud * 0.75);
     }

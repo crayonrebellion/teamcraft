@@ -12,6 +12,46 @@ func option(_ name: String) -> String? {
 
 func number(_ name: String, _ standard: Double) -> Double { option(name).flatMap(Double.init) ?? standard }
 
+/// Puts one of each building part on a stone floor in front of the camera.
+func addParts(_ columns: inout [Int: Column], x: Double, z: Double, y: Int, side: Int, first: ColumnPosition) {
+    func put(_ dx: Int, _ dy: Int, _ dz: Int, _ block: Block) {
+        let p = BlockPosition(x: Int32(x) + Int32(dx), y: Int32(y + dy), z: Int32(z) + Int32(dz))
+        let i = Int(p.column.x - first.x) + Int(p.column.z - first.z) * side
+        columns[i]?[p.localX, Int(p.y), p.localZ] = block
+    }
+    for dx in -8...8 {
+        for dz in -9...1 {
+            put(dx, -1, dz, Block(.stoneBrick))
+            for dy in 0...9 { put(dx, dy, dz, .air) }
+        }
+    }
+    let row: [Block] = [Block(.amberSlab), Block(.stoneBrickStairs), Block(.clayBrickSlope), Block(.needleStairs, state: 1), Block(.silverSlope, state: 3)]
+    for (i, block) in row.enumerated() { put(-6 + i * 2, 0, -5, block) }
+    for (i, kind) in [BlockKind.amberDoor, .silverDoor, .ironDoor].enumerated() {
+        put(-7 + i * 2, 0, -8, Block(kind))
+        put(-7 + i * 2, 1, -8, Block(kind, state: DoorState.upper))
+    }
+    for dx in 1...6 { put(dx, 0, -8, Block(.amberFence)) }
+    for dy in 0...3 {
+        put(8, dy, -8, Block(.stone))
+        put(8, dy, -7, Block(.ladder))
+    }
+    let lit: UInt8 = 12
+    put(-7, 0, -3, Block(.sparkSwitch, state: 1))
+    for dx in -6 ... -4 { put(dx, 0, -3, Block(.sparkWire, state: lit)) }
+    put(-3, 0, -3, Block(.notGate, state: 1))
+    for dx in -2 ... -1 { put(dx, 0, -3, Block(.sparkWire)) }
+    put(0, 0, -3, Block(.timer, state: 1))
+    put(1, 0, -3, Block(.andGate, state: 1 | CircuitState.on))
+    put(2, 0, -3, Block(.sparkWire, state: lit))
+    put(3, 0, -3, Block(.sparkLampLit))
+    put(4, 0, -3, Block(.sparkLamp))
+    put(5, 0, -3, Block(.pusher, state: 4 | CircuitState.extended))
+    put(5, 1, -3, Block(.pusherHead, state: 4))
+    put(6, 0, -3, Block(.puller, state: 2))
+    put(7, 0, -3, Block(.stepPlate))
+}
+
 func snapshot() throws {
     let generator = TerrainGenerator(seed: UInt32(number("seed", 42)))
     var x = number("x", .nan), z = number("z", .nan)
@@ -51,6 +91,7 @@ func snapshot() throws {
             made.withLock { $0[i] = column }
         }
     }
+    if option("parts") == "yes" { made.withLock { addParts(&$0, x: x, z: z, y: ground.height, side: side, first: position(0)) } }
     let columns = made.withLock { $0 }
     let inner = (0..<(side * side)).filter { i in
         i % side > 0 && i % side < side - 1 && i / side > 0 && i / side < side - 1

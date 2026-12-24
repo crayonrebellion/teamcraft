@@ -21,9 +21,9 @@ struct MenuScreen: View {
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             VStack(spacing: 22) {
                 VStack(spacing: 4) {
-                    Text(gameName).font(.system(size: 60, weight: .heavy, design: .rounded)).foregroundStyle(Color.amber)
+                    Text(gameName).font(.system(size: 60, weight: .heavy)).foregroundStyle(Color.amber)
                     Text("Dig, build, and bring the light back.")
-                        .font(.system(.title3, design: .rounded)).foregroundStyle(Color.mist)
+                        .font(.system(.title3)).foregroundStyle(Color.mist)
                 }
                 profileRow
                 HStack(alignment: .top, spacing: 20) {
@@ -52,15 +52,15 @@ struct MenuScreen: View {
         HStack(spacing: 14) {
             TextField("Your name", text: $model.playerName)
                 .textFieldStyle(.plain)
-                .font(.system(.title3, design: .rounded, weight: .semibold))
+                .font(.system(.title3, weight: .semibold))
                 .padding(.horizontal, 16).padding(.vertical, 9)
-                .background(.black.opacity(0.28), in: .capsule)
+                .background(.black.opacity(0.28), in: .rect(cornerRadius: 3))
                 .frame(width: 220)
             HStack(spacing: 7) {
                 ForEach(Explorer.colors.indices, id: \.self) { index in
                     Button { model.playerColor = index } label: {
-                        Circle().fill(Color.explorer(index)).frame(width: 26, height: 26)
-                            .overlay(Circle().strokeBorder(.white, lineWidth: model.playerColor == index ? 3 : 0))
+                        Rectangle().fill(Color.explorer(index)).frame(width: 26, height: 26)
+                            .overlay(Rectangle().strokeBorder(.white, lineWidth: model.playerColor == index ? 3 : 0))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Scarf color \(index + 1)")
@@ -73,7 +73,7 @@ struct MenuScreen: View {
     private var worldList: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Your worlds").font(.system(.title2, design: .rounded, weight: .bold))
+                Text("Your worlds").font(.system(.title2, weight: .bold))
                 Spacer()
                 Toggle("Family can join", isOn: $isShared).toggleStyle(.switch).tint(.amber)
             }
@@ -83,7 +83,7 @@ struct MenuScreen: View {
                     ForEach(model.worlds) { world in
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(world.name).font(.system(.headline, design: .rounded))
+                                Text(world.name).font(.system(.headline))
                                 Text("\(world.mode == .survival ? "Survival" : "Creative"), \(world.date, format: .dateTime.day().month().hour().minute())").font(.caption).opacity(0.7)
                             }
                             Spacer()
@@ -92,7 +92,7 @@ struct MenuScreen: View {
                             Button("Play") { model.play(world, isShared: isShared) }.buttonStyle(GameButtonStyle())
                         }
                         .padding(10)
-                        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 16))
+                        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 3))
                     }
                 }
             }
@@ -104,7 +104,7 @@ struct MenuScreen: View {
 
     private var gameList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Family games").font(.system(.title2, design: .rounded, weight: .bold))
+            Text("Family games").font(.system(.title2, weight: .bold))
             ScrollView {
                 VStack(spacing: 8) {
                     if model.games.isEmpty {
@@ -116,12 +116,12 @@ struct MenuScreen: View {
                     }
                     ForEach(model.games) { game in
                         HStack {
-                            Text(game.name).font(.system(.headline, design: .rounded))
+                            Text(game.name).font(.system(.headline))
                             Spacer()
                             Button("Join") { joinTarget = .game(game) }.buttonStyle(GameButtonStyle())
                         }
                         .padding(10)
-                        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 16))
+                        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 3))
                     }
                 }
                 .frame(maxWidth: .infinity)

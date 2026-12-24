@@ -120,6 +120,11 @@ public enum Mining {
         if broken.kind == .grainCrop, broken.state >= Farming.ripeStage {
             return [ItemStack(.thing(.grain), random < 0.5 ? 2 : 3), ItemStack(.thing(.grainSeed), random < 0.4 ? 2 : 1)]
         }
+        // The lower half of a door gives the item.
+        if broken.kind.isDoor, broken.state & DoorState.upper != 0 { return [] }
+        if broken.kind.form?.form == .slab, broken.state == 2 {
+            return drops(from: broken.kind, with: tool, random: random).map { ItemStack($0.item, 2) }
+        }
         return drops(from: broken.kind, with: tool, random: random)
     }
 
@@ -135,7 +140,8 @@ public enum Mining {
             [ItemStack(.thing(thing), UInt16(low + Int(random * Float(high - low + 1))))]
         }
         switch kind {
-        case .air, .water, .rootstone, .glass, .ice, .thornbush: return []
+        case .air, .water, .rootstone, .glass, .ice, .thornbush, .pusherHead: return []
+        case .sparkLampLit: return [ItemStack(.block(.sparkLamp))]
         case .stone: return [ItemStack(.block(.rubble))]
         case .dimLantern: return [ItemStack(.block(.lantern))]
         case .turf, .snowTurf, .tilledSoil: return [ItemStack(.block(.soil))]

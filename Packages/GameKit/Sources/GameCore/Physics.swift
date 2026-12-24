@@ -30,6 +30,7 @@ public struct PlayerBody: Sendable, Equatable {
     public var climbsSteps = true
     public private(set) var isOnGround = false
     public private(set) var isInWater = false
+    public private(set) var isOnLadder = false
     /// The distance of the last fall. The value is zero until the player touches the ground.
     public private(set) var landingDistance = 0.0
     private var highestPoint: Double
@@ -55,6 +56,7 @@ public struct PlayerBody: Sendable, Equatable {
             return
         }
         isInWater = middle.definition.shape == .fluid
+        isOnLadder = !isFlying && middle.kind == .ladder
 
         var wish = SIMD2<Double>(
             Double(sin32(yaw)) * Double(input.forward) + Double(cos32(yaw)) * Double(input.side),
@@ -76,6 +78,8 @@ public struct PlayerBody: Sendable, Equatable {
         } else if isInWater {
             let target = input.jump ? 3.6 : input.sneak ? -3.2 : -1.2
             velocity.y += (target - velocity.y) * min(5 * time, 1)
+        } else if isOnLadder {
+            velocity.y = input.jump || input.forward > 0.1 ? 2.8 : input.sneak ? 0 : -2.4
         } else {
             velocity.y = max(velocity.y - Self.gravity * time, -48)
             if input.jump, isOnGround { velocity.y = Self.jumpSpeed }
@@ -87,8 +91,9 @@ public struct PlayerBody: Sendable, Equatable {
         isOnGround = blocked && fallSpeed <= 0
         if blocked { velocity.y = 0 }
         if isOnGround, isFlying, input.sneak { isFlying = false }
+        if wasOnGround, !isOnGround, velocity.y <= 0, !isFlying, !isInWater, !isOnLadder { stepDown(world) }
 
-        let canClimb = climbsSteps && (wasOnGround || isInWater) && !input.sneak && !isFlying
+        let canClimb = climbsSteps && (wasOnGround || isInWater || isOnLadder) && !input.sneak && !isFlying
         for axis in [0, 2] {
             let before = position
             guard move(axis, velocity[axis] * time, world) else {
@@ -105,7 +110,7 @@ public struct PlayerBody: Sendable, Equatable {
         if isOnGround {
             if !wasOnGround { landingDistance = max(highestPoint - position.y, 0) }
             highestPoint = position.y
-        } else if isFlying || isInWater {
+        } else if isFlying || isInWater || isOnLadder {
             highestPoint = position.y
         } else {
             highestPoint = max(highestPoint, position.y)
@@ -127,21 +132,58 @@ public struct PlayerBody: Sendable, Equatable {
             && position.y + Self.height > Double(block.y) && position.y < Double(block.y + 1)
     }
 
+    /// True when the solid part of a new block would touch the body.
+    public func overlaps(_ block: Block, at place: BlockPosition) -> Bool {
+        guard block.definition.isSolid else { return false }
+        guard block.definition.shape == .parts else { return overlaps(place) }
+        let (low, high) = Self.space(at: position), corner = SIMD3(Double(place.x), Double(place.y), Double(place.z))
+        return block.walls.contains { box in
+            let a = corner + SIMD3<Double>(box.low) / 16, b = corner + SIMD3<Double>(box.high) / 16
+            return a.x < high.x && a.y < high.y && a.z < high.z && b.x > low.x && b.y > low.y && b.z > low.z
+        }
+    }
+
     // MARK: Collision
 
     private static func cell(_ value: Double) -> Int32 { Int32(value.rounded(.down)) }
 
-    private static func isSolid(_ block: Block?) -> Bool { block?.definition.isSolid ?? true }
-
-    private func isFree(at point: SIMD3<Double>, _ world: some BlockSource) -> Bool {
-        let half = Self.width / 2 - Self.gap
-        for y in Self.cell(point.y + Self.gap)...Self.cell(point.y + Self.height - Self.gap) {
-            for z in Self.cell(point.z - half)...Self.cell(point.z + half) {
-                for x in Self.cell(point.x - half)...Self.cell(point.x + half)
-                where Self.isSolid(world.block(x: x, y: y, z: z)) { return false }
+    /// Finds the solid boxes that are in a space. A block that is not available is solid.
+    private static func boxes(from low: SIMD3<Double>, to high: SIMD3<Double>, _ world: some BlockSource,
+                              _ visit: (_ low: SIMD3<Double>, _ high: SIMD3<Double>) -> Void) {
+        // A fence is higher than one block, so the search starts one block lower.
+        for y in (cell(low.y) - 1)...cell(high.y) {
+            for z in cell(low.z)...cell(high.z) {
+                for x in cell(low.x)...cell(high.x) {
+                    let corner = SIMD3(Double(x), Double(y), Double(z))
+                    func add(_ a: SIMD3<Double>, _ b: SIMD3<Double>) {
+                        if a.x < high.x, a.y < high.y, a.z < high.z, b.x > low.x, b.y > low.y, b.z > low.z { visit(a, b) }
+                    }
+                    guard let block = world.block(x: x, y: y, z: z) else {
+                        add(corner, corner + 1)
+                        continue
+                    }
+                    let definition = block.definition
+                    guard definition.isSolid else { continue }
+                    guard definition.shape == .parts else {
+                        add(corner, corner + 1)
+                        continue
+                    }
+                    for box in block.walls { add(corner + SIMD3<Double>(box.low) / 16, corner + SIMD3<Double>(box.high) / 16) }
+                }
             }
         }
-        return true
+    }
+
+    private static func space(at point: SIMD3<Double>) -> (low: SIMD3<Double>, high: SIMD3<Double>) {
+        let half = width / 2 - gap
+        return (point + [-half, gap, -half], point + [half, height - gap, half])
+    }
+
+    private func isFree(at point: SIMD3<Double>, _ world: some BlockSource) -> Bool {
+        let (low, high) = Self.space(at: point)
+        var isFree = true
+        Self.boxes(from: low, to: high, world) { _, _ in isFree = false }
+        return isFree
     }
 
     private func touchesGround(_ world: some BlockSource) -> Bool { !isFree(at: position - [0, 0.05, 0], world) }
@@ -162,12 +204,14 @@ public struct PlayerBody: Sendable, Equatable {
             position = target
             return false
         }
-        let low = axis == 1 ? 0 : -Self.width / 2, high = axis == 1 ? Self.height : Self.width / 2
-        if limited > 0 {
-            target[axis] = (position[axis] + limited + high).rounded(.down) - high - Self.gap
-        } else {
-            target[axis] = (position[axis] + limited + low).rounded(.up) - low + (axis == 1 ? 0 : Self.gap)
+        let (low, high) = Self.space(at: target)
+        let start = axis == 1 ? 0 : -Self.width / 2, end = axis == 1 ? Self.height : Self.width / 2
+        var limit = limited > 0 ? Double.infinity : -Double.infinity
+        Self.boxes(from: low, to: high, world) { boxLow, boxHigh in
+            limit = limited > 0 ? min(limit, boxLow[axis] - end - Self.gap)
+                : max(limit, boxHigh[axis] - start + (axis == 1 ? 0 : Self.gap))
         }
+        target[axis] = limit
         let isForward = limited > 0 ? target[axis] >= position[axis] : target[axis] <= position[axis]
         if isForward, isFree(at: target, world) { position = target }
         return true
@@ -176,12 +220,29 @@ public struct PlayerBody: Sendable, Equatable {
     private mutating func climb(_ axis: Int, from start: SIMD3<Double>, distance: Double,
                                 _ world: some BlockSource) -> Bool {
         var target = start
-        target.y = start.y.rounded(.down) + 1 + Self.gap
-        guard target.y - start.y <= 1.01, isFree(at: target, world) else { return false }
         target[axis] += distance + (distance > 0 ? 0.05 : -0.05)
-        guard isFree(at: target, world) else { return false }
+        let (low, high) = Self.space(at: target)
+        var top = start.y
+        Self.boxes(from: low, to: high, world) { _, boxHigh in
+            // A high part, such as a ceiling, is not a step.
+            if boxHigh.y - start.y <= 1.01 { top = max(top, boxHigh.y) }
+        }
+        guard top > start.y else { return false }
+        var above = start
+        above.y = top + Self.gap
+        target.y = above.y
+        guard isFree(at: above, world), isFree(at: target, world) else { return false }
         position = target
         return true
+    }
+
+    /// Keeps the body on the ground when it walks down a slope or a stair.
+    private mutating func stepDown(_ world: some BlockSource) {
+        let low = position - [0, 0.55, 0]
+        guard !isFree(at: low, world) else { return }
+        _ = move(1, -0.55, world)
+        isOnGround = true
+        velocity.y = 0
     }
 }
 
@@ -191,6 +252,15 @@ public struct BlockHit: Sendable, Equatable {
     /// The empty side of the block that the line touches first.
     public var normal: SIMD3<Int32>
     public var distance: Double
+    /// The exact point on the surface.
+    public var point: SIMD3<Double>
+
+    public init(position: BlockPosition, normal: SIMD3<Int32>, distance: Double, point: SIMD3<Double>) {
+        self.position = position
+        self.normal = normal
+        self.distance = distance
+        self.point = point
+    }
 
     public var neighbor: BlockPosition {
         .init(x: position.x + normal.x, y: position.y + normal.y, z: position.z + normal.z)
@@ -214,8 +284,11 @@ extension BlockSource {
         while distance <= reach {
             guard let block = block(x: cell.x, y: cell.y, z: cell.z) else { return nil }
             let shape = block.definition.shape
-            if shape != .empty, shape != .fluid || stopsAtWater {
-                return BlockHit(position: .init(x: cell.x, y: cell.y, z: cell.z), normal: normal, distance: distance)
+            if shape == .parts {
+                if let hit = boxHit(block, cell, start, direction), hit.distance <= reach { return hit }
+            } else if shape != .empty, shape != .fluid || stopsAtWater {
+                return BlockHit(position: .init(x: cell.x, y: cell.y, z: cell.z), normal: normal, distance: distance,
+                                point: start + direction * distance)
             }
             let axis = next.x < next.y ? (next.x < next.z ? 0 : 2) : (next.y < next.z ? 1 : 2)
             distance = next[axis]
@@ -226,5 +299,35 @@ extension BlockSource {
             normal[axis] = -step[axis]
         }
         return nil
+    }
+
+    /// Finds the nearest small box of one block on the line.
+    private func boxHit(_ block: Block, _ cell: SIMD3<Int32>, _ start: SIMD3<Double>, _ direction: SIMD3<Double>) -> BlockHit? {
+        let corner = SIMD3<Double>(Double(cell.x), Double(cell.y), Double(cell.z))
+        var best: BlockHit?
+        for box in block.boxes {
+            // A flat part is difficult to select, so the line can touch a small space above it.
+            var low = corner + SIMD3<Double>(box.low) / 16, high = corner + SIMD3<Double>(box.high) / 16
+            if block.isWire { (low, high) = (corner, corner + [1, 0.12, 1]) }
+            var near = 0.0, far = Double.infinity, side = SIMD3<Int32>.zero, isHit = true
+            for axis in 0..<3 {
+                if direction[axis] == 0 {
+                    if start[axis] < low[axis] || start[axis] > high[axis] { isHit = false }
+                    continue
+                }
+                let a = (low[axis] - start[axis]) / direction[axis], b = (high[axis] - start[axis]) / direction[axis]
+                if min(a, b) > near {
+                    near = min(a, b)
+                    side = .zero
+                    side[axis] = direction[axis] > 0 ? -1 : 1
+                }
+                far = min(far, max(a, b))
+            }
+            if isHit, near <= far, near < best?.distance ?? .infinity {
+                best = BlockHit(position: .init(x: cell.x, y: cell.y, z: cell.z), normal: side, distance: near,
+                                point: start + direction * near)
+            }
+        }
+        return best
     }
 }

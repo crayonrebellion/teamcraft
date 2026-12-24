@@ -39,3 +39,20 @@ private func mesh(ground: Bool = false, _ edit: (inout Column) -> Void) -> Colum
     #expect(result.water.count == 6)
     #expect(result.solid.count == 4)
 }
+
+@Test func smallBoxesMakeTheCorrectFaces() {
+    #expect(mesh { $0[8, 40, 8] = Block(.stoneSlab) }.solid.count == 6)
+    // The slope has one slope face, a back, a bottom, and two triangles.
+    #expect(mesh { $0[8, 40, 8] = Block(.stoneSlope) }.solid.count == 5)
+    // The solid block hides the bottom of the slab, and the top of the block stays.
+    let result = mesh { column in
+        column[8, 40, 8] = Block(.stone)
+        column[8, 41, 8] = Block(.stoneSlab)
+    }
+    #expect(result.solid.count == 11)
+}
+
+@Test func allBlocksAndItemsHaveAnIcon() {
+    for kind in BlockKind.allCases where kind != .air { #expect(BlockIcon.image(for: kind) != nil, "\(kind)") }
+    for thing in Thing.allCases { #expect(ItemIcon.image(for: .thing(thing)) != nil) }
+}

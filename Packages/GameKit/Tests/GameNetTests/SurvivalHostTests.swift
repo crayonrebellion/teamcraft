@@ -231,5 +231,6 @@ final class TestGame {
     await game.host.setPeaceful(true)
     _ = await game.host.spawn(.gloomcap, at: game.place + [3, 0, 0])
     await game.step(6)
-    #expect(mia.entities.isEmpty)
+    let monsters: Set<EntityKind> = [.gloomcap, .rattlekin, .duskwing, .spore]
+    #expect(!mia.entities.values.contains { monsters.contains($0.state.kind) })
 }
