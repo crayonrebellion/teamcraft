@@ -36,6 +36,35 @@ public struct RemotePlayer: Sendable {
     }
 }
 
+/// A moving object with its last two positions.
+public struct RemoteEntity: Sendable {
+    public private(set) var state: EntityState
+    private var previous: EntityState
+    private var time: Double
+
+    init(_ state: EntityState, time: Double) {
+        self.state = state
+        previous = state
+        self.time = time
+    }
+
+    mutating func update(_ new: EntityState, time: Double) {
+        previous = pose(at: time)
+        state = new
+        self.time = time
+    }
+
+    /// A smooth position between the last two messages.
+    public func pose(at now: Double) -> EntityState {
+        let part = min(max((now - time) / 0.06, 0), 1)
+        var result = state
+        result.position = previous.position + (state.position - previous.position) * part
+        let turn = (state.yaw - previous.yaw).remainder(dividingBy: 2 * .pi)
+        result.yaw = previous.yaw + turn * Float(part)
+        return result
+    }
+}
+
 /// The part of the game that each player has. It keeps a copy of the near world.
 public final class GameClient: BlockSource {
     public enum State: Equatable, Sendable {
@@ -58,6 +87,13 @@ public final class GameClient: BlockSource {
     public private(set) var columns: [ColumnPosition: Column] = [:]
     public private(set) var players: [UInt16: RemotePlayer] = [:]
     public private(set) var chat: [ChatLine] = []
+    public private(set) var satchel = Satchel()
+    public private(set) var vitals = Vitals()
+    public private(set) var selectedSlot = 0
+    public private(set) var chest: (position: BlockPosition, satchel: Satchel)?
+    public private(set) var entities: [UInt32: RemoteEntity] = [:]
+    /// The reason why the player has no health, or nil.
+    public private(set) var faintReason: String?
     /// The host sets this value when the player must move to a new place.
     public var newPlace: PlayerPose?
     private var changed: Set<ColumnPosition> = []
@@ -137,6 +173,23 @@ public final class GameClient: BlockSource {
             chat.append(ChatLine(name: speaker, text: text, time: time))
             if chat.count > 100 { chat.removeFirst() }
         case .time(let time): timeOfDay = time
+        case .satchel(let satchel): self.satchel = satchel
+        case .vitals(let vitals):
+            self.vitals = vitals
+            if vitals.isAlive { faintReason = nil }
+        case .chest(let position, let satchel): chest = (position, satchel)
+        case .chestClosed: chest = nil
+        case .entities(let states):
+            var next: [UInt32: RemoteEntity] = [:]
+            for state in states {
+                var entity = entities[state.id] ?? RemoteEntity(state, time: time)
+                entity.update(state, time: time)
+                next[state.id] = entity
+            }
+            entities = next
+        case .fainted(let reason):
+            faintReason = reason
+            chest = nil
         }
     }
 
@@ -197,14 +250,39 @@ public final class GameClient: BlockSource {
     public func say(_ text: String) { send(.chat(text)) }
     public func setViewDistance(_ columns: UInt8) { send(.setViewDistance(columns: columns)) }
 
+    /// The seconds that the player must dig, or nil when the block cannot break.
+    public func digTime(for kind: BlockKind) -> Float? {
+        isCreative ? 0 : Mining.time(for: kind, with: satchel.slots[selectedSlot]?.item.tool)
+    }
+
+    public func startBreak(at position: BlockPosition) { send(.startBreak(position)) }
+
     /// The change shows immediately. The host always answers with the correct block.
     public func breakBlock(at position: BlockPosition) {
         send(.breakBlock(position))
-        if isCreative { setBlock(.air, at: position) }
+        if faintReason == nil { setBlock(.air, at: position) }
     }
 
     public func placeBlock(_ block: Block, at position: BlockPosition) {
         send(.placeBlock(position, block))
-        if isCreative { setBlock(block, at: position) }
+        if isCreative || satchel.slots[selectedSlot]?.item.block == block.kind { setBlock(block, at: position) }
+    }
+
+    public func select(slot: Int) {
+        guard slot != selectedSlot, (0..<Satchel.barCount).contains(slot) else { return }
+        selectedSlot = slot
+        send(.selectSlot(UInt8(slot)))
+    }
+
+    public func moveItem(from: ItemPlace, to: ItemPlace, count: UInt16) { send(.moveItem(from: from, to: to, count: count)) }
+    public func dropItem(slot: Int, count: UInt16) { send(.dropItem(slot: UInt8(clamping: slot), count: count)) }
+    public func make(_ recipe: Recipe) { send(.make(recipe: recipe.id)) }
+    public func eat() { send(.eat) }
+    public func openChest(at position: BlockPosition) { send(.openChest(position)) }
+    public func wakeUp() { send(.wakeUp) }
+
+    public func closeChest() {
+        chest = nil
+        send(.closeChest)
     }
 }

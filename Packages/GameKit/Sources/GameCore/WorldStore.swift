@@ -42,6 +42,7 @@ public final class WorldStore {
                 CREATE TABLE IF NOT EXISTS columns (dimension INTEGER, x INTEGER, z INTEGER, data BLOB NOT NULL,
                 PRIMARY KEY (dimension, x, z)) WITHOUT ROWID
                 """)
+            try run("CREATE TABLE IF NOT EXISTS details (key TEXT PRIMARY KEY, data BLOB NOT NULL) WITHOUT ROWID")
             try run("CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, data BLOB NOT NULL) WITHOUT ROWID")
         } catch {
             sqlite3_close_v2(database)
@@ -102,6 +103,22 @@ public final class WorldStore {
     public func savePlayer(id: String, data: [UInt8]) throws {
         try run("INSERT OR REPLACE INTO players VALUES (?1, ?2)") {
             sqlite3_bind_text($0, 1, id, -1, Self.copiesText)
+            self.bind($0, 2, data)
+        }
+    }
+
+    /// Reads other saved data, such as the items in a chest.
+    public func detail(_ key: String) throws -> [UInt8]? {
+        try blob("SELECT data FROM details WHERE key = ?1") { sqlite3_bind_text($0, 1, key, -1, Self.copiesText) }
+    }
+
+    /// Saves other data. A nil value removes the old data.
+    public func saveDetail(_ key: String, data: [UInt8]?) throws {
+        guard let data else {
+            return try run("DELETE FROM details WHERE key = ?1") { sqlite3_bind_text($0, 1, key, -1, Self.copiesText) }
+        }
+        try run("INSERT OR REPLACE INTO details VALUES (?1, ?2)") {
+            sqlite3_bind_text($0, 1, key, -1, Self.copiesText)
             self.bind($0, 2, data)
         }
     }

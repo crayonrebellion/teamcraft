@@ -3,7 +3,7 @@ import GameCore
 
 /// Controls one world. All players, and also the player on the same Mac, use links to the host.
 public actor GameHost {
-    private struct Player {
+    struct Player {
         let number: UInt16
         let profile: PlayerProfile
         let link: any Link
@@ -15,6 +15,18 @@ public actor GameHost {
         /// The distance that the player can move now. It increases with time.
         var moveBudget = 40.0
         var chatBudget = 5.0
+        var satchel = Satchel()
+        var vitals = Vitals()
+        var selectedSlot = 0
+        var openChest: BlockPosition?
+        var digging: (position: BlockPosition, step: Int)?
+        /// The highest point since the player was on the ground.
+        var highestPoint = 0.0
+        /// The health, energy, and air that the client knows, in half points.
+        var sentVitals = SIMD3<Int>(repeating: -1)
+        var hadEntities = false
+
+        var heldItem: ItemStack? { satchel.slots[selectedSlot] }
     }
 
     private struct Visitor {
@@ -34,22 +46,28 @@ public actor GameHost {
     private static let reach = 7.0
     private static let largestSpeed = 32.0
 
-    public private(set) var settings: WorldSettings
+    public internal(set) var settings: WorldSettings
     public let code: String
     private let generator: TerrainGenerator
-    private let spawn: BlockPosition
-    private let store: WorldStore?
+    let spawn: BlockPosition
+    let store: WorldStore?
     private let backupFolder: URL?
 
     private var visitors: [Visitor] = []
-    private var players: [UInt16: Player] = [:]
+    var players: [UInt16: Player] = [:]
     private var nextNumber: UInt16 = 1
     private var columns: [ColumnPosition: LoadedColumn] = [:]
     private var loading: Set<ColumnPosition> = []
-    private var stepNumber = 0
+    var stepNumber = 0
+    var drops: [UInt32: Drop] = [:]
+    var nextEntity: UInt32 = 1
+    /// The chests that are in memory. The host saves a chest when it changes.
+    var chests: [BlockPosition: Satchel] = [:]
+    var changedChests: Set<BlockPosition> = []
+    var areDropsChanged = false
     private var loop: Task<Void, Never>?
     /// The last error from the save file. The app shows this text to the host.
-    public private(set) var saveProblem: String?
+    public internal(set) var saveProblem: String?
 
     /// Without a file address, the world exists only in memory.
     public init(settings newSettings: WorldSettings, file: URL? = nil, code: String = "") throws {
@@ -62,6 +80,8 @@ public actor GameHost {
         backupFolder = file.map { $0.deletingPathExtension().appendingPathExtension("backups") }
         generator = TerrainGenerator(seed: settings.seed)
         spawn = generator.spawnPoint()
+        drops = try Self.loadDrops(store)
+        nextEntity = UInt32(drops.count + 1)
     }
 
     public var playerCount: Int { players.count }
@@ -112,7 +132,9 @@ public actor GameHost {
         receiveVisitors()
         receivePlayers()
         if stepNumber % 3 == 0 {
+            stepSurvival(time: 3 / Double(Self.stepsPerSecond))
             sendPoses()
+            sendEntities()
             sendColumns()
         }
         settings.timeOfDay += 1 / (Self.dayLength * Double(Self.stepsPerSecond))
@@ -164,10 +186,16 @@ public actor GameHost {
 
         let number = nextNumber
         nextNumber = nextNumber == .max ? 1 : nextNumber + 1
-        let saved = (try? store?.player(id: profile.id)).flatMap { $0 }.flatMap { try? PlayerPose(encoded: $0) }
         let start = SIMD3(Double(spawn.x) + 0.5, Double(spawn.y), Double(spawn.z) + 0.5)
-        let player = Player(number: number, profile: profile, link: link, name: freeName(profile.name),
-                            pose: saved ?? PlayerPose(position: start))
+        var player = Player(number: number, profile: profile, link: link, name: freeName(profile.name),
+                            pose: PlayerPose(position: start))
+        do {
+            if let data = try store?.player(id: profile.id) { try player.load(data) }
+        } catch {
+            // New data must not replace the saved items, so the player cannot continue.
+            return refuse("The saved data of this player is damaged.")
+        }
+        player.highestPoint = player.pose.position.y
         send(.welcome(player: number, world: settings.name, isCreative: settings.mode == .creative,
                       pose: player.pose, time: Float(settings.timeOfDay)), to: player)
         for other in players.values {
@@ -176,6 +204,8 @@ public actor GameHost {
         sendAll(.playerJoined(number, name: player.name, color: profile.color, pose: player.pose))
         sendAll(.chat(player: 0, "\(player.name) joined the game."))
         players[number] = player
+        send(.satchel(player.satchel), to: player)
+        if !player.vitals.isAlive { send(.fainted("You rested for a long time."), to: player) }
     }
 
     private func freeName(_ wanted: String) -> String {
@@ -222,6 +252,7 @@ public actor GameHost {
         case .move(var pose):
             let change = pose.position - player.pose.position
             let distance = (change * change).sum().squareRoot()
+            guard player.vitals.isAlive else { return }
             if distance > player.moveBudget {
                 send(.placePlayer(player.pose), to: player)
                 return
@@ -230,6 +261,7 @@ public actor GameHost {
             player.moveBudget -= distance
             player.pose = pose
             players[number] = player
+            checkFall(number)
         case .breakBlock(let position): breakBlock(position, player)
         case .placeBlock(let position, let block): placeBlock(position, block, player)
         case .chat(let text):
@@ -241,6 +273,16 @@ public actor GameHost {
             players[number]?.viewDistance = Int32(min(max(count, 2), 12))
         case .columnsReceived(let count):
             players[number]?.onTheWay = max(player.onTheWay - Int(count), 0)
+        case .selectSlot(let slot):
+            if slot < Satchel.barCount { players[number]?.selectedSlot = Int(slot) }
+        case .startBreak(let position): players[number]?.digging = (position, stepNumber)
+        case .moveItem(let from, let to, let count): moveItem(from, to, count, number)
+        case .dropItem(let slot, let count): dropItem(Int(slot), count, number)
+        case .make(let recipe): make(recipe, number)
+        case .eat: eat(number)
+        case .openChest(let position): openChest(position, number)
+        case .closeChest: players[number]?.openChest = nil
+        case .wakeUp: wakeUp(number)
         }
     }
 
@@ -248,12 +290,19 @@ public actor GameHost {
 
     private func breakBlock(_ position: BlockPosition, _ player: Player) {
         guard let old = block(at: position) else { return }
-        guard settings.mode == .creative, canReach(position, player), old.definition.isBreakable else {
+        guard player.vitals.isAlive, canReach(position, player), old.definition.isBreakable,
+              settings.mode == .creative || canDig(old.kind, at: position, player) else {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(.air, at: position)
+        collect(old.kind, from: position, player.number)
         let above = BlockPosition(x: position.x, y: position.y + 1, z: position.z)
-        if block(at: above)?.definition.shape == .plant { setBlock(.air, at: above) }
+        if let plant = block(at: above), plant.definition.shape == .plant {
+            setBlock(.air, at: above)
+            if settings.mode == .survival {
+                for stack in Mining.drops(from: plant.kind, with: nil, random: .random(in: 0..<1)) { addDrop(stack, at: above) }
+            }
+        }
     }
 
     private func placeBlock(_ position: BlockPosition, _ block: Block, _ player: Player) {
@@ -263,24 +312,29 @@ public actor GameHost {
         let isBlocked = new.isSolid && players.values.contains {
             PlayerBody(position: $0.pose.position).overlaps(position)
         }
-        guard settings.mode == .creative, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
+        let hasItem = settings.mode == .creative || player.heldItem?.item.block == block.kind
+        guard player.vitals.isAlive, hasItem, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(block, at: position)
+        if settings.mode == .survival {
+            _ = players[player.number]!.satchel.take(1, from: player.selectedSlot)
+            sendSatchel(player.number)
+        }
     }
 
-    private func canReach(_ position: BlockPosition, _ player: Player) -> Bool {
+    func canReach(_ position: BlockPosition, _ player: Player) -> Bool {
         let eye = player.pose.position + [0, PlayerBody.eyeHeight, 0]
         let center = SIMD3(Double(position.x) + 0.5, Double(position.y) + 0.5, Double(position.z) + 0.5)
         return ((center - eye) * (center - eye)).sum() <= Self.reach * Self.reach
     }
 
-    private func block(at position: BlockPosition) -> Block? {
+    func block(at position: BlockPosition) -> Block? {
         guard position.isInHeightRange else { return nil }
         return columns[position.column]?.column[position.localX, Int(position.y), position.localZ]
     }
 
-    private func setBlock(_ block: Block, at position: BlockPosition) {
+    func setBlock(_ block: Block, at position: BlockPosition) {
         guard position.isInHeightRange, columns[position.column] != nil else { return }
         columns[position.column]!.column[position.localX, Int(position.y), position.localZ] = block
         columns[position.column]!.bytes = nil
@@ -389,6 +443,7 @@ public actor GameHost {
     public func save() {
         do { try store?.save(settings) } catch { saveProblem = "\(error)" }
         for player in players.values { savePlayer(player) }
+        saveItems()
         let changed = columns.values.filter(\.isChanged).map(\.column)
         if saveColumns(changed) {
             for column in changed { columns[column.position]?.isChanged = false }
@@ -407,14 +462,14 @@ public actor GameHost {
     }
 
     private func savePlayer(_ player: Player) {
-        do { try store?.savePlayer(id: player.profile.id, data: player.pose.encoded) } catch { saveProblem = "\(error)" }
+        do { try store?.savePlayer(id: player.profile.id, data: player.saveData) } catch { saveProblem = "\(error)" }
     }
 
     // MARK: Messages
 
-    private func send(_ message: HostMessage, to player: Player) { player.link.send(message.encoded) }
+    func send(_ message: HostMessage, to player: Player) { player.link.send(message.encoded) }
 
-    private func sendAll(_ message: HostMessage) {
+    func sendAll(_ message: HostMessage) {
         let bytes = message.encoded
         for player in players.values { player.link.send(bytes) }
     }

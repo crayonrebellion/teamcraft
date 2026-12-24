@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 1
+    public static let version: UInt16 = 2
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -31,15 +31,45 @@ public struct PlayerPose: Sendable, Equatable {
     public var pitch: Float
     public var isSneaking: Bool
     public var isFlying: Bool
+    public var isOnGround: Bool
+    public var isRunning: Bool
 
     public init(position: SIMD3<Double>, yaw: Float = 0, pitch: Float = 0, isSneaking: Bool = false,
-                isFlying: Bool = false) {
+                isFlying: Bool = false, isOnGround: Bool = false, isRunning: Bool = false) {
         self.position = position
         self.yaw = yaw
         self.pitch = pitch
         self.isSneaking = isSneaking
         self.isFlying = isFlying
+        self.isOnGround = isOnGround
+        self.isRunning = isRunning
     }
+}
+
+/// One place in the satchel of the player or in the open chest.
+public struct ItemPlace: Sendable, Equatable {
+    public var isInChest: Bool
+    public var slot: UInt8
+
+    public init(isInChest: Bool = false, slot: Int) {
+        self.isInChest = isInChest
+        self.slot = UInt8(clamping: slot)
+    }
+}
+
+public enum EntityKind: UInt8, Sendable, CaseIterable {
+    /// Items that are on the ground.
+    case drop
+}
+
+/// The visible data of one moving object.
+public struct EntityState: Sendable, Equatable {
+    public var id: UInt32
+    public var kind: EntityKind
+    /// The item number for a drop. Other objects use this value for their action.
+    public var detail: UInt16
+    public var position: SIMD3<Double>
+    public var yaw: Float
 }
 
 public enum ClientMessage: Sendable, Equatable {
@@ -51,6 +81,16 @@ public enum ClientMessage: Sendable, Equatable {
     case setViewDistance(columns: UInt8)
     /// Tells the host that it can send more columns.
     case columnsReceived(UInt16)
+    case selectSlot(UInt8)
+    /// Tells the host that the player starts to dig.
+    case startBreak(BlockPosition)
+    case moveItem(from: ItemPlace, to: ItemPlace, count: UInt16)
+    case dropItem(slot: UInt8, count: UInt16)
+    case make(recipe: UInt16)
+    case eat
+    case openChest(BlockPosition)
+    case closeChest
+    case wakeUp
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -67,6 +107,14 @@ public enum HostMessage: Sendable, Equatable {
     /// Player number zero is the game.
     case chat(player: UInt16, String)
     case time(Float)
+    case satchel(Satchel)
+    case vitals(Vitals)
+    case chest(BlockPosition, Satchel)
+    case chestClosed
+    /// All moving objects near the player. An object that is not in the list does not exist now.
+    case entities([EntityState])
+    /// The player has no more health. The text gives the reason.
+    case fainted(String)
 }
 
 extension ByteWriter {
@@ -81,13 +129,25 @@ extension ByteWriter {
         write(value.z)
     }
 
+    mutating func write(_ value: EntityState) {
+        write(value.id)
+        write(value.kind.rawValue)
+        write(value.detail)
+        write(value.position.x)
+        write(value.position.y)
+        write(value.position.z)
+        write(value.yaw)
+    }
+
     mutating func write(_ value: PlayerPose) {
         write(value.position.x)
         write(value.position.y)
         write(value.position.z)
         write(value.yaw)
         write(value.pitch)
-        write((value.isSneaking ? 1 : 0) | (value.isFlying ? 2 : 0) as UInt8)
+        let flags = (value.isSneaking ? 1 : 0) | (value.isFlying ? 2 : 0) | (value.isOnGround ? 4 : 0)
+            | (value.isRunning ? 8 : 0)
+        write(UInt8(flags))
     }
 }
 
@@ -95,27 +155,26 @@ extension ByteReader {
     mutating func readBlockPosition() throws -> BlockPosition { .init(x: try read(), y: try read(), z: try read()) }
     mutating func readColumnPosition() throws -> ColumnPosition { .init(x: try read(), z: try read()) }
 
-    mutating func readPose() throws -> PlayerPose {
+    mutating func readPosition() throws -> SIMD3<Double> {
         let position = SIMD3(try readDouble(), try readDouble(), try readDouble())
         // Far positions do not fit in a block number, so they must not enter the game.
         guard abs(position.x) < 30_000_000, abs(position.z) < 30_000_000, abs(position.y) < 100_000 else {
             throw DataError.incorrect("position")
         }
+        return position
+    }
+
+    mutating func readEntity() throws -> EntityState {
+        let id = try read(UInt32.self), number = try read(UInt8.self), detail = try read(UInt16.self)
+        guard let kind = EntityKind(rawValue: number) else { throw DataError.incorrect("object") }
+        return EntityState(id: id, kind: kind, detail: detail, position: try readPosition(), yaw: try readFloat())
+    }
+
+    mutating func readPose() throws -> PlayerPose {
+        let position = try readPosition()
         let yaw = try readFloat(), pitch = try readFloat(), flags = try read(UInt8.self)
-        return PlayerPose(position: position, yaw: yaw, pitch: pitch, isSneaking: flags & 1 != 0, isFlying: flags & 2 != 0)
-    }
-}
-
-extension PlayerPose {
-    var encoded: [UInt8] {
-        var writer = ByteWriter()
-        writer.write(self)
-        return writer.bytes
-    }
-
-    init(encoded: [UInt8]) throws {
-        var reader = ByteReader(encoded)
-        self = try reader.readPose()
+        return PlayerPose(position: position, yaw: yaw, pitch: pitch, isSneaking: flags & 1 != 0, isFlying: flags & 2 != 0,
+                          isOnGround: flags & 4 != 0, isRunning: flags & 8 != 0)
     }
 }
 
@@ -149,12 +208,41 @@ extension ClientMessage {
         case .columnsReceived(let count):
             w.write(UInt8(7))
             w.write(count)
+        case .selectSlot(let slot):
+            w.write(UInt8(8))
+            w.write(slot)
+        case .startBreak(let position):
+            w.write(UInt8(9))
+            w.write(position)
+        case .moveItem(let from, let to, let count):
+            w.write(UInt8(10))
+            for place in [from, to] {
+                w.write(place.isInChest)
+                w.write(place.slot)
+            }
+            w.write(count)
+        case .dropItem(let slot, let count):
+            w.write(UInt8(11))
+            w.write(slot)
+            w.write(count)
+        case .make(let recipe):
+            w.write(UInt8(12))
+            w.write(recipe)
+        case .eat: w.write(UInt8(13))
+        case .openChest(let position):
+            w.write(UInt8(14))
+            w.write(position)
+        case .closeChest: w.write(UInt8(15))
+        case .wakeUp: w.write(UInt8(16))
         }
         return w.bytes
     }
 
     public init(encoded: [UInt8]) throws {
         var r = ByteReader(encoded)
+        func place() throws -> ItemPlace {
+            ItemPlace(isInChest: try r.readBool(), slot: Int(try r.read(UInt8.self)))
+        }
         switch try r.read(UInt8.self) {
         case 1:
             self = .hello(version: try r.read(), code: try r.readString(limit: 32), profile: PlayerProfile(
@@ -165,6 +253,15 @@ extension ClientMessage {
         case 5: self = .chat(try r.readString(limit: 1024))
         case 6: self = .setViewDistance(columns: try r.read())
         case 7: self = .columnsReceived(try r.read())
+        case 8: self = .selectSlot(try r.read())
+        case 9: self = .startBreak(try r.readBlockPosition())
+        case 10: self = .moveItem(from: try place(), to: try place(), count: try r.read())
+        case 11: self = .dropItem(slot: try r.read(), count: try r.read())
+        case 12: self = .make(recipe: try r.read())
+        case 13: self = .eat
+        case 14: self = .openChest(try r.readBlockPosition())
+        case 15: self = .closeChest
+        case 16: self = .wakeUp
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }
@@ -222,6 +319,24 @@ extension HostMessage {
         case .time(let time):
             w.write(UInt8(11))
             w.write(time)
+        case .satchel(let satchel):
+            w.write(UInt8(12))
+            satchel.write(to: &w)
+        case .vitals(let vitals):
+            w.write(UInt8(13))
+            vitals.write(to: &w)
+        case .chest(let position, let satchel):
+            w.write(UInt8(14))
+            w.write(position)
+            satchel.write(to: &w)
+        case .chestClosed: w.write(UInt8(15))
+        case .entities(let entities):
+            w.write(UInt8(16))
+            w.write(UInt16(entities.count))
+            for entity in entities { w.write(entity) }
+        case .fainted(let reason):
+            w.write(UInt8(17))
+            w.write(reason)
         }
         return w.bytes
     }
@@ -249,6 +364,15 @@ extension HostMessage {
         case 9: self = .placePlayer(try r.readPose())
         case 10: self = .chat(player: try r.read(), try r.readString(limit: 1024))
         case 11: self = .time(try r.readFloat())
+        case 12: self = .satchel(try Satchel(from: &r, count: Satchel.playerCount))
+        case 13: self = .vitals(try Vitals(from: &r))
+        case 14: self = .chest(try r.readBlockPosition(), try Satchel(from: &r, count: Satchel.chestCount))
+        case 15: self = .chestClosed
+        case 16:
+            var entities: [EntityState] = []
+            for _ in 0..<(try r.read(UInt16.self)) { entities.append(try r.readEntity()) }
+            self = .entities(entities)
+        case 17: self = .fainted(try r.readString(limit: 512))
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

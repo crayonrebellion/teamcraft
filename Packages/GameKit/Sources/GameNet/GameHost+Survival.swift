@@ -1,0 +1,366 @@
+import Foundation
+import GameCore
+
+/// Items that are on the ground.
+struct Drop {
+    var stack: ItemStack
+    var position: SIMD3<Double>
+    var speed = 0.0
+    var age = 0.0
+}
+
+extension GameHost.Player {
+    private static let dataVersion: UInt8 = 1
+
+    var saveData: [UInt8] {
+        var writer = ByteWriter()
+        writer.write(Self.dataVersion)
+        writer.write(pose)
+        satchel.write(to: &writer)
+        vitals.write(to: &writer)
+        return writer.bytes
+    }
+
+    mutating func load(_ data: [UInt8]) throws {
+        var reader = ByteReader(data)
+        guard try reader.read(UInt8.self) == Self.dataVersion else { throw DataError.incorrect("player version") }
+        pose = try reader.readPose()
+        satchel = try Satchel(from: &reader, count: Satchel.playerCount)
+        vitals = try Vitals(from: &reader)
+    }
+}
+
+/// Lets the shared rules read the blocks of the host.
+private struct HostBlocks: BlockSource {
+    let read: (BlockPosition) -> Block?
+    func block(x: Int32, y: Int32, z: Int32) -> Block? { read(.init(x: x, y: y, z: z)) }
+}
+
+extension GameHost {
+    private static let dropLifetime = 600.0
+
+    // MARK: Host actions
+
+    /// Gives items to a player. Items without a place go on the ground.
+    public func give(_ stack: ItemStack, to number: UInt16) {
+        guard var player = players[number] else { return }
+        let left = player.satchel.add(stack)
+        players[number] = player
+        sendSatchel(number)
+        if let left { addDrop(left, at: player.pose.position + [0, 0.5, 0]) }
+    }
+
+    /// Changes one block. Returns false when the area is not in memory.
+    @discardableResult
+    public func edit(_ block: Block, at position: BlockPosition) -> Bool {
+        guard self.block(at: position) != nil else { return false }
+        setBlock(block, at: position)
+        return true
+    }
+
+    // MARK: Dig
+
+    /// The host permits a small difference, because messages do not always need the same time.
+    func canDig(_ kind: BlockKind, at position: BlockPosition, _ player: Player) -> Bool {
+        guard let time = Mining.time(for: kind, with: player.heldItem?.item.tool) else { return false }
+        if time < 0.15 { return true }
+        guard let digging = player.digging, digging.position == position else { return false }
+        let passed = Float(stepNumber - digging.step) / Float(Self.stepsPerSecond)
+        return passed >= time * 0.85 - 0.12
+    }
+
+    func collect(_ kind: BlockKind, from position: BlockPosition, _ number: UInt16) {
+        players[number]?.digging = nil
+        if kind == .chest { emptyChest(at: position) }
+        guard settings.mode == .survival, let player = players[number] else { return }
+        let tool = player.heldItem?.item.tool
+        for stack in Mining.drops(from: kind, with: tool, random: .random(in: 0..<1)) { give(stack, to: number) }
+        if tool != nil, BlockDefinition.of(kind).hardness > 0.2 {
+            _ = players[number]!.satchel.useTool(at: player.selectedSlot)
+        }
+        sendSatchel(number)
+    }
+
+    // MARK: Items
+
+    func sendSatchel(_ number: UInt16) {
+        guard let player = players[number] else { return }
+        send(.satchel(player.satchel), to: player)
+    }
+
+    func make(_ recipe: UInt16, _ number: UInt16) {
+        guard var player = players[number], player.vitals.isAlive, Int(recipe) < Recipe.all.count else { return }
+        let recipe = Recipe.all[Int(recipe)]
+        let blocks = HostBlocks { self.block(at: $0) }
+        guard blocks.stations(near: player.pose.position).contains(recipe.station), player.satchel.make(recipe) else { return }
+        players[number] = player
+        sendSatchel(number)
+    }
+
+    func eat(_ number: UInt16) {
+        guard var player = players[number], player.vitals.isAlive, let food = player.heldItem?.item.food,
+              player.vitals.eat(food) else { return }
+        _ = player.satchel.take(1, from: player.selectedSlot)
+        players[number] = player
+        sendSatchel(number)
+    }
+
+    func dropItem(_ slot: Int, _ count: UInt16, _ number: UInt16) {
+        guard var player = players[number], player.vitals.isAlive,
+              let stack = player.satchel.take(count, from: slot) else { return }
+        players[number] = player
+        sendSatchel(number)
+        let yaw = Double(player.pose.yaw)
+        addDrop(stack, at: player.pose.position + [sin(yaw) * 2, 1, -cos(yaw) * 2])
+    }
+
+    func moveItem(_ from: ItemPlace, _ to: ItemPlace, _ count: UInt16, _ number: UInt16) {
+        guard var player = players[number], player.vitals.isAlive else { return }
+        let a = Int(from.slot), b = Int(to.slot)
+        if !from.isInChest, !to.isInChest {
+            player.satchel.move(a, to: b, count: count)
+        } else {
+            guard let position = player.openChest, isChestAvailable(position, player), var chest = chests[position] else {
+                return closeChest(number)
+            }
+            switch (from.isInChest, to.isInChest) {
+            case (true, true): chest.move(a, to: b, count: count)
+            case (true, false): Satchel.move(from: &chest, a, to: &player.satchel, b, count: count)
+            default: Satchel.move(from: &player.satchel, a, to: &chest, b, count: count)
+            }
+            chests[position] = chest
+            changedChests.insert(position)
+            for viewer in players.values where viewer.openChest == position { send(.chest(position, chest), to: viewer) }
+        }
+        players[number] = player
+        sendSatchel(number)
+    }
+
+    // MARK: Chests
+
+    private static func chestKey(_ p: BlockPosition) -> String { "chest 0 \(p.x) \(p.y) \(p.z)" }
+
+    private func isChestAvailable(_ position: BlockPosition, _ player: Player) -> Bool {
+        block(at: position)?.kind == .chest && canReach(position, player)
+    }
+
+    /// Returns nil when the save file has a problem. An empty chest must not replace the saved items.
+    private func chest(at position: BlockPosition) -> Satchel? {
+        if let known = chests[position] { return known }
+        do {
+            var chest = Satchel(count: Satchel.chestCount)
+            if let data = try store?.detail(Self.chestKey(position)) {
+                var reader = ByteReader(data)
+                chest = try Satchel(from: &reader, count: Satchel.chestCount)
+            }
+            chests[position] = chest
+            return chest
+        } catch {
+            saveProblem = "A chest is damaged. \(error)"
+            return nil
+        }
+    }
+
+    func openChest(_ position: BlockPosition, _ number: UInt16) {
+        guard let player = players[number], player.vitals.isAlive, isChestAvailable(position, player),
+              let chest = chest(at: position) else { return }
+        players[number]!.openChest = position
+        send(.chest(position, chest), to: player)
+    }
+
+    private func closeChest(_ number: UInt16) {
+        guard let player = players[number] else { return }
+        players[number]!.openChest = nil
+        send(.chestClosed, to: player)
+    }
+
+    private func emptyChest(at position: BlockPosition) {
+        for player in players.values where player.openChest == position { closeChest(player.number) }
+        guard var chest = chest(at: position) else { return }
+        for stack in chest.removeAll() { addDrop(stack, at: position) }
+        chests[position] = nil
+        changedChests.insert(position)
+    }
+
+    // MARK: Drops
+
+    func addDrop(_ stack: ItemStack, at position: BlockPosition) {
+        addDrop(stack, at: SIMD3(Double(position.x) + .random(in: 0.3...0.7), Double(position.y) + 0.3,
+                                 Double(position.z) + .random(in: 0.3...0.7)))
+    }
+
+    func addDrop(_ stack: ItemStack, at position: SIMD3<Double>) {
+        drops[nextEntity] = Drop(stack: stack, position: position)
+        nextEntity &+= 1
+        areDropsChanged = true
+    }
+
+    private func stepDrops(time: Double) {
+        for (id, var drop) in drops {
+            drop.age += time
+            let below = BlockPosition(x: Int32(drop.position.x.rounded(.down)), y: Int32((drop.position.y - 0.05).rounded(.down)),
+                                      z: Int32(drop.position.z.rounded(.down)))
+            // An object waits when its area is not in memory.
+            guard let ground = block(at: below) else { continue }
+            if drop.age > Self.dropLifetime || drop.position.y < 1 {
+                drops[id] = nil
+                areDropsChanged = true
+                continue
+            }
+            if ground.definition.isSolid {
+                drop.speed = 0
+                drop.position.y = max(drop.position.y, Double(below.y) + 1)
+            } else {
+                drop.speed = min(drop.speed + 20 * time, 15)
+                drop.position.y -= min(drop.speed * time, 0.9)
+            }
+            if drop.age > 1 {
+                for number in players.keys.sorted() where drop.stack.count > 0 {
+                    let player = players[number]!, offset = player.pose.position + [0, 0.6, 0] - drop.position
+                    guard player.vitals.isAlive, (offset * offset).sum() < 1.7 * 1.7 else { continue }
+                    let left = players[number]!.satchel.add(drop.stack)
+                    guard left != drop.stack else { continue }
+                    drop.stack.count = left?.count ?? 0
+                    areDropsChanged = true
+                    sendSatchel(number)
+                }
+            }
+            drops[id] = drop.stack.count > 0 ? drop : nil
+        }
+    }
+
+    func sendEntities() {
+        let all = drops.map { id, drop in
+            EntityState(id: id, kind: .drop, detail: drop.stack.item.rawValue, position: drop.position, yaw: 0)
+        }
+        for player in players.values {
+            let near = all.filter {
+                let offset = $0.position - player.pose.position
+                return (offset * offset).sum() < 72 * 72
+            }
+            if near.isEmpty && !player.hadEntities { continue }
+            players[player.number]!.hadEntities = !near.isEmpty
+            send(.entities(Array(near.prefix(500))), to: player)
+        }
+    }
+
+    // MARK: Health
+
+    private func isWater(at position: SIMD3<Double>) -> Bool {
+        block(at: BlockPosition(x: Int32(position.x.rounded(.down)), y: Int32(position.y.rounded(.down)),
+                                z: Int32(position.z.rounded(.down))))?.definition.shape == .fluid
+    }
+
+    /// Calculates the damage when a player touches the ground.
+    func checkFall(_ number: UInt16) {
+        guard let player = players[number] else { return }
+        let height = player.pose.position.y
+        if player.pose.isOnGround || player.pose.isFlying || isWater(at: player.pose.position + [0, 0.4, 0]) {
+            players[number]!.highestPoint = height
+            if player.pose.isOnGround, !isWater(at: player.pose.position + [0, 0.4, 0]) {
+                hurt(number, Vitals.fallDamage(distance: player.highestPoint - height), "You fell from a high place.")
+            }
+        } else {
+            players[number]!.highestPoint = max(player.highestPoint, height)
+        }
+    }
+
+    func hurt(_ number: UInt16, _ amount: Float, _ reason: String) {
+        guard amount > 0, settings.mode == .survival, players[number]?.vitals.isAlive == true else { return }
+        players[number]!.vitals.damage(amount)
+        if !players[number]!.vitals.isAlive { faint(number, reason) }
+    }
+
+    private func faint(_ number: UInt16, _ reason: String) {
+        guard var player = players[number] else { return }
+        player.openChest = nil
+        player.digging = nil
+        if !settings.keepsItems {
+            for stack in player.satchel.removeAll() {
+                addDrop(stack, at: player.pose.position + [.random(in: -0.6...0.6), 0.5, .random(in: -0.6...0.6)])
+            }
+        }
+        players[number] = player
+        sendSatchel(number)
+        send(.fainted(reason), to: player)
+        sendAll(.chat(player: 0, "\(player.name) needs a rest."))
+    }
+
+    func wakeUp(_ number: UInt16) {
+        guard var player = players[number], !player.vitals.isAlive else { return }
+        player.vitals = Vitals()
+        player.pose = PlayerPose(position: SIMD3(Double(spawn.x) + 0.5, Double(spawn.y), Double(spawn.z) + 0.5))
+        player.highestPoint = player.pose.position.y
+        players[number] = player
+        send(.placePlayer(player.pose), to: player)
+    }
+
+    func stepSurvival(time: Double) {
+        stepDrops(time: time)
+        for number in players.keys.sorted() {
+            guard var player = players[number] else { continue }
+            if settings.mode == .survival, player.vitals.isAlive {
+                let isUnderwater = isWater(at: player.pose.position + [0, PlayerBody.eyeHeight, 0])
+                player.vitals.step(time: Float(time), isRunning: player.pose.isRunning, isUnderwater: isUnderwater)
+                players[number] = player
+                if !player.vitals.isAlive { faint(number, "You had no more air.") }
+            }
+            guard let player = players[number] else { continue }
+            let halves = SIMD3(Int((player.vitals.health * 2).rounded(.up)), Int((player.vitals.energy * 2).rounded(.up)),
+                               Int((player.vitals.air * 2).rounded(.up)))
+            if halves != player.sentVitals {
+                players[number]!.sentVitals = halves
+                send(.vitals(player.vitals), to: player)
+            }
+            if let position = player.openChest, !isChestAvailable(position, player) { closeChest(number) }
+        }
+    }
+
+    // MARK: Saves
+
+    func saveItems() {
+        guard let store else { return }
+        do {
+            for position in changedChests {
+                var data: [UInt8]?
+                if let chest = chests[position] {
+                    var writer = ByteWriter()
+                    chest.write(to: &writer)
+                    data = writer.bytes
+                }
+                try store.saveDetail(Self.chestKey(position), data: data)
+            }
+            changedChests = []
+            let open = Set(players.values.compactMap(\.openChest))
+            chests = chests.filter { open.contains($0.key) }
+            guard areDropsChanged else { return }
+            var writer = ByteWriter()
+            writer.write(UInt32(drops.count))
+            for drop in drops.values {
+                writer.write(drop.position.x)
+                writer.write(drop.position.y)
+                writer.write(drop.position.z)
+                writer.write(drop.age)
+                var one = Satchel(count: 1)
+                _ = one.add(drop.stack)
+                one.write(to: &writer)
+            }
+            try store.saveDetail("drops 0", data: writer.bytes)
+            areDropsChanged = false
+        } catch {
+            saveProblem = "\(error)"
+        }
+    }
+
+    static func loadDrops(_ store: WorldStore?) throws -> [UInt32: Drop] {
+        guard let data = try store?.detail("drops 0") else { return [:] }
+        var reader = ByteReader(data), result: [UInt32: Drop] = [:]
+        for id in 0..<(try reader.read(UInt32.self)) {
+            let position = try reader.readPosition(), age = try reader.readDouble()
+            if let stack = try Satchel(from: &reader, count: 1).slots[0] {
+                result[id] = Drop(stack: stack, position: position, age: age)
+            }
+        }
+        return result
+    }
+}
