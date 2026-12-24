@@ -310,6 +310,31 @@ struct TexturePainter {
             fill(0x5A6266)
             dab(32, 32, 22, 22, Self.hex(0x717B7E), soft: 0.9)
             frame(0x3F4A50, width: 5)
+        case .tilledSoil:
+            layeredSoil()
+            for row in 0..<4 { line(0, Float(row) * 16 + 4, 63, Float(row) * 16 + 4, width: 3, 0x54363D, strength: 0.7) }
+        case .tilledSide: layeredSoil()
+        case .grain0: blades(9, [0x86A35F, 0x97B06B], height: 8...14, width: 1.6, lean: 4)
+        case .grain1: blades(14, [0x86A35F, 0x97B06B], height: 18...28, width: 1.7, lean: 6)
+        case .grain2: blades(18, [0x97B06B, 0xB9B868], height: 30...42, width: 1.8, lean: 6)
+        case .grain3:
+            blades(18, [0xC9A84E, 0xDDBD63], height: 34...46, width: 1.7, lean: 6)
+            for _ in 0..<16 {
+                let x = between(12, 52), y = between(12, 26)
+                for part in 0..<4 { dab(x + (part % 2 == 0 ? -1.6 : 1.6), y + Float(part) * 2.6, 2.4, 1.9, Self.hex(0xF2C75A), soft: 0.2) }
+            }
+        case .amberSeedling, .silverSeedling, .needleSeedling:
+            let colors: [UInt32] = id == .amberSeedling ? [0xCF9150, 0xE3BB7C] : id == .silverSeedling ? [0x6FAE9F, 0xA9D5C0] : [0x47705F, 0x6E9478]
+            line(32, 61, 32, 26, width: 1.8, 0x7E573C)
+            for _ in 0..<34 {
+                let a = next() * 2 * .pi, r = next().squareRoot() * 14
+                dab(32 + cos(a) * r, 26 + sin(a) * r, 5, 3, angle: next() * 3, Self.hex(colors[next() < 0.5 ? 0 : 1]), soft: 0.2)
+            }
+        case .bedroll:
+            fill(0x3E7F86)
+            dabs(60, [0x478E94, 0x36727A], width: 4...10, strength: 0.5)
+            for row in [Float(20), 32, 44] { line(0, row, 63, row, width: 2, 0xF2B04A) }
+            for y in 0..<14 { for x in 0..<64 { pixels[x + y * 64] = Self.hex(y > 11 ? 0xD9C7B2 : 0xEFE3CF) } }
         case .tallGrass: blades(26, greens, height: 20...44, width: 2.2, lean: 12)
         case .bluebell:
             blades(9, greens, height: 14...26, width: 2, lean: 8)

@@ -75,6 +75,12 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.thing(.copperBar), 2, at: .kiln, thing(.copperLump, 2), thing(.coal, 1))
         add(.thing(.ironBar), 2, at: .kiln, thing(.ironLump, 2), thing(.coal, 1))
         add(.thing(.roastedCap), 3, at: .kiln, thing(.capSlice, 3), thing(.coal, 1))
+        add(.block(.bedroll), at: .workbench, thing(.wool, 4), planks(2))
+        add(.thing(.fishingRod), at: .workbench, thing(.stick, 3), thing(.cord, 2))
+        add(.thing(.loaf), at: .kiln, thing(.grain, 3))
+        add(.thing(.omelet), at: .kiln, thing(.egg, 1), thing(.capSlice, 1))
+        add(.thing(.berryTart), at: .kiln, thing(.grain, 2), thing(.berries, 3), thing(.egg, 1))
+        add(.thing(.grilledFin), at: .kiln, thing(.glimmerfin, 1), thing(.stick, 1))
         return list
     }
 }

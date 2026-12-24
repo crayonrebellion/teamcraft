@@ -4,7 +4,7 @@ import GameNet
 import Testing
 
 /// A small survival game with one host. Each step is 1/60 second of game time.
-private final class TestGame {
+final class TestGame {
     let host: GameHost
     var clients: [GameClient] = []
     var place = SIMD3<Double>.zero

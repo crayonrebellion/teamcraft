@@ -13,6 +13,8 @@ enum TextureID: UInt32, CaseIterable {
     case amberTuft, silverTuft, needleTuft
     case workbenchTop, workbenchSide, kiln, kilnTop, chest, chestTop, berryBush
     case dimLantern
+    case tilledSoil, tilledSide, grain0, grain1, grain2, grain3
+    case amberSeedling, silverSeedling, needleSeedling, bedroll
 
     /// The round picture for the leaves that go past the edges of a block.
     static func tuft(of kind: BlockKind) -> TextureID {
@@ -70,6 +72,12 @@ enum TextureID: UInt32, CaseIterable {
         case .chest: (.chestTop, .chest, .chestTop)
         case .berryBush: all(.berryBush)
         case .dimLantern: all(.dimLantern)
+        case .tilledSoil: (.tilledSoil, .tilledSide, .soil)
+        case .grainCrop: all(.grain0)
+        case .amberSeedling: all(.amberSeedling)
+        case .silverSeedling: all(.silverSeedling)
+        case .needleSeedling: all(.needleSeedling)
+        case .bedroll: all(.bedroll)
         }
     }
 }

@@ -256,7 +256,8 @@ extension GameHost {
         switch block(at: position)?.kind {
         case .chest: openChest(position, number)
         case .dimLantern: setBlock(Block(.lantern), at: position)
-        default: break
+        case .bedroll: rest(at: position, number)
+        default: _ = useItem(on: position, number)
         }
     }
 

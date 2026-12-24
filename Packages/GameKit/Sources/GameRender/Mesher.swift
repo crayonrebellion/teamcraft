@@ -15,6 +15,8 @@ public struct Quad: Sendable, Equatable {
     static let sway: UInt32 = 1 << 28
     /// A large tuft of leaves that goes past the edges of its block.
     static let puff: UInt32 = 1 << 29
+    /// A flat block, such as a bedroll.
+    static let flat: UInt32 = 1 << 30
 }
 
 public struct ColumnMesh: Sendable {
@@ -40,6 +42,7 @@ public enum Mesher {
         var shape = BlockShape.empty
         var isOpaque = false
         var isLeaf = false
+        var isCrop = false
         var flags: UInt32 = 0
         var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0, tuft: UInt32 = 0
     }
@@ -51,10 +54,11 @@ public enum Mesher {
             var flags: UInt32 = 0
             if block.shape == .plant { flags = Quad.cutout | Quad.sway }
             if block.tool == .shears || block.kind == .glass { flags = Quad.cutout }
+            if block.shape == .mat { flags = Quad.flat }
             if block.light != .zero { flags |= Quad.glow }
             table[Int(block.kind.rawValue)] = Look(
                 shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15,
-                isLeaf: block.tool == .shears, flags: flags,
+                isLeaf: block.tool == .shears, isCrop: block.kind == .grainCrop, flags: flags,
                 top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue,
                 tuft: TextureID.tuft(of: block.kind).rawValue)
         }
@@ -141,7 +145,7 @@ public enum Mesher {
                     let block = blocks[i]
                     if block.isAir { continue }
                     let own = look(i)
-                    guard own.shape == .cube || own.shape == .fluid else { continue }
+                    guard own.shape == .cube || own.shape == .fluid || own.shape == .mat else { continue }
                     if axis == 1, y + sign < 0 { continue }
                     let front = i + step
                     let other = look(front)
@@ -239,7 +243,7 @@ public enum Mesher {
                         for face in UInt32(6)...9 {
                             mesh.solid.append(Quad(
                                 place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | flags,
-                                look: own.isLeaf ? own.tuft : own.side, corner0: light, corner1: light, corner2: light, corner3: light))
+                                look: own.isLeaf ? own.tuft : own.side + (own.isCrop ? UInt32(min(blocks[i].state, 3)) : 0), corner0: light, corner1: light, corner2: light, corner3: light))
                         }
                     }
                 }

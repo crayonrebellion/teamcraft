@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 3
+    public static let version: UInt16 = 4
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -61,6 +61,7 @@ public enum EntityKind: UInt8, Sendable, CaseIterable {
     /// Items that are on the ground.
     case drop
     case gloomcap, rattlekin, duskwing, spore
+    case woolback, puddleHen, shellTortoise, fishingFloat
 }
 
 /// The visible data of one moving object.
@@ -95,6 +96,10 @@ public enum ClientMessage: Sendable, Equatable {
     case attack(UInt32)
     /// Uses a block, such as a chest or a dim lantern.
     case use(BlockPosition)
+    /// Feeds or shears an animal.
+    case touch(UInt32)
+    /// Throws the fishing line, or pulls it from the water.
+    case fish(BlockPosition)
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -244,6 +249,12 @@ extension ClientMessage {
         case .use(let position):
             w.write(UInt8(18))
             w.write(position)
+        case .touch(let id):
+            w.write(UInt8(19))
+            w.write(id)
+        case .fish(let position):
+            w.write(UInt8(20))
+            w.write(position)
         }
         return w.bytes
     }
@@ -274,6 +285,8 @@ extension ClientMessage {
         case 16: self = .wakeUp
         case 17: self = .attack(try r.read())
         case 18: self = .use(try r.readBlockPosition())
+        case 19: self = .touch(try r.read())
+        case 20: self = .fish(try r.readBlockPosition())
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

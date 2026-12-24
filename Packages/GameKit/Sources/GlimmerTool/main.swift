@@ -84,7 +84,18 @@ func snapshot() throws {
         // One figure of each type stands on the ground in front of the camera.
         let forward = SIMD3<Double>(Double(sin(camera.yaw)), 0, -Double(cos(camera.yaw)))
         let right = SIMD3<Double>(-forward.z, 0, forward.x), light = SIMD4<Float>(1, 0, 0, 0)
-        for index in 0..<5 {
+        for index in 0..<4 {
+            var p = camera.position + forward * 5.8 + right * (Double(index) - 1.5) * 1.7
+            p.y = Double(generator.surface(x: Int32(p.x.rounded(.down)), z: Int32(p.z.rounded(.down))).height)
+            let yaw = camera.yaw + .pi + 0.9
+            switch index {
+            case 0: shapes += AnimalFigures.woolback(position: p, yaw: yaw, seconds: 1, speed: 1, isYoung: false, isBare: false, isHappy: true, light: light)
+            case 1: shapes += AnimalFigures.puddleHen(position: p, yaw: yaw, seconds: 1, speed: 1, isYoung: false, isHappy: false, light: light)
+            case 2: shapes += AnimalFigures.shellTortoise(position: p, yaw: yaw, seconds: 1, speed: 1, isYoung: false, isHappy: false, light: light)
+            default: shapes += AnimalFigures.woolback(position: p, yaw: yaw, seconds: 2, speed: 0, isYoung: true, isBare: false, isHappy: false, light: light)
+            }
+        }
+        for index in 0..<(option("creatures") == "no" ? 0 : 5) {
             var p = camera.position + forward * 4.2 + right * (Double(index) - 2) * 1.35
             p.y = Double(generator.surface(x: Int32(p.x.rounded(.down)), z: Int32(p.z.rounded(.down))).height)
             let yaw = camera.yaw + .pi + 0.25

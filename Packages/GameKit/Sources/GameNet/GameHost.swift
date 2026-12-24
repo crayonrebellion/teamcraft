@@ -26,6 +26,9 @@ public actor GameHost {
         var sentVitals = SIMD3<Int>(repeating: -1)
         var hadEntities = false
         var lastAttack = -1000
+        var home: BlockPosition?
+        var isResting = false
+        var line: (position: SIMD3<Double>, biteStep: Int)?
 
         var heldItem: ItemStack? { satchel.slots[selectedSlot] }
     }
@@ -63,6 +66,8 @@ public actor GameHost {
     var drops: [UInt32: Drop] = [:]
     var creatures: [UInt32: Creature] = [:]
     var spores: [UInt32: Spore] = [:]
+    var animals: [UInt32: Animal] = [:]
+    var growing: Set<BlockPosition> = []
     var nextEntity: UInt32 = 1
     /// The chests that are in memory. The host saves a chest when it changes.
     var chests: [BlockPosition: Satchel] = [:]
@@ -84,7 +89,8 @@ public actor GameHost {
         generator = TerrainGenerator(seed: settings.seed)
         spawn = generator.spawnPoint()
         drops = try Self.loadDrops(store)
-        nextEntity = UInt32(drops.count + 1)
+        animals = try Self.loadAnimals(store, firstID: UInt32(drops.count + 1))
+        nextEntity = UInt32(drops.count + animals.count + 1)
     }
 
     public var playerCount: Int { players.count }
@@ -137,12 +143,15 @@ public actor GameHost {
         if stepNumber % 3 == 0 {
             stepSurvival(time: 3 / Double(Self.stepsPerSecond))
             stepCreatures(time: 3 / Double(Self.stepsPerSecond))
+            stepAnimals(time: 3 / Double(Self.stepsPerSecond))
+            stepLines()
             sendPoses()
             sendEntities()
             sendColumns()
         }
         settings.timeOfDay += 1 / (Self.dayLength * Double(Self.stepsPerSecond))
         if settings.timeOfDay >= 1 { settings.timeOfDay -= 1 }
+        if stepNumber % Self.stepsPerSecond == 0 { growPlants() }
         if stepNumber % (5 * Self.stepsPerSecond) == 0 {
             sendAll(.time(Float(settings.timeOfDay)))
             removeFarColumns()
@@ -263,6 +272,7 @@ public actor GameHost {
             }
             if settings.mode != .creative { pose.isFlying = false }
             player.moveBudget -= distance
+            if distance > 0.05 { player.isResting = false }
             player.pose = pose
             players[number] = player
             checkFall(number)
@@ -289,6 +299,8 @@ public actor GameHost {
         case .wakeUp: wakeUp(number)
         case .attack(let id): attack(id, number)
         case .use(let position): use(position, number)
+        case .touch(let id): touch(id, number)
+        case .fish(let position): fish(position, number)
         }
     }
 
@@ -301,12 +313,12 @@ public actor GameHost {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(.air, at: position)
-        collect(old.kind, from: position, player.number)
+        collect(old, from: position, player.number)
         let above = BlockPosition(x: position.x, y: position.y + 1, z: position.z)
         if let plant = block(at: above), plant.definition.shape == .plant {
             setBlock(.air, at: above)
             if settings.mode == .survival {
-                for stack in Mining.drops(from: plant.kind, with: nil, random: .random(in: 0..<1)) { addDrop(stack, at: above) }
+                for stack in Mining.drops(from: plant, with: nil, random: .random(in: 0..<1)) { addDrop(stack, at: above) }
             }
         }
     }
@@ -318,8 +330,10 @@ public actor GameHost {
         let isBlocked = new.isSolid && players.values.contains {
             PlayerBody(position: $0.pose.position).overlaps(position)
         }
+        let below = self.block(at: .init(x: position.x, y: position.y - 1, z: position.z))
+        let hasGround = new.shape != .plant || Farming.canStand(block.kind, on: below?.kind ?? .air)
         let hasItem = settings.mode == .creative || player.heldItem?.item.block == block.kind
-        guard player.vitals.isAlive, hasItem, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
+        guard player.vitals.isAlive, hasItem, hasGround, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(block, at: position)
@@ -345,6 +359,7 @@ public actor GameHost {
         columns[position.column]!.column[position.localX, Int(position.y), position.localZ] = block
         columns[position.column]!.bytes = nil
         columns[position.column]!.isChanged = true
+        if Farming.isGrowing(block) { growing.insert(position) }
         let message = HostMessage.blockChanged(position, block).encoded
         for player in players.values where player.sent.contains(position.column) { player.link.send(message) }
     }
@@ -417,16 +432,18 @@ public actor GameHost {
                 let column: Column
                 if let saved { column = try Column(position: position, encoded: saved) }
                 else { column = generator.makeColumn(at: position) }
-                await self?.finishLoad(column, try saved ?? column.encoded())
+                await self?.finishLoad(column, try saved ?? column.encoded(), isNew: saved == nil)
             } catch {
                 await self?.failLoad(position, error)
             }
         }
     }
 
-    private func finishLoad(_ column: Column, _ bytes: [UInt8]) {
+    private func finishLoad(_ column: Column, _ bytes: [UInt8], isNew: Bool) {
         loading.remove(column.position)
-        if columns[column.position] == nil { columns[column.position] = LoadedColumn(column: column, bytes: bytes) }
+        guard columns[column.position] == nil else { return }
+        columns[column.position] = LoadedColumn(column: column, bytes: bytes)
+        if isNew { columns[column.position]!.isChanged = addFirstAnimals(to: column) } else { findPlants(in: column) }
     }
 
     private func failLoad(_ position: ColumnPosition, _ error: any Error) {

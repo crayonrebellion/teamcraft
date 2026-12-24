@@ -56,6 +56,16 @@ extension TexturePainter {
         case .capSlice: 0x8F7FC0
         case .roastedCap: 0xB07A4A
         case .duskDust: 0x8AA0D8
+        case .grainSeed: 0xC9B27A
+        case .grain: 0xE8BE55
+        case .loaf: 0xC98A4A
+        case .wool: 0xEFE3CF
+        case .egg: 0xDDF0EA
+        case .omelet: 0xF4C95A
+        case .berryTart: 0xC9436B
+        case .fishingRod: 0x9C7450
+        case .glimmerfin: 0x5FC4CF
+        case .grilledFin: 0xB98A5A
         default: 0xFFFFFF
         }
     }
@@ -70,12 +80,16 @@ extension TexturePainter {
             line(15, 50, 44, 21, width: 1.2, 0xA9805A)
             switch tool.kind {
             case .pick:
-                for step in 0...30 {
-                    let a = Float(step) / 30 * 1.7 - 0.07
-                    let x = 24 + cos(a - 0.78) * 25 - 5, y = 40 + sin(a - 1.75 + 0.2) * 25 + 2
-                    dab(x, y, 4.2, 4.2, dark)
-                    dab(x - 0.6, y - 0.8, 3, 3, step % 4 == 0 ? light : color)
+                // The head is an arc across the end of the handle.
+                for layer in 0..<2 {
+                    for step in 0...44 {
+                        let t = Float(step) / 44 * 2 - 1, wide = (layer == 0 ? 5.4 : 4) * (1 - abs(t) * 0.62)
+                        let along = t * 23, back = t * t * 9
+                        dab(43 + (along - back) * 0.707 - Float(layer), 21 + (along + back) * 0.707 - Float(layer),
+                            wide, wide, layer == 0 ? dark : color, soft: 0.2)
+                    }
                 }
+                dab(38, 16, 7, 1.6, angle: 0.78, light, strength: 0.8)
             case .axe:
                 dab(44, 20, 14, 10, angle: 0.8, dark, soft: 0.1)
                 dab(43, 19, 12.5, 8.5, angle: 0.8, color, soft: 0.1)
@@ -131,6 +145,42 @@ extension TexturePainter {
             dab(32, 26, 22, 12, color, soft: 0.1)
             dab(32, 44, 8, 13, Self.hex(0xEADCC8), soft: 0.1)
             for x in [Float(20), 32, 44] { dab(x, 24, 3, 2.4, light) }
+        case .grainSeed:
+            for _ in 0..<13 { dab(between(16, 48), between(20, 48), 4.4, 2.8, angle: next() * 3, next() < 0.4 ? light : color, soft: 0.2) }
+        case .grain:
+            for i in 0..<5 {
+                let x = 18 + Float(i) * 7
+                line(32, 56, x, 22, width: 1.4, 0xC9A84E)
+                for part in 0..<5 { dab(x + (part % 2 == 0 ? -2.4 : 2.4), 10 + Float(part) * 3.6, 3.2, 2.4, part % 2 == 0 ? light : color, soft: 0.2) }
+            }
+        case .loaf:
+            dab(32, 36, 25, 16, angle: -0.2, dark, soft: 0.06)
+            dab(32, 34, 24, 14.5, angle: -0.2, color, soft: 0.1)
+            for x in [Float(20), 31, 42] { dab(x, 31 - (x - 31) * 0.2, 2.2, 7, angle: 0.4, light, soft: 0.3) }
+        case .egg:
+            dab(32, 34, 16, 20, dark, soft: 0.06)
+            dab(31.5, 33.5, 15, 19, color, soft: 0.08)
+            for _ in 0..<9 { dab(between(23, 41), between(22, 46), 1.7, 1.5, Self.hex(0x4FA3AE)) }
+        case .omelet:
+            dab(32, 38, 26, 13, Self.hex(0xEDE6D8), soft: 0.06)
+            dab(32, 34, 20, 11, color, soft: 0.1)
+            for x in [Float(24), 34, 41] { dab(x, 33, 4, 2.6, Self.hex(0x8F7FC0), soft: 0.2) }
+        case .berryTart:
+            dab(32, 38, 26, 15, Self.hex(0xB9793F), soft: 0.06)
+            dab(32, 34, 22, 11, Self.hex(0xE0AC62), soft: 0.08)
+            for i in 0..<9 { dab(20 + Float(i % 5) * 6, 30 + Float(i / 5) * 6, 3.8, 3.6, i % 3 == 0 ? light : color, soft: 0.2) }
+        case .fishingRod:
+            line(12, 54, 50, 10, width: 2.4, main)
+            line(12, 54, 24, 40, width: 3.6, 0x3E6F70)
+            line(50, 10, 54, 44, width: 0.9, 0xE8E8E0)
+            dab(54, 47, 4, 4, Self.hex(0xE0604C), soft: 0.15)
+        case .glimmerfin, .grilledFin:
+            dab(52, 32, 9, 5, angle: 1.0, dark, soft: 0.1)
+            dab(52, 32, 9, 5, angle: -1.0, dark, soft: 0.1)
+            dab(29, 32, 21, 11, dark, soft: 0.06)
+            dab(29, 31, 20, 10, color, soft: 0.1)
+            dab(28, 27, 13, 3, light, strength: 0.8)
+            dab(15, 30, 2, 2, Self.hex(0x20262C), soft: 0.2)
         case .shears:
             line(18, 50, 44, 14, width: 3.2, main)
             line(46, 50, 20, 14, width: 3.2, 0xB9AFA4)

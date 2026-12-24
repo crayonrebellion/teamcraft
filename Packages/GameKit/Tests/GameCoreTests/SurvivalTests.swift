@@ -30,13 +30,15 @@ import GameCore
     }
     #expect(natural.contains(.berryBush))
     var items = Set(CreatureKind.allCases.flatMap { $0.drops(random: 0) + $0.drops(random: 0.99) }.map(\.item))
+    // The host tests confirm the gifts of the animals, the crops, and the fish.
+    items.formUnion(AnimalKind.allCases.map(\.gift.item) + [.thing(.grain), .thing(.glimmerfin)])
     var last = -1
     while items.count != last {
         last = items.count
         let tools: [ToolInfo?] = [nil] + items.compactMap(\.tool)
         for kind in natural {
             for tool in tools {
-                for random in [Float(0), 0.99] {
+                for random in [Float(0), 0.7, 0.99] {
                     items.formUnion(Mining.drops(from: kind, with: tool, random: random).map(\.item))
                 }
             }

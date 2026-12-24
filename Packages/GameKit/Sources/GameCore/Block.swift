@@ -13,10 +13,13 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case tallGrass, bluebell, sunpetal, reed, thornbush
     case workbench, kiln, chest, berryBush
     case dimLantern
+    case tilledSoil, grainCrop, amberSeedling, silverSeedling, needleSeedling, bedroll
 }
 
 public enum BlockShape: UInt8, Sendable {
     case empty, cube, fluid, plant
+    /// A flat block that players can walk through.
+    case mat
 }
 
 public enum ToolKind: UInt8, Sendable, Codable {
@@ -129,6 +132,12 @@ public struct BlockDefinition: Sendable {
         case .chest: .init(kind, "Chest", hardness: 2.5, tool: .axe)
         case .berryBush: plant(kind, "Berry Bush")
         case .dimLantern: .init(kind, "Dim Lantern", opacity: 0, hardness: 0.6)
+        case .tilledSoil: .init(kind, "Tilled Soil", hardness: 0.8, tool: .shovel)
+        case .grainCrop: plant(kind, "Golden Grain")
+        case .amberSeedling: plant(kind, "Amberwood Seedling")
+        case .silverSeedling: plant(kind, "Silverwood Seedling")
+        case .needleSeedling: plant(kind, "Needlewood Seedling")
+        case .bedroll: .init(kind, "Bedroll", .mat, solid: false, opacity: 0, hardness: 0.4)
         }
     }
 }

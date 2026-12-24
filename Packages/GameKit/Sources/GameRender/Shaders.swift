@@ -84,6 +84,7 @@ static BlockVertex placeCorner(uint vid, Quad q, constant Uniforms& u, constant 
         out.uv = corner * size;
         if (axis != 1) out.uv.y = -out.uv.y;
         if ((q.place & (1u << 25)) != 0 && (face == 2 || (axis != 1 && corner.y > 0.5))) p.y -= 0.12;
+        if ((q.place & (1u << 30)) != 0 && (face == 2 || (axis != 1 && corner.y > 0.5))) p.y -= 0.78;
     }
     if ((q.place & (1u << 28)) != 0 && corner.y > 0.5) {
         float3 w = base + origin.xyz + u.camera.xyz;

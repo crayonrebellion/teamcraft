@@ -10,7 +10,7 @@ struct Drop {
 }
 
 extension GameHost.Player {
-    private static let dataVersion: UInt8 = 1
+    private static let dataVersion: UInt8 = 2
 
     var saveData: [UInt8] {
         var writer = ByteWriter()
@@ -18,15 +18,19 @@ extension GameHost.Player {
         writer.write(pose)
         satchel.write(to: &writer)
         vitals.write(to: &writer)
+        writer.write(home != nil)
+        if let home { writer.write(home) }
         return writer.bytes
     }
 
     mutating func load(_ data: [UInt8]) throws {
         var reader = ByteReader(data)
-        guard try reader.read(UInt8.self) == Self.dataVersion else { throw DataError.incorrect("player version") }
+        let version = try reader.read(UInt8.self)
+        guard version >= 1, version <= Self.dataVersion else { throw DataError.incorrect("player version") }
         pose = try reader.readPose()
         satchel = try Satchel(from: &reader, count: Satchel.playerCount)
         vitals = try Vitals(from: &reader)
+        if version >= 2, try reader.readBool() { home = try reader.readBlockPosition() }
     }
 }
 
@@ -77,12 +81,13 @@ extension GameHost {
         return passed >= time * 0.85 - 0.12
     }
 
-    func collect(_ kind: BlockKind, from position: BlockPosition, _ number: UInt16) {
+    func collect(_ broken: Block, from position: BlockPosition, _ number: UInt16) {
+        let kind = broken.kind
         players[number]?.digging = nil
         if kind == .chest { emptyChest(at: position) }
         guard settings.mode == .survival, let player = players[number] else { return }
         let tool = player.heldItem?.item.tool
-        for stack in Mining.drops(from: kind, with: tool, random: .random(in: 0..<1)) { give(stack, to: number) }
+        for stack in Mining.drops(from: broken, with: tool, random: .random(in: 0..<1)) { give(stack, to: number) }
         if tool != nil, BlockDefinition.of(kind).hardness > 0.2 {
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
         }
@@ -240,7 +245,7 @@ extension GameHost {
     func sendEntities() {
         let all = drops.map { id, drop in
             EntityState(id: id, kind: .drop, detail: drop.stack.item.rawValue, position: drop.position, yaw: 0)
-        } + creatureStates
+        } + creatureStates + farmStates
         for player in players.values {
             let near = all.filter {
                 let offset = $0.position - player.pose.position
@@ -297,7 +302,10 @@ extension GameHost {
     func wakeUp(_ number: UInt16) {
         guard var player = players[number], !player.vitals.isAlive else { return }
         player.vitals = Vitals()
-        player.pose = PlayerPose(position: SIMD3(Double(spawn.x) + 0.5, Double(spawn.y), Double(spawn.z) + 0.5))
+        // The player goes to the spawn point when somebody took the bedroll away.
+        if let home = player.home, let block = block(at: home), block.kind != .bedroll { player.home = nil }
+        let place = player.home ?? spawn
+        player.pose = PlayerPose(position: SIMD3(Double(place.x) + 0.5, Double(place.y) + 0.1, Double(place.z) + 0.5))
         player.highestPoint = player.pose.position.y
         players[number] = player
         send(.placePlayer(player.pose), to: player)
@@ -341,6 +349,7 @@ extension GameHost {
             changedChests = []
             let open = Set(players.values.compactMap(\.openChest))
             chests = chests.filter { open.contains($0.key) }
+            try store.saveDetail("animals 0", data: animalData)
             guard areDropsChanged else { return }
             var writer = ByteWriter()
             writer.write(UInt32(drops.count))

@@ -199,7 +199,8 @@ public struct BlockHit: Sendable, Equatable {
 
 extension BlockSource {
     /// Finds the first block on a line. The direction must have a length of one.
-    public func firstBlock(from start: SIMD3<Double>, direction: SIMD3<Double>, reach: Double) -> BlockHit? {
+    public func firstBlock(from start: SIMD3<Double>, direction: SIMD3<Double>, reach: Double,
+                           stopsAtWater: Bool = false) -> BlockHit? {
         var cell = SIMD3<Int32>(Int32(start.x.rounded(.down)), Int32(start.y.rounded(.down)), Int32(start.z.rounded(.down)))
         var step = SIMD3<Int32>.zero, next = SIMD3<Double>(repeating: .infinity)
         var delta = SIMD3<Double>(repeating: .infinity), normal = SIMD3<Int32>.zero, distance = 0.0
@@ -213,7 +214,7 @@ extension BlockSource {
         while distance <= reach {
             guard let block = block(x: cell.x, y: cell.y, z: cell.z) else { return nil }
             let shape = block.definition.shape
-            if shape != .empty, shape != .fluid {
+            if shape != .empty, shape != .fluid || stopsAtWater {
                 return BlockHit(position: .init(x: cell.x, y: cell.y, z: cell.z), normal: normal, distance: distance)
             }
             let axis = next.x < next.y ? (next.x < next.z ? 0 : 2) : (next.y < next.z ? 1 : 2)

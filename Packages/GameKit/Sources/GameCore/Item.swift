@@ -10,6 +10,7 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case woodBlade, stoneBlade, copperBlade, ironBlade, starglassBlade
     case shears
     case capSlice, roastedCap, duskDust
+    case grainSeed, grain, loaf, wool, egg, omelet, berryTart, fishingRod, glimmerfin, grilledFin
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -50,7 +51,7 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
 
     public var block: BlockKind? { rawValue < Self.firstThing ? BlockKind(rawValue: rawValue) : nil }
     public var thing: Thing? { rawValue < Self.firstThing ? nil : Thing(rawValue: rawValue - Self.firstThing) }
-    public var largestCount: UInt16 { tool == nil ? 50 : 1 }
+    public var largestCount: UInt16 { tool == nil && thing != .fishingRod ? 50 : 1 }
 
     public var tool: ToolInfo? {
         guard let thing else { return nil }
@@ -67,6 +68,11 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         case .berries: 3
         case .capSlice: 1
         case .roastedCap: 7
+        case .loaf: 7
+        case .omelet: 9
+        case .berryTart: 12
+        case .glimmerfin: 1
+        case .grilledFin: 8
         default: nil
         }
     }
@@ -79,17 +85,10 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
             return ["Wood", "Stone", "Copper", "Iron", "Starglass"][offset % 5] + " "
                 + ["Pick", "Axe", "Shovel", "Blade"][offset / 5]
         }
-        switch thing {
-        case .clayLump: return "Clay Lump"
-        case .copperLump: return "Copper Lump"
-        case .copperBar: return "Copper Bar"
-        case .ironLump: return "Iron Lump"
-        case .ironBar: return "Iron Bar"
-        case .sparkDust: return "Spark Dust"
-        case .capSlice: return "Cap Slice"
-        case .roastedCap: return "Roasted Cap"
-        case .duskDust: return "Dusk Dust"
-        default: return "\(thing)".prefix(1).uppercased() + "\(thing)".dropFirst()
+        // A name such as copperBar becomes "Copper Bar".
+        return "\(thing)".reduce(into: "") { text, letter in
+            if text.isEmpty { text += letter.uppercased() }
+            else { text += letter.isUppercase ? " \(letter)" : "\(letter)" }
         }
     }
 }
@@ -117,12 +116,21 @@ public enum Mining {
     }
 
     /// The items from a block. The random value is from 0 to less than 1.
+    public static func drops(from broken: Block, with tool: ToolInfo?, random: Float) -> [ItemStack] {
+        if broken.kind == .grainCrop, broken.state >= Farming.ripeStage {
+            return [ItemStack(.thing(.grain), random < 0.5 ? 2 : 3), ItemStack(.thing(.grainSeed), random < 0.4 ? 2 : 1)]
+        }
+        return drops(from: broken.kind, with: tool, random: random)
+    }
+
     public static func drops(from kind: BlockKind, with tool: ToolInfo?, random: Float) -> [ItemStack] {
         let block = BlockDefinition.of(kind)
         if block.minimumTier > 0 {
             guard let tool, tool.kind == block.tool, tool.tier >= block.minimumTier else { return [] }
         }
-        if block.tool == .shears, tool?.kind != .shears { return [] }
+        if block.tool == .shears, tool?.kind != .shears {
+            return random < 0.09 ? Farming.seedling(from: kind).map { [ItemStack(.block($0))] } ?? [] : []
+        }
         func some(_ thing: Thing, _ low: Int, _ high: Int) -> [ItemStack] {
             [ItemStack(.thing(thing), UInt16(low + Int(random * Float(high - low + 1))))]
         }
@@ -130,14 +138,15 @@ public enum Mining {
         case .air, .water, .rootstone, .glass, .ice, .thornbush: return []
         case .stone: return [ItemStack(.block(.rubble))]
         case .dimLantern: return [ItemStack(.block(.lantern))]
-        case .turf, .snowTurf: return [ItemStack(.block(.soil))]
+        case .turf, .snowTurf, .tilledSoil: return [ItemStack(.block(.soil))]
         case .clay: return some(.clayLump, 3, 4)
         case .coalOre: return some(.coal, 1, 3)
         case .copperOre: return some(.copperLump, 1, 2)
         case .ironOre: return some(.ironLump, 1, 2)
         case .sparkOre: return some(.sparkDust, 3, 5)
         case .starglassOre: return some(.starglass, 1, 2)
-        case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : []
+        case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.78 ? [ItemStack(.thing(.grainSeed))] : []
+        case .grainCrop: return [ItemStack(.thing(.grainSeed))]
         case .berryBush: return some(.berries, 2, 4)
         default: return [ItemStack(.block(kind))]
         }

@@ -294,40 +294,13 @@ public struct TerrainGenerator: Sendable {
                 buffer[index] = Block(kind)
             }
         }
-        let extra = Int(random & 3)
-        switch biome {
-        case .needlewood, .snowfield, .highlands:
-            let height = 8 + extra
-            for level in 3...height + 1 {
-                let radius = min(3, (height + 2 - level + (level & 1)) / 2)
-                for dz in -radius...radius {
-                    for dx in -radius...radius where abs(dx) + abs(dz) <= radius {
-                        put(x + dx, y + level, z + dz, .needleLeaves, replace: false)
-                    }
-                }
-            }
-            for level in 0..<height { put(x, y + level, z, .needleLog, replace: true) }
-        case .silverGrove, .marsh:
-            let height = 8 + extra
-            for level in (height - 5)...(height + 1) {
-                let radius = level > height - 1 || level == height - 5 ? 1 : 2
-                for dz in -radius...radius {
-                    for dx in -radius...radius where dx * dx + dz * dz <= radius * radius {
-                        put(x + dx, y + level, z + dz, .silverLeaves, replace: false)
-                    }
-                }
-            }
-            for level in 0..<height { put(x, y + level, z, .silverLog, replace: true) }
-        default:
-            let height = 5 + extra / 2
-            for dy in -2...2 {
-                for dz in -3...3 {
-                    for dx in -3...3 where dx * dx + dz * dz + dy * dy * 2 <= 10 {
-                        put(x + dx, y + height + dy, z + dz, .amberLeaves, replace: false)
-                    }
-                }
-            }
-            for level in 0...height { put(x, y + level, z, .amberLog, replace: true) }
+        let seedling: BlockKind = switch biome {
+        case .needlewood, .snowfield, .highlands: .needleSeedling
+        case .silverGrove, .marsh: .silverSeedling
+        default: .amberSeedling
+        }
+        for part in Tree.parts(from: seedling, random: random) {
+            put(x + part.x, y + part.y, z + part.z, part.kind, replace: part.isLog)
         }
     }
 }

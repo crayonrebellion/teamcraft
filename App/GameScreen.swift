@@ -23,9 +23,10 @@ struct GameOverlay: View {
 
     var body: some View {
         ZStack {
-            nameTags
+            if session.panel == .none || session.panel == .chat { nameTags }
             if session.panel == .none { Pointer() }
-            VStack {
+            // The bar hides when a large panel is open.
+            if session.panel == .none || session.panel == .chat { VStack {
                 Spacer()
                 HStack(alignment: .bottom) {
                     ChatPanel(session: session)
@@ -34,7 +35,7 @@ struct GameOverlay: View {
                 if !session.isCreative { VitalsView(vitals: session.vitals) }
                 BlockBar(session: session)
             }
-            .padding(20)
+            .padding(20) }
             if session.state == .connecting || session.readyPart < 0.6 { LoadingPanel(part: session.readyPart) }
             switch session.panel {
             case .pause: PausePanel(session: session, leave: leave)

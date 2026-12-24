@@ -40,6 +40,8 @@ public struct RemotePlayer: Sendable {
 public struct RemoteEntity: Sendable {
     public private(set) var state: EntityState
     private var previous: EntityState
+    /// The horizontal speed in blocks each second.
+    public private(set) var speed: Float = 0
     private var time: Double
 
     init(_ state: EntityState, time: Double) {
@@ -50,6 +52,9 @@ public struct RemoteEntity: Sendable {
 
     mutating func update(_ new: EntityState, time: Double) {
         previous = pose(at: time)
+        let move = new.position - state.position
+        let distance = Float((move.x * move.x + move.z * move.z).squareRoot())
+        speed += (min(distance * 20, 6) - speed) * 0.25
         state = new
         self.time = time
     }
@@ -280,6 +285,8 @@ public final class GameClient: BlockSource {
     public func eat() { send(.eat) }
     public func openChest(at position: BlockPosition) { send(.openChest(position)) }
     public func attack(_ id: UInt32) { send(.attack(id)) }
+    public func touch(_ id: UInt32) { send(.touch(id)) }
+    public func fish(at position: BlockPosition) { send(.fish(position)) }
     public func use(_ position: BlockPosition) { send(.use(position)) }
     public func wakeUp() { send(.wakeUp) }
 

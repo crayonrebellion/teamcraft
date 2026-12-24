@@ -13,7 +13,7 @@ public enum BlockIcon {
         let isCutout = kind.isCutout
         let s = CGFloat(size), unit = CGRect(x: 0, y: 0, width: 1, height: 1)
         if BlockDefinition.of(kind).shape == .plant {
-            guard let picture = picture(faces.side, isCutout: true, shade: 1) else { return nil }
+            guard let picture = picture(kind == .grainCrop ? .grain3 : faces.side, isCutout: true, shade: 1) else { return nil }
             context.draw(picture, in: CGRect(x: s * 0.08, y: s * 0.06, width: s * 0.84, height: s * 0.84))
             return context.makeImage()
         }

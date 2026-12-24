@@ -318,7 +318,7 @@ final class GameSession {
             }
             return
         }
-        if let creature = creature(before: hit?.distance ?? 4.5, now) {
+        if let creature = creature([.gloomcap, .rattlekin, .duskwing], before: hit?.distance ?? 4.5, now) {
             digging = nil
             digProgress = 0
             if now >= nextAction {
@@ -349,10 +349,10 @@ final class GameSession {
     }
 
     /// The nearest creature on the line of the view.
-    private func creature(before limit: Double, _ now: Double) -> UInt32? {
+    private func creature(_ kinds: Set<EntityKind>, before limit: Double, _ now: Double) -> UInt32? {
         let eye = body.eye, line = direction
         var best: (id: UInt32, distance: Double)?
-        for (id, entity) in client.entities where ![.drop, .spore].contains(entity.state.kind) {
+        for (id, entity) in client.entities where kinds.contains(entity.state.kind) {
             let offset = entity.pose(at: now).position + [0, 0.65, 0] - eye
             let along = (offset * line).sum()
             guard along > 0, along < min(limit + 0.5, 4.5), along < best?.distance ?? .infinity else { continue }
@@ -364,6 +364,16 @@ final class GameSession {
 
     private func useOrPlace(_ hit: BlockHit?) {
         let held = bar[selectedSlot]
+        if let animal = creature([.woolback, .puddleHen, .shellTortoise], before: hit?.distance ?? 4.5, lastFrame), held != nil {
+            return client.touch(animal)
+        }
+        if held?.item == .thing(.fishingRod) {
+            nextAction = lastFrame + 0.5
+            buttons = []
+            let water = client.firstBlock(from: body.eye, direction: direction, reach: 11, stopsAtWater: true)
+            // The host uses the position only when the line is not in the water.
+            return client.fish(at: water?.position ?? BlockPosition(x: 0, y: -1, z: 0))
+        }
         if let hit, let kind = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind {
             if kind == .chest, !isShiftDown {
                 client.openChest(at: hit.position)
@@ -371,9 +381,20 @@ final class GameSession {
                 return panel = .satchel
             }
             if kind == .dimLantern { return client.use(hit.position) }
+            if kind == .bedroll, !isShiftDown {
+                buttons = []
+                return client.use(hit.position)
+            }
+            let isSeed = held?.item == .thing(.grainSeed) && kind == .tilledSoil
+            let isDigTool = held?.item.tool?.kind == .shovel && [.turf, .soil, .snowTurf, .peat].contains(kind)
+            let isBerry = held?.item == .thing(.berries) && vitals.energy >= Vitals.limit
+            if isSeed || isDigTool || isBerry { return client.use(hit.position) }
             if let block = held?.item.block {
                 let isPlant = BlockDefinition.of(kind).shape == .plant
                 let place = isPlant ? hit.position : hit.neighbor
+                if BlockDefinition.of(block).shape == .plant {
+                    guard let ground = client.block(x: place.x, y: place.y - 1, z: place.z)?.kind, Farming.canStand(block, on: ground) else { return }
+                }
                 guard place.isInHeightRange, !(BlockDefinition.of(block).isSolid && body.overlaps(place)) else { return }
                 return client.placeBlock(Block(block), at: place)
             }
@@ -464,6 +485,20 @@ final class GameSession {
                 shapes += CreatureFigures.rattlekin(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
             case .duskwing:
                 shapes += CreatureFigures.duskwing(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
+            case .woolback, .puddleHen, .shellTortoise:
+                let move = entity.speed, isYoung = pose.detail & 1 != 0, isHappy = pose.detail & 4 != 0
+                if pose.kind == .woolback {
+                    shapes += AnimalFigures.woolback(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move, isYoung: isYoung,
+                                                     isBare: pose.detail & 2 != 0, isHappy: isHappy, light: light)
+                } else if pose.kind == .puddleHen {
+                    shapes += AnimalFigures.puddleHen(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move,
+                                                      isYoung: isYoung, isHappy: isHappy, light: light)
+                } else {
+                    shapes += AnimalFigures.shellTortoise(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move,
+                                                          isYoung: isYoung, isHappy: isHappy, light: light)
+                }
+            case .fishingFloat:
+                shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
             case .spore: shapes += CreatureFigures.spore(position: pose.position, seconds: phase, light: light)
             }
         }
