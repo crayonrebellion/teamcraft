@@ -1,0 +1,127 @@
+/// The type of a block. Saved worlds contain these numbers.
+/// Add new cases only at the end, and do not change the order.
+public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
+    case air
+    case rootstone, stone, darkstone, rubble, gravel
+    case soil, turf, snowTurf, peat, clay, sand, sandstone, snow, ice
+    case water
+    case amberLog, amberLeaves, amberPlanks
+    case silverLog, silverLeaves, silverPlanks
+    case needleLog, needleLeaves, needlePlanks
+    case coalOre, copperOre, ironOre, sparkOre, starglassOre
+    case stoneBrick, clayBrick, glass, lantern
+    case tallGrass, bluebell, sunpetal, reed, thornbush
+}
+
+public enum BlockShape: UInt8, Sendable {
+    case empty, cube, fluid, plant
+}
+
+public enum ToolKind: UInt8, Sendable, Codable {
+    case none, pick, axe, shovel, shears
+}
+
+/// One block in the world. The low 10 bits hold the kind.
+/// The high 6 bits hold the state, such as a direction.
+public struct Block: RawRepresentable, Hashable, Sendable {
+    public var rawValue: UInt16
+
+    @inlinable public init(rawValue: UInt16) { self.rawValue = rawValue }
+
+    public init(_ kind: BlockKind, state: UInt8 = 0) {
+        rawValue = kind.rawValue | (UInt16(state & 0x3F) << 10)
+    }
+
+    public static let air = Block(rawValue: 0)
+
+    @inlinable public var isAir: Bool { rawValue & 0x3FF == 0 }
+    public var kind: BlockKind { BlockKind(rawValue: rawValue & 0x3FF) ?? .air }
+    @inlinable public var state: UInt8 { UInt8(rawValue >> 10) }
+    public var definition: BlockDefinition { BlockDefinition.of(kind) }
+}
+
+/// The fixed properties of a block kind.
+public struct BlockDefinition: Sendable {
+    public let kind: BlockKind
+    public let name: String
+    public let shape: BlockShape
+    /// True when a player cannot walk through the block.
+    public let isSolid: Bool
+    /// The quantity of light that the block stops, from 0 to 15.
+    public let opacity: UInt8
+    /// The red, green, and blue light that the block gives, from 0 to 15.
+    public let light: SIMD3<UInt8>
+    /// The seconds that are necessary to break the block by hand.
+    public let hardness: Float
+    public let tool: ToolKind
+    /// The lowest tool level that gives an item from this block.
+    public let minimumTier: UInt8
+
+    init(_ kind: BlockKind, _ name: String, _ shape: BlockShape = .cube,
+         solid: Bool = true, opacity: UInt8 = 15, light: SIMD3<UInt8> = .zero,
+         hardness: Float, tool: ToolKind = .none, tier: UInt8 = 0) {
+        self.kind = kind
+        self.name = name
+        self.shape = shape
+        self.isSolid = solid
+        self.opacity = opacity
+        self.light = light
+        self.hardness = hardness
+        self.tool = tool
+        self.minimumTier = tier
+    }
+
+    public var isBreakable: Bool { hardness.isFinite && shape != .empty && shape != .fluid }
+
+    public static let all: [BlockDefinition] = BlockKind.allCases.map(define)
+
+    public static func of(_ kind: BlockKind) -> BlockDefinition { all[Int(kind.rawValue)] }
+
+    private static func plant(_ kind: BlockKind, _ name: String) -> BlockDefinition {
+        .init(kind, name, .plant, solid: false, opacity: 0, hardness: 0.1)
+    }
+
+    private static func define(_ kind: BlockKind) -> BlockDefinition {
+        switch kind {
+        case .air: .init(kind, "Air", .empty, solid: false, opacity: 0, hardness: 0)
+        case .rootstone: .init(kind, "Rootstone", hardness: .infinity)
+        case .stone: .init(kind, "Stone", hardness: 6, tool: .pick, tier: 1)
+        case .darkstone: .init(kind, "Darkstone", hardness: 9, tool: .pick, tier: 1)
+        case .rubble: .init(kind, "Rubble", hardness: 6, tool: .pick, tier: 1)
+        case .gravel: .init(kind, "Gravel", hardness: 0.9, tool: .shovel)
+        case .soil: .init(kind, "Soil", hardness: 0.8, tool: .shovel)
+        case .turf: .init(kind, "Turf", hardness: 0.9, tool: .shovel)
+        case .snowTurf: .init(kind, "Snowy Turf", hardness: 0.9, tool: .shovel)
+        case .peat: .init(kind, "Peat", hardness: 0.9, tool: .shovel)
+        case .clay: .init(kind, "Clay", hardness: 0.9, tool: .shovel)
+        case .sand: .init(kind, "Sand", hardness: 0.7, tool: .shovel)
+        case .sandstone: .init(kind, "Sandstone", hardness: 4, tool: .pick, tier: 1)
+        case .snow: .init(kind, "Snow", hardness: 0.5, tool: .shovel)
+        case .ice: .init(kind, "Ice", opacity: 2, hardness: 0.8, tool: .pick)
+        case .water: .init(kind, "Water", .fluid, solid: false, opacity: 2, hardness: .infinity)
+        case .amberLog: .init(kind, "Amberwood Log", hardness: 3, tool: .axe)
+        case .amberLeaves: .init(kind, "Amberwood Leaves", opacity: 1, hardness: 0.3, tool: .shears)
+        case .amberPlanks: .init(kind, "Amberwood Planks", hardness: 2.5, tool: .axe)
+        case .silverLog: .init(kind, "Silverwood Log", hardness: 3, tool: .axe)
+        case .silverLeaves: .init(kind, "Silverwood Leaves", opacity: 1, hardness: 0.3, tool: .shears)
+        case .silverPlanks: .init(kind, "Silverwood Planks", hardness: 2.5, tool: .axe)
+        case .needleLog: .init(kind, "Needlewood Log", hardness: 3, tool: .axe)
+        case .needleLeaves: .init(kind, "Needlewood Leaves", opacity: 1, hardness: 0.3, tool: .shears)
+        case .needlePlanks: .init(kind, "Needlewood Planks", hardness: 2.5, tool: .axe)
+        case .coalOre: .init(kind, "Coal Seam", hardness: 7, tool: .pick, tier: 1)
+        case .copperOre: .init(kind, "Copper Seam", hardness: 8, tool: .pick, tier: 2)
+        case .ironOre: .init(kind, "Iron Seam", hardness: 9, tool: .pick, tier: 3)
+        case .sparkOre: .init(kind, "Spark Seam", light: [2, 5, 6], hardness: 9, tool: .pick, tier: 3)
+        case .starglassOre: .init(kind, "Starglass Seam", light: [4, 3, 7], hardness: 12, tool: .pick, tier: 4)
+        case .stoneBrick: .init(kind, "Stone Brick", hardness: 6, tool: .pick, tier: 1)
+        case .clayBrick: .init(kind, "Clay Brick", hardness: 6, tool: .pick, tier: 1)
+        case .glass: .init(kind, "Glass", opacity: 0, hardness: 0.5)
+        case .lantern: .init(kind, "Lantern", opacity: 0, light: [15, 12, 7], hardness: 0.6)
+        case .tallGrass: plant(kind, "Tall Grass")
+        case .bluebell: plant(kind, "Bluebell")
+        case .sunpetal: plant(kind, "Sunpetal")
+        case .reed: plant(kind, "Reed")
+        case .thornbush: plant(kind, "Thornbush")
+        }
+    }
+}
