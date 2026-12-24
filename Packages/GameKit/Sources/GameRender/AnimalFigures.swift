@@ -4,13 +4,14 @@ import simd
 public enum AnimalFigures {
     static func turn(_ angle: Float, _ axis: SIMD3<Float>) -> simd_quatf { simd_quatf(angle: angle, axis: axis) }
 
-    /// Makes a figure smaller for a young animal.
-    static func scaled(_ figure: ShapeBuilder, isYoung: Bool) -> [Shape] {
-        guard isYoung else { return figure.shapes }
+    /// Makes a figure smaller for a young animal, and larger for a dragon.
+    static func scaled(_ figure: ShapeBuilder, isYoung: Bool, size: Float = 1) -> [Shape] {
+        let size = isYoung ? size * 0.55 : size
+        guard size != 1 else { return figure.shapes }
         return figure.shapes.map { shape in
             var small = shape
-            small.position = figure.origin + (shape.position - figure.origin) * 0.55
-            small.axes = shape.axes * 0.55
+            small.position = figure.origin + (shape.position - figure.origin) * Double(size)
+            small.axes = shape.axes * size
             return small
         }
     }

@@ -220,6 +220,24 @@ func snapshot() throws {
                 show(.dragon, AnimalLook(isTame: i == 1 || i == 4, isSitting: i == 3, isFlying: i == 5, breed: UInt8(i), ownerColor: 1), AnimalCoat(armor: i == 4 ? 3 : 0, isGrowling: i == 2),
                      place(i < 3 ? 5.5 : 9, (i < 3 ? Double(i) - 1 : Double(i) - 4.5) * (i < 3 ? 3.2 : 3.4), i == 5 ? 1.5 : 0), speed: i == 5 ? 10 : 0)
             }
+        case "flight", "glide", "stand":
+            // Six moments of one wing beat, or dragons that glide, turn, climb, and stand.
+            for i in 0..<6 {
+                let column = Double(i % 3) - 1, row = Double(i / 3), far = group == "stand" ? 8 + row * 7 : 15 + row * 3
+                let p = place(far, column * (group == "stand" ? 6.5 : 11), group == "stand" ? 0 : 9 - row * 7)
+                let motion = switch group {
+                case "flight": DragonMotion(seconds: Float(i) * 2 * .pi / 30, isFlying: true)
+                case "glide": DragonMotion(seconds: Float(i) * 0.5, isFlying: true, effort: 0.06, pitch: [0, 0.4, -0.45, 0, 0, 0.1][i], bank: [0, 0, 0, 0.5, -0.5, 0.3][i])
+                default: DragonMotion(seconds: 1, isFlying: false)
+                }
+                let look = AnimalLook(isYoung: group == "stand" && i == 5, isTame: i % 2 == 0, isSitting: group == "stand" && i == 3, isFlying: group != "stand", breed: UInt8(i), ownerColor: 1, isFallen: group == "stand" && i == 4)
+                let turn = Float(number("turn", group == "stand" ? 0.9 : 0.6)), yaw = camera.yaw + .pi + turn
+                shapes += AnimalFigures.shapes(.dragon, look: look, coat: AnimalCoat(armor: i == 2 ? 2 : 0), position: p, yaw: yaw, seconds: 1.3 + Float(i) * 0.4, speed: group == "stand" ? 0 : 10,
+                                               motion: motion, isRidden: i == 0, light: light)
+                if i == 0 {
+                    shapes += Explorer.shapes(position: p + [0, AnimalFigures.seatHeight(of: .dragon), 0], yaw: yaw, pitch: 0, color: 1, walk: 0, speed: 0, isSneaking: false, isRiding: true, seconds: 1, light: light)
+                }
+            }
         case "people":
             for i in 0..<5 { show(.villager, AnimalLook(isHappy: i == 2, breed: UInt8(i)), AnimalCoat(pattern: UInt8(i)), place(3.4, (Double(i) - 2) * 0.95), turn: 0.3, speed: i == 3 ? 1.2 : 0) }
             let suits: [[Item?]] = [[Thing.copperHelmet, .copperVest, .copperLegGuards, .copperBoots], [.ironHelmet, .ironVest, .ironLegGuards, .ironBoots], [.starglassHelmet, .starglassVest, .starglassLegGuards, .starglassBoots]].map { $0.map { Item.thing($0) } }

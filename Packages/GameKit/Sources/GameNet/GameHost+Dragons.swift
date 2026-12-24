@@ -29,7 +29,7 @@ extension GameHost {
     /// A blade in the hand makes a wild dragon angry. It growls, and then it attacks.
     /// Returns true when the dragon looks at a player with a blade.
     func stepAnger(_ dragon: inout Animal, _ time: Double) -> Bool {
-        let position = dragon.body.position, reach = dragon.growlTime > 0 ? 20.0 : 11
+        let position = dragon.body.position, reach = dragon.growlTime > 0 ? 20.0 : 13
         let armed = players.values.filter { $0.vitals.isAlive && $0.heldItem?.tool?.isWeapon == true && length($0.pose.position - position) < reach }
             .min { length($0.pose.position - position) < length($1.pose.position - position) }
         guard dragon.youth == 0, settings.mode == .survival, !settings.isPeaceful, let armed else {
@@ -47,8 +47,8 @@ extension GameHost {
         dragon.yaw = Float(atan2(offset.x, -offset.z))
         dragon.isFighting = dragon.growlTime > Self.growlLength
         guard dragon.isFighting else { return true }
-        run(&dragon, to: armed.pose.position, near: 1.6, isFast: true)
-        if length(offset) < 2.6, dragon.attackDelay == 0 {
+        run(&dragon, to: armed.pose.position, near: 3, isFast: true)
+        if length(offset) < 4.4, dragon.attackDelay == 0 {
             dragon.attackDelay = 1.3
             hurt(armed.number, AnimalKind.dragon.strength, "The dragon did not like the blade.")
         }
@@ -61,12 +61,12 @@ extension GameHost {
     func flyAfter(_ owner: Player, _ dragon: inout Animal, _ lead: Double, _ turn: Double) -> Bool {
         let position = dragon.body.position, isOwnerHigh = owner.pose.isFlying || owner.pose.position.y - position.y > 2.5
         if !dragon.body.isFlying {
-            guard lead > 11 || (isOwnerHigh && lead > 3) else { return false }
+            guard lead > 14 || (isOwnerHigh && lead > 4) else { return false }
             dragon.body.isFlying = true
         }
-        let yaw = Double(owner.pose.yaw) + turn, goal = owner.pose.position + [cos(yaw) * 3.5, isOwnerHigh ? 1 : 0, sin(yaw) * 3.5]
-        run(&dragon, to: goal, near: 1.5, isFast: lead > 7)
-        let rise = goal.y - position.y, isLanding = !isOwnerHigh && lead < 7
+        let yaw = Double(owner.pose.yaw) + turn, goal = owner.pose.position + [cos(yaw) * 7, isOwnerHigh ? 1 : 0, sin(yaw) * 7]
+        run(&dragon, to: goal, near: 2, isFast: lead > 12)
+        let rise = goal.y - position.y, isLanding = !isOwnerHigh && lead < 10
         dragon.input.jump = !isLanding && rise > 0.4
         dragon.input.sneak = isLanding || rise < -0.6
         return true
@@ -113,8 +113,11 @@ extension GameHost {
         guard let player = players[number], player.vitals.isAlive, let id = player.horse, let dragon = animals[id], dragon.kind == .dragon,
               let power = dragon.power, stepNumber - player.lastBreath >= 50 else { return }
         players[number]!.lastBreath = stepNumber
-        let view = player.viewDirection
-        breaths[nextEntity] = Breath(position: player.pose.position + [0, 1.4, 0] + view * 1.6, velocity: view * 20, yaw: player.pose.yaw, power: power, by: number)
+        let view = player.viewDirection, chest = player.pose.position + [0, 2.4, 0]
+        // The breath starts at the mouth. When a block is between the body and the mouth, it starts in front of this block.
+        var far = 0.0
+        while far < 3.2, block(at: cell(chest + view * (far + 0.4)))?.definition.isSolid == false { far += 0.4 }
+        breaths[nextEntity] = Breath(position: chest + view * far, velocity: view * 20, yaw: player.pose.yaw, power: power, by: number)
         nextEntity &+= 1
     }
 

@@ -49,7 +49,7 @@ extension GameHost {
     /// A stick changes the look of a tame animal.
     func changeBreed(_ id: UInt32, _ number: UInt16) {
         guard let player = players[number], player.vitals.isAlive, player.heldItem?.item == .thing(.stick), let animal = animals[id],
-              animal.kind.canBeTame, animal.owner != nil, distance(player.pose.position, animal.body.position) < 6 else { return }
+              animal.kind.canBeTame, animal.owner != nil, distance(player.pose.position, animal.body.position) < animal.kind.reach + 1 else { return }
         guard animal.owner == player.profile.id else { return tellOwner(animal, number) }
         animals[id]!.breed = (animal.breed + 1) % animal.kind.breedCount
         // The stick gives the animal one usual coat.
@@ -75,6 +75,13 @@ extension GameHost {
     /// Tells a pet to stay at its place, or to follow again.
     public func stay(_ id: UInt32, _ number: UInt16) { changeStay(id, number) }
 
+    /// The self-test starts the flight of a wild dragon.
+    public func startFlight(_ id: UInt32, seconds: Double, yaw: Float) {
+        guard var animal = animals[id] else { return }
+        (animal.body.isFlying, animal.flightTime, animal.yaw) = (true, seconds, yaw)
+        animals[id] = animal
+    }
+
     /// The tests and the self-test select the power and the character of a wolf, a cat, or a dragon.
     public func setWolf(_ id: UInt32, _ power: WolfPower, _ character: WolfCharacter) {
         guard animals[id]?.kind.isFighter == true else { return }
@@ -86,7 +93,7 @@ extension GameHost {
     /// A hit hurts a wild animal. A tame animal gets no damage: it stays, or it follows its owner again.
     func hitAnimal(_ id: UInt32, _ number: UInt16) {
         guard let player = players[number], player.vitals.isAlive, let animal = animals[id], stepNumber - player.lastAttack >= 18,
-              distance(animal.body.position, player.pose.position) < 5, !players.values.contains(where: { $0.horse == id }) else { return }
+              distance(animal.body.position, player.pose.position) < animal.kind.reach, !players.values.contains(where: { $0.horse == id }) else { return }
         players[number]!.lastAttack = stepNumber
         if animal.kind == .villager { return tell(number, "This is a friendly villager. Right-click to trade.") }
         guard animal.owner == nil else { return animal.kind == .cat ? putOnHead(id, number) : changeStay(id, number) }
@@ -318,21 +325,21 @@ extension GameHost {
 
     /// The foe that a pet must attack, its position, and the distance for a bite.
     private func foe(of owner: Player, for kind: AnimalKind) -> (Foe, SIMD3<Double>, Double)? {
-        let center = owner.pose.position, bite = kind == .dragon ? 2.6 : 1.8
+        let center = owner.pose.position, bite = kind == .dragon ? 4.4 : 1.8
         if let hit = owner.lastHit, stepNumber - hit.step < 12 * Self.stepsPerSecond {
             switch hit.foe {
             case .creature(let id):
                 if let creature = creatures[id], distance(creature.body.position, center) < Self.largestLead {
-                    return (hit.foe, creature.body.position, creature.kind == .tideWarden || creature.kind == .umbrox ? 3 : bite)
+                    return (hit.foe, creature.body.position, creature.kind == .tideWarden || creature.kind == .umbrox ? max(3, bite) : bite)
                 }
             case .animal(let id):
                 // A wolf cannot reach a bird in the air.
                 if let animal = animals[id], animal.owner == nil, !animal.body.isFlying, distance(animal.body.position, center) < Self.largestLead {
-                    return (hit.foe, animal.body.position, 1.8)
+                    return (hit.foe, animal.body.position, bite)
                 }
             case .player(let number):
                 if settings.hurtsPlayers, let other = players[number], other.vitals.isAlive, distance(other.pose.position, center) < Self.largestLead {
-                    return (hit.foe, other.pose.position, 1.8)
+                    return (hit.foe, other.pose.position, bite)
                 }
             }
         }
@@ -340,7 +347,7 @@ extension GameHost {
         let far: [CreatureKind] = kind == .dragon ? [.tideWarden] : [.duskwing, .gloombell, .tideWarden]
         return creatures.filter { !far.contains($0.value.kind) && distance($0.value.body.position, center) < Self.guardDistance }
             .min { distance($0.value.body.position, center) < distance($1.value.body.position, center) }
-            .map { (.creature($0.key), $0.value.body.position, $0.value.kind == .umbrox ? 3 : bite) }
+            .map { (.creature($0.key), $0.value.body.position, $0.value.kind == .umbrox ? max(3, bite) : bite) }
     }
 
     // MARK: Tame birds
@@ -393,12 +400,19 @@ extension GameHost {
         animal.flightTime -= time
         if animal.kind == .dragon, animal.youth > 0 { return animal.body.isFlying = false }
         if animal.body.isFlying {
-            if animal.thinkDelay <= 0 {
-                animal.thinkDelay = .random(in: 0.7...1.6)
-                animal.yaw += .random(in: -0.9...0.9)
+            if animal.kind == .dragon {
+                // A dragon flies in large circles, and it changes the direction of the circle slowly.
+                if animal.thinkDelay <= 0 { (animal.thinkDelay, animal.wish.x) = (.random(in: 4...8), .random(in: 0.22...0.45) * (Bool.random() ? 1 : -1)) }
+                animal.yaw += Float(animal.wish.x * time)
+                animal.input.forward = 0.8
+            } else {
+                if animal.thinkDelay <= 0 {
+                    animal.thinkDelay = .random(in: 0.7...1.6)
+                    animal.yaw += .random(in: -0.9...0.9)
+                }
+                animal.input.forward = 0.45
             }
-            animal.input.forward = 0.45
-            let isLow = (1...5).contains { below(Double($0))?.isAir == false }, isLanding = animal.flightTime < 0
+            let isLow = (1...(animal.kind == .dragon ? 11 : 5)).contains { below(Double($0))?.isAir == false }, isLanding = animal.flightTime < 0
             animal.input.jump = isLow && !isLanding || below(1)?.kind == .water
             animal.input.sneak = isLanding && !animal.input.jump
             return
@@ -408,7 +422,7 @@ extension GameHost {
         let near = animal.kind == .dragon ? nil : players.values.first { distance($0.pose.position, position) < 4 && $0.heldItem?.item != animal.kind.food }
         if near != nil || animal.body.isInWater || (animal.flightTime < -9 && Double.random(in: 0..<1) < time / (animal.kind == .dragon ? 40 : 6)) {
             animal.body.isFlying = true
-            animal.flightTime = .random(in: 4...9)
+            animal.flightTime = animal.kind == .dragon ? .random(in: 11...18) : .random(in: 4...9)
             if let near { animal.yaw = Float(atan2(position.x - near.pose.position.x, near.pose.position.z - position.z)) }
         }
     }
@@ -446,7 +460,8 @@ extension GameHost {
     func dismount(_ number: UInt16) {
         guard var player = players[number], player.horse != nil else { return }
         let yaw = Double(player.pose.yaw), body = PlayerBody(position: player.pose.position)
-        for side in [1.3, -1.3] {
+        let far = player.horse.flatMap { animals[$0]?.kind } == .dragon ? 2.3 : 1.3
+        for side in [far, -far] {
             let place = body.position + [cos(yaw) * side, 0.1, sin(yaw) * side]
             let cells = [0.2, 1.2].map { BlockPosition(x: Int32(place.x.rounded(.down)), y: Int32((place.y + $0).rounded(.down)), z: Int32(place.z.rounded(.down))) }
             guard cells.allSatisfy({ self.block(at: $0)?.definition.isSolid == false }) else { continue }

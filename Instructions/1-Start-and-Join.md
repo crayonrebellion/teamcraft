@@ -35,7 +35,7 @@ A **seed** is a word or a number that makes the terrain. The same seed always gi
 
 ## Worlds from an older version
 
-Version 1.4 has new areas, so make a **new world** to see them. An older world still opens. Its known parts stay the same, but its new parts do not fit at the edges.
+Version 1.4 added new areas. A world from version 1.3 or older does not have them, so make a **new world** to see them. An older world still opens. Its known parts stay the same, but its new parts do not fit at the edges.
 
 ## Join a world
 

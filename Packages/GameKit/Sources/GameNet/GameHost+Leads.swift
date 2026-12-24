@@ -39,7 +39,7 @@ extension GameHost {
     /// In a creative world, the player writes the name directly on the pet.
     func namePet(_ id: UInt32, _ text: String, _ number: UInt16) {
         guard settings.mode == .creative, let player = players[number], let animal = animals[id], player.heldItem?.item == .thing(.nameTag),
-              distance(player.pose.position, animal.body.position) < 6, let label = ItemStack.nameTag(text)?.label else { return }
+              distance(player.pose.position, animal.body.position) < animal.kind.reach + 1, let label = ItemStack.nameTag(text)?.label else { return }
         _ = name(id, label, number)
     }
 
@@ -153,19 +153,21 @@ extension GameHost {
             return false
         }
         animal.body.isFlying = false
-        guard length > Self.freeLength else {
+        // A dragon needs more space next to its holder.
+        let space = animal.kind == .dragon && animal.youth == 0 ? 3.4 : 1.6
+        guard length > max(Self.freeLength, space + 1) else {
             guard case .player(let number) = animal.leash, animal.happyTime == 0 else { return false }
             // The animal waits next to its holder, and it does not stand in the holder.
             animal.input = MoveInput()
             let holder = players[number]!, flat = offset * [1, 0, 1], near = distance(flat, .zero)
-            if near < 1.6 {
+            if near < space {
                 let yaw = Double(holder.pose.yaw), way = near > 0.1 ? flat / -near : [-sin(yaw), 0, cos(yaw)]
-                animal.body.velocity += way * (1.6 - near) * 14 * time
+                animal.body.velocity += way * (space - near) * 14 * time
             }
             animal.yaw = Float(atan2(offset.x, -offset.z))
             return true
         }
-        run(&animal, to: goal, near: 2.6, isFast: length > 5)
+        run(&animal, to: goal, near: space + 1, isFast: length > 5)
         animal.body.speedFactor = length > 5 ? 1.7 : 1.1
         // The animal jumps when a wall is in its path.
         let speed = animal.body.velocity * [1, 0, 1]

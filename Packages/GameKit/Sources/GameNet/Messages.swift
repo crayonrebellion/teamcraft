@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 9
+    public static let version: UInt16 = 10
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8

@@ -68,13 +68,13 @@ public enum ConditionFigures {
     }
 
     /// Small lights around a tame animal show its power. There are more of them during a fight.
-    public static func aura(_ power: WolfPower, look: AnimalLook, position: SIMD3<Double>, seconds: Float, light: SIMD4<Float>) -> [Shape] {
+    public static func aura(_ power: WolfPower, look: AnimalLook, position: SIMD3<Double>, size scale: Float = 1, seconds: Float, light: SIMD4<Float>) -> [Shape] {
         var figure = ShapeBuilder(origin: position, yaw: 0, light: light)
         let color = color(power), count = look.isFighting ? 9 : 3
         for index in 0..<count {
             let angle = seconds * (look.isFighting ? 3.2 : 1.1) + Float(index) * 2 * .pi / Float(count)
-            let size: Float = look.isFighting ? 0.045 : 0.028
-            figure.add([cos(angle) * 0.55, 0.45 + sin(seconds * 2.3 + Float(index) * 1.7) * 0.28, sin(angle) * 0.55], [size, size, size], color,
+            let size: Float = (look.isFighting ? 0.045 : 0.028) * scale
+            figure.add(SIMD3(cos(angle) * 0.55, 0.45 + sin(seconds * 2.3 + Float(index) * 1.7) * 0.28, sin(angle) * 0.55) * scale, [size, size, size], color,
                        rotation: turn(seconds * 2 + angle, [0, 1, 0]), glow: 0.9)
         }
         if power == .shield {

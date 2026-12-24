@@ -694,14 +694,14 @@ enum Demo {
         picture("cat-on-head")
 
         // The dragon.
-        let dragon = await tame(.dragon, field + [0, 0, -3.4], breed: 0, height: 1)
+        let dragon = await tame(.dragon, field + [0, 0, -4.6], breed: 0, height: 1.8)
         await host.setWolf(dragon, .fire, .loyal)
         await wait(0.3)
-        look(at: position(dragon) + [0, 1, 0])
+        look(at: position(dragon) + [0, 1.8, 0])
         await wait(0.2)
         picture("dragon")
         panel("dragon-label")
-        for _ in 0..<3 where session.client.horse == nil { await click(dragon, 1, height: 1) }
+        for _ in 0..<3 where session.client.horse == nil { await click(dragon, 1, height: 1.8) }
         report.append("the player rides the dragon: \(session.client.ridesDragon), the cat is on the head: \(session.client.heads[number] == cat)")
         (session.yaw, session.pitch) = (0, 0.7)
         let low = session.body.position
@@ -709,6 +709,11 @@ enum Demo {
         await wait(1.3)
         session.keyUp(forward)
         report.append("the flight went up \(session.body.position.y - low.y) and ahead \(low.z - session.body.position.z)")
+        session.pitch = -0.1
+        for index in 0..<4 {
+            await wait(0.28)
+            picture("ride-\(index)")
+        }
         session.pitch = -0.35
         await wait(0.3)
         picture("flight")
@@ -734,6 +739,17 @@ enum Demo {
         await press(shift)
         report.append("the next Shift puts the cat down: \(session.client.heads[number] == nil)")
 
+        // A wild dragon flies above the player.
+        let wild = await host.addAnimal(.dragon, at: field + [-6, 13, -20], breed: 3)
+        await host.startFlight(wild, seconds: 20, yaw: 1.5)
+        for index in 0..<6 {
+            await wait(0.45)
+            look(at: position(wild) + [0, 1.5, 0])
+            await wait(0.05)
+            picture("wild-flight-\(index)")
+        }
+        report.append("the wild dragon flies \(position(wild).y - field.y) blocks above the ground")
+
         // The dragon catches the player.
         let health = session.vitals.health
         await host.movePlayer(number, to: field + [0, 26, 0])
@@ -746,8 +762,12 @@ enum Demo {
 
         // The bird makes a fall slow.
         await hold(.grainSeed, 9)
-        _ = await tame(.bird, field + [0.3, 0, -2], breed: 1)
-        await host.movePlayer(number, to: field + [0, 18, 0])
+        // The dragon stays at the field, so this part uses a place next to it.
+        let free = field + [0, 0, 7]
+        await host.movePlayer(number, to: free)
+        await wait(0.4)
+        _ = await tame(.bird, free + [0.3, 0, -2], breed: 1)
+        await host.movePlayer(number, to: free + [0, 18, 0])
         let begin = CACurrentMediaTime(), before = session.vitals.health
         await wait(1.8)
         look(at: session.body.eye + [0.3, 1, -1])

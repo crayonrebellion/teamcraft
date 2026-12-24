@@ -132,6 +132,7 @@ You can ride a horse or a dragon with the cat on your head. Press Shift one time
 Dragons are rare. Each type lives in its own area, and the area decides the breath. See [Where the animals live](#where-the-animals-live).
 
 - Do not hold a blade near a wild dragon. It growls, and then it attacks. It becomes calm when you put the blade away.
+- A dragon is approximately 8 blocks long, and its open wings are approximately 9 blocks wide. Give it sufficient space.
 - A tame dragon follows you and fights for you.
 - When you fall from a high place, your dragon flies to you and catches you.
 
@@ -141,6 +142,9 @@ To fly:
 2. Look in the direction that you want to go, and hold W.
 3. Press the left button to use the breath of the dragon.
 4. Press Shift to leave the dragon.
+
+The dragon beats its wings when it climbs, and it glides when it goes down. It is large, so it needs a moment to become fast and to stop.
+A wild dragon sometimes flies in large circles. Wait until it comes to the ground, and then give it a fish.
 
 | Breath | What it does |
 |---|---|

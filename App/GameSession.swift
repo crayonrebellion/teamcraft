@@ -115,6 +115,8 @@ final class GameSession {
     @ObservationIgnored private var jobNumber = 0
     @ObservationIgnored private var runningJobs = 0
     @ObservationIgnored private var lights: [ColumnPosition: ColumnLight] = [:]
+    /// The wings, the climb, and the curve of each dragon.
+    @ObservationIgnored private var dragonMotions: [UInt32: DragonMotion] = [:]
     @ObservationIgnored private var walks: [UInt16: (position: SIMD3<Double>, distance: Float, speed: Float)] = [:]
     @ObservationIgnored private let startTime = CACurrentMediaTime()
 
@@ -564,15 +566,20 @@ final class GameSession {
         var best: (id: UInt32, distance: Double)?
         let hidden = Set(client.heads.values)
         for (id, entity) in client.entities where kinds.contains(entity.state.kind) && id != client.horse && !hidden.contains(id) {
-            let isWarden = entity.state.kind == .tideWarden, reach = isWarden ? 6.0 : 4.5
+            let isLarge = entity.state.kind == .tideWarden || entity.state.kind == .dragon, reach = isLarge ? 6.0 : 4.5
             let (width, low, high) = Self.size(of: entity.state.kind)
-            var offset = entity.pose(at: now).position - eye
-            // The line can hit a tall animal at each height of its body.
-            offset.y += min(max(-offset.y, low), high)
-            let along = (offset * line).sum()
-            guard along > 0, along < min(limit + (isWarden ? 1.7 : 0.5), reach), along < best?.distance ?? .infinity else { continue }
-            let side = offset - line * along
-            if (side * side).sum() < width * width { best = (id, along) }
+            let pose = entity.pose(at: now), front = SIMD3(sin(Double(pose.yaw)), 0, -cos(Double(pose.yaw)))
+            // The body of a dragon is long and narrow, so the line can hit its front, its middle, or its back.
+            let isDragon = pose.kind == .dragon, scale = isDragon && AnimalLook(pose.detail).isYoung ? 0.55 : 1
+            for place in isDragon ? [0, 1.5, -1.4] : [0.0] {
+                var offset = pose.position + front * (place * scale) - eye
+                // The line can hit a tall animal at each height of its body.
+                offset.y += min(max(-offset.y, low * scale), high * scale)
+                let along = (offset * line).sum()
+                guard along > 0, along < min(limit + (isLarge ? 1.7 : 0.5), reach), along < best?.distance ?? .infinity else { continue }
+                let side = offset - line * along
+                if (side * side).sum() < width * width * scale { best = (id, along) }
+            }
         }
         return best?.id
     }
@@ -582,7 +589,7 @@ final class GameSession {
         switch kind {
         case .tideWarden: (1.7, 0.6, 3.6)
         case .umbrox: (1.0, 0.6, 2.4)
-        case .dragon: (1.0, 0.5, 1.5)
+        case .dragon: (0.85, 0.8, 2.9)
         case .thornback: (0.8, 0.5, 0.9)
         case .villager: (0.45, 0.4, 1.6)
         case .cat: (0.45, 0.25, 0.35)
@@ -840,7 +847,14 @@ final class GameSession {
                         (place, yaw, speed) = (pose.position, pose.yaw, walks[rider]?.speed ?? 0)
                     }
                 }
-                shapes += AnimalFigures.shapes(kind, look: look, coat: AnimalCoat(pose.coat), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
+                var motion: DragonMotion?
+                if kind == .dragon {
+                    var new = dragonMotions[id] ?? DragonMotion()
+                    new.update(position: place, yaw: yaw, isFlying: look.isFlying, isRidden: riders[id] != nil, view: riders[id] == client.number ? pitch : nil, now: now)
+                    (dragonMotions[id], motion, yaw) = (new, new, new.yaw)
+                }
+                shapes += AnimalFigures.shapes(kind, look: look, coat: AnimalCoat(pose.coat), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed,
+                                               motion: motion, isRidden: riders[id] != nil, light: light)
             case .fishingFloat:
                 shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
             case .tideling:
@@ -865,6 +879,7 @@ final class GameSession {
                 shapes += ConditionFigures.effects(Condition(pose.condition), position: pose.position, height: pose.kind == .gloomcap ? 1.3 : 0.9, seconds: phase, light: light)
             }
         }
+        if dragonMotions.count > 64 { dragonMotions = dragonMotions.filter { client.entities[$0.key] != nil } }
         for (id, lead) in client.leads where !hidden.contains(id) {
             guard let entity = client.entities[id], let kind = Self.animals[entity.state.kind] else { continue }
             let pose = entity.pose(at: now), look = AnimalLook(pose.detail)

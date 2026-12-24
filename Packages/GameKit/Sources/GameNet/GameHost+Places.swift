@@ -20,7 +20,7 @@ extension GameHost {
     /// One half of the free space that a pet needs.
     private static func radius(_ animal: Animal) -> Double {
         let size = switch animal.kind {
-        case .dragon: 1.7
+        case .dragon: 3.2
         case .horse: 1.15
         case .cat: 0.6
         case .bird: 0.4

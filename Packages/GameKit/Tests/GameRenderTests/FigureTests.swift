@@ -1,3 +1,4 @@
+import Foundation
 import GameCore
 @testable import GameRender
 import Testing
@@ -21,5 +22,56 @@ private let light = SIMD4<Float>(1, 0, 0, 0)
     for kind in AnimalKind.allCases where kind.canWearArmor {
         func count(_ armor: UInt8) -> Int { AnimalFigures.shapes(kind, look: AnimalLook(isTame: true), coat: AnimalCoat(armor: armor), position: .zero, yaw: 0, seconds: 0, speed: 0, light: light).count }
         #expect(count(2) > count(0), "\(kind)")
+    }
+}
+
+// MARK: Dragons
+
+private func dragon(_ motion: DragonMotion, isFlying: Bool = true, seconds: Float = 1) -> [Shape] {
+    AnimalFigures.shapes(.dragon, look: AnimalLook(isFlying: isFlying), position: .zero, yaw: 0, seconds: seconds, speed: 8, motion: motion, light: light)
+}
+
+@Test func dragonIsTwoTimesLargerAndHasWideWings() {
+    let ground = dragon(DragonMotion(), isFlying: false).map(\.position), air = dragon(DragonMotion(seconds: 0, isFlying: true, effort: 0)).map(\.position)
+    let long = ground.map(\.z).max()! - ground.map(\.z).min()!, wide = air.map(\.x).max()! - air.map(\.x).min()!, closed = ground.map(\.x).max()! - ground.map(\.x).min()!
+    // The dragon of version 1.4 was approximately 3.5 blocks long, and its wings were 3.5 blocks wide.
+    #expect(long > 6.4, "\(long)")
+    #expect(wide > 7, "\(wide)")
+    #expect(closed < 2, "The wings lie on the body: \(closed)")
+}
+
+@Test func dragonMovesSmoothly() {
+    var motion = DragonMotion(), place = SIMD3<Double>(0, 50, 0), yaw: Float = 0, old: [SIMD3<Double>]?, largest = 0.0
+    for step in 0..<900 {
+        let time = Double(step) / 60, isFlying = step > 120
+        // The dragon stands, climbs, flies in a curve, and dives.
+        let speed = SIMD3<Double>(Double(sin(yaw)), 0, -Double(cos(yaw))) * (isFlying ? 10 : 0) + [0, time < 5 && isFlying ? 4 : time > 10 ? -7 : 0, 0]
+        place += speed / 60
+        if time > 6, time < 9 { yaw += 0.8 / 60 }
+        motion.update(position: place, yaw: yaw, isFlying: isFlying, isRidden: false, now: time)
+        #expect(motion.spread >= 0 && motion.spread <= 1)
+        if step == 280 { #expect(motion.effort > 0.8 && motion.pitch > 0.15 && motion.spread == 1) }
+        // The curve goes to the right, so the right wing is low.
+        if step == 520 { #expect(motion.bank < -0.1) }
+        if step == 880 { #expect(motion.effort < 0.2 && motion.pitch < -0.2, "The dragon glides when it dives") }
+        guard isFlying else { continue }
+        let now = AnimalFigures.shapes(.dragon, look: AnimalLook(isFlying: true), position: .zero, yaw: motion.yaw, seconds: Float(time), speed: 8, motion: motion, light: light).map(\.position)
+        if let old { for (a, b) in zip(old, now) { largest = max(largest, ((a - b) * (a - b)).sum().squareRoot()) } }
+        old = now
+    }
+    // The tip of a wing is the fastest part. A jump would be much larger.
+    #expect(largest < 0.35, "One part moved \(largest) blocks in one picture")
+}
+
+@Test func headOfTheDragonStaysBelowTheViewOfItsRider() {
+    var motion = DragonMotion(), place = SIMD3<Double>(0, 50, 0)
+    // The rider looks straight ahead and holds the key to go up.
+    for step in 0..<240 {
+        place += [0, 7.0 / 60, -12.0 / 60]
+        motion.update(position: place, yaw: 0, isFlying: true, isRidden: true, view: 0, now: Double(step) / 60)
+    }
+    let eye = AnimalFigures.seatHeight(of: .dragon) + PlayerBody.eyeHeight
+    for shape in dragon(motion) where shape.position.z < -2 && abs(shape.position.x) < 0.5 {
+        #expect(shape.position.y + 0.3 < eye - 0.1 * -shape.position.z, "\(shape.position)")
     }
 }

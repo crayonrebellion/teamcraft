@@ -283,8 +283,8 @@ extension GameHost {
             } else if let partner {
                 // An animal in the air comes to the ground first.
                 (animal.body.isFlying, animal.isFighting) = (false, false)
-                walk(&animal, to: partner.value.body.position, near: 0.9)
-                if distance(partner.value.body.position, position) < 1.6, hasSpace(for: animal) {
+                walk(&animal, to: partner.value.body.position, near: animal.kind == .dragon ? 2.8 : 0.9)
+                if distance(partner.value.body.position, position) < (animal.kind == .dragon ? 3.6 : 1.6), hasSpace(for: animal) {
                     animal.happyTime = 0
                     animal.restTime = 200
                     animals[partner.key]!.happyTime = 0
@@ -303,7 +303,7 @@ extension GameHost {
                 stepPet(&animal, id, time)
             } else if let friend {
                 animal.body.isFlying = false
-                walk(&animal, to: friend.pose.position, near: 2)
+                walk(&animal, to: friend.pose.position, near: animal.kind == .dragon ? 4 : 2)
             } else if animal.kind == .villager, let guest = players.values.first(where: { distance($0.pose.position, position) < 4 }) {
                 // A villager stops and looks at a guest.
                 walk(&animal, to: guest.pose.position, near: 5)
@@ -339,7 +339,7 @@ extension GameHost {
     /// Feeds or shears an animal.
     func touch(_ id: UInt32, _ number: UInt16) {
         guard let player = players[number], player.vitals.isAlive, var animal = animals[id],
-              animal.kind != .villager, distance(player.pose.position, animal.body.position) < 5 else { return }
+              animal.kind != .villager, distance(player.pose.position, animal.body.position) < animal.kind.reach else { return }
         let item = player.heldItem?.item, isWild = animal.kind.canBeTame && animal.owner == nil
         if animal.isFallen {
             guard item == .thing(.honeycomb) else { return tell(number, "The \(animal.kind.word) has no health. Feed it honeycomb.") }

@@ -78,7 +78,7 @@ extension GameHost {
     private func addWild(_ kind: AnimalKind, at place: SIMD3<Double>, count: Int, breed: UInt8) {
         for step in 0..<count {
             // Two dragons need more space. All dragons of one group have the same type, because the area decides it.
-            let gap = kind == .dragon ? 3.5 : 1.4, spot = place + [Double(step) * gap, 0, 0]
+            let gap = kind == .dragon ? 7 : 1.4, spot = place + [Double(step) * gap, 0, 0]
             guard let ground = wildGround(x: spot.x, z: spot.z), abs(ground.y - place.y) < 3 else { continue }
             addAnimal(kind, at: ground, breed: kind == .dragon ? breed : breed &+ UInt8(step))
         }

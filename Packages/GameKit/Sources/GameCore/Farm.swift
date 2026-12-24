@@ -82,6 +82,9 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
         }
     }
 
+    /// The largest distance from which a player can touch or hit the animal. A dragon is large, so its center is far away.
+    public var reach: Double { self == .dragon ? 7.5 : 5 }
+
     /// The damage when a wild animal hits a pet that attacks it.
     public var strength: Float {
         switch self {

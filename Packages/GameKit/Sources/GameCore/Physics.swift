@@ -86,11 +86,11 @@ public struct PlayerBody: Sendable, Equatable {
         }
 
         if let flightLook {
-            // The dragon goes to the place that the player looks at. It waits in the air when no key is down.
+            // The dragon goes to the place that the player looks at. It is large, so it changes its speed slowly. It waits in the air when no key is down.
             let quick = input.sprint ? 22.0 : 13.0, right = SIMD3(Double(cos32(yaw)), 0, Double(sin32(yaw)))
             var goal = flightLook * (Double(input.forward) * quick) + right * (Double(input.side) * quick * 0.6)
             if input.jump { goal.y += quick * 0.6 }
-            velocity += (goal - velocity) * min(4.5 * time, 1)
+            velocity += (goal - velocity) * min(3.2 * time, 1)
         } else if isFlying {
             let rise = (input.jump ? 1.0 : 0) - (input.sneak ? 1.0 : 0)
             velocity.y += (rise * speed * 0.8 - velocity.y) * blend
