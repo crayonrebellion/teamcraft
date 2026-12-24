@@ -1,0 +1,257 @@
+import GameCore
+import SwiftUI
+
+struct GameScreen: View {
+    @Bindable var session: GameSession
+    let model: AppModel
+
+    var body: some View {
+        ZStack {
+            GameViewHolder(session: session).ignoresSafeArea()
+            GameOverlay(session: session, leave: { model.leave() })
+        }
+        .onChange(of: session.state) { _, state in
+            if case .ended(let reason) = state { model.leave(message: reason) }
+        }
+    }
+}
+
+/// All the parts of the screen that are on top of the world.
+struct GameOverlay: View {
+    @Bindable var session: GameSession
+    let leave: () -> Void
+
+    var body: some View {
+        ZStack {
+            nameTags
+            if session.panel == .none { Pointer() }
+            VStack {
+                Spacer()
+                HStack(alignment: .bottom) {
+                    ChatPanel(session: session)
+                    Spacer()
+                }
+                BlockBar(session: session)
+            }
+            .padding(20)
+            if session.state == .connecting || session.readyPart < 0.6 { LoadingPanel(part: session.readyPart) }
+            switch session.panel {
+            case .pause: PausePanel(session: session, leave: leave)
+            case .blocks: BlockPanel(session: session)
+            case .none, .chat: EmptyView()
+            }
+            if let problem = session.saveProblem {
+                VStack {
+                    Text("The world did not save: \(problem)").padding(12).background(.red.opacity(0.85), in: .capsule)
+                    Spacer()
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    private var nameTags: some View {
+        GeometryReader { area in
+            ForEach(session.tags) { tag in
+                Text(tag.name)
+                    .font(.system(.callout, design: .rounded, weight: .bold))
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .foregroundStyle(.white)
+                    .background(Color.night.opacity(0.65), in: .capsule)
+                    .overlay(Capsule().strokeBorder(Color.explorer(tag.color), lineWidth: 1.5))
+                    .position(x: tag.place.x * area.size.width, y: tag.place.y * area.size.height)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+private struct Pointer: View {
+    var body: some View {
+        Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2).frame(width: 12, height: 12)
+            .shadow(color: .black.opacity(0.6), radius: 1.5)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+}
+
+private struct BlockBar: View {
+    let session: GameSession
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(BlockDefinition.of(session.slots[session.selectedSlot]).name)
+                .font(.system(.callout, design: .rounded, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.7), radius: 2)
+            HStack(spacing: 6) {
+                ForEach(session.slots.indices, id: \.self) { index in
+                    let isSelected = index == session.selectedSlot
+                    BlockPicture(kind: session.slots[index])
+                        .padding(6)
+                        .frame(width: 50, height: 50)
+                        .background(isSelected ? Color.amber.opacity(0.32) : .white.opacity(0.06), in: .circle)
+                        .overlay(Circle().strokeBorder(isSelected ? Color.amber : .clear, lineWidth: 2.5))
+                        .scaleEffect(isSelected ? 1.1 : 1)
+                }
+            }
+            .padding(8)
+            .background(Color.night.opacity(0.72), in: .capsule)
+        }
+        .animation(.snappy(duration: 0.15), value: session.selectedSlot)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct ChatPanel: View {
+    let session: GameSession
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(session.chat.enumerated()), id: \.offset) { _, line in
+                Text("\(Text(line.name.map { $0 + "  " } ?? "").bold().foregroundStyle(Color.amber))\(line.text)")
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(Color.night.opacity(0.62), in: .rect(cornerRadius: 12))
+            }
+            if session.panel == .chat {
+                TextField("Write a message", text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(.body, design: .rounded))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Color.night.opacity(0.9), in: .capsule)
+                    .focused($isFocused)
+                    .onAppear { isFocused = true }
+                    .onSubmit {
+                        session.say(text)
+                        text = ""
+                    }
+                    .onExitCommand { session.panel = .none }
+            }
+        }
+        .frame(width: 380, alignment: .leading)
+    }
+}
+
+private struct LoadingPanel: View {
+    let part: Double
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("The world wakes up").font(.system(.title2, design: .rounded, weight: .bold))
+            ProgressView(value: min(part / 0.6, 1)).tint(.amber).frame(width: 240)
+        }
+        .panel()
+    }
+}
+
+private struct PausePanel: View {
+    let session: GameSession
+    let leave: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Rest stop").font(.system(.largeTitle, design: .rounded, weight: .bold))
+            if let hosting = session.hosting, hosting.listener != nil {
+                VStack(spacing: 6) {
+                    Text("Family code").opacity(0.75)
+                    Text(hosting.code).font(.system(size: 44, weight: .heavy, design: .rounded)).foregroundStyle(Color.amber)
+                        .textSelection(.enabled)
+                    ForEach(localAddresses(), id: \.self) { address in
+                        Text(verbatim: "\(address):\(hosting.port)").font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                }
+            }
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 4) {
+                row("W A S D", "Move")
+                row("Space, Shift", "Jump or rise, sneak or sink")
+                row("Control", "Run")
+                row("F, or Space two times", "Fly")
+                row("Left click, right click", "Dig, build")
+                row("E, T", "Blocks, chat")
+            }
+            .font(.callout)
+            HStack {
+                Button("Leave the World", action: leave).buttonStyle(GameButtonStyle())
+                Button("Continue") { session.panel = .none }.buttonStyle(GameButtonStyle(isMain: true))
+            }
+            Text("\(session.framesPerSecond) frames each second").font(.caption).opacity(0.6)
+        }
+        .panel()
+    }
+
+    private func row(_ key: String, _ action: String) -> some View {
+        GridRow {
+            Text(key).bold().foregroundStyle(Color.amber)
+            Text(action)
+        }
+    }
+}
+
+private struct BlockPanel: View {
+    let session: GameSession
+    @State private var search = ""
+
+    private var kinds: [BlockKind] {
+        BlockDefinition.all.filter { block in
+            block.isBreakable && (search.isEmpty || block.name.localizedCaseInsensitiveContains(search))
+        }.map(\.kind)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text("Blocks").font(.system(.title, design: .rounded, weight: .bold))
+                Spacer()
+                TextField("Search", text: $search).textFieldStyle(.plain)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.black.opacity(0.3), in: .capsule).frame(width: 200)
+            }
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 8), count: 6), spacing: 8) {
+                    ForEach(kinds, id: \.self) { kind in
+                        Button {
+                            session.pick(kind)
+                            session.panel = .none
+                        } label: {
+                            VStack(spacing: 3) {
+                                BlockPicture(kind: kind).frame(height: 46)
+                                Text(BlockDefinition.of(kind).name).font(.caption2).lineLimit(2, reservesSpace: true)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(6)
+                            .frame(width: 86)
+                            .background(Color.mist.opacity(0.08), in: .rect(cornerRadius: 16))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(width: 570, height: 350)
+        }
+        .fixedSize()
+        .panel()
+        .onExitCommand { session.panel = .none }
+    }
+}
+
+/// The addresses of this Mac on the home network.
+private func localAddresses() -> [String] {
+    var first: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&first) == 0 else { return [] }
+    defer { freeifaddrs(first) }
+    var result: [String] = []
+    for item in sequence(first: first, next: { $0?.pointee.ifa_next }) {
+        guard let item = item?.pointee, let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_INET),
+              String(cString: item.ifa_name).hasPrefix("en") else { continue }
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+            result.append(String(decoding: host.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
+        }
+    }
+    return result
+}

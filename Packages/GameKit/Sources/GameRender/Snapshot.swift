@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import GameCore
 import ImageIO
 import Metal
 import UniformTypeIdentifiers
@@ -8,7 +9,7 @@ extension Renderer {
     /// Draws one picture to a PNG file without a window. Returns the graphics time in seconds.
     @discardableResult
     public func saveSnapshot(camera: Camera, daylight: Daylight, isUnderwater: Bool = false,
-                             width: Int, height: Int, to url: URL) throws -> Double {
+                             shapes: [Shape] = [], selected: BlockPosition? = nil, width: Int, height: Int, to url: URL) throws -> Double {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.outputFormat, width: width, height: height, mipmapped: false)
         descriptor.usage = .renderTarget
@@ -16,7 +17,8 @@ extension Renderer {
         guard let output = device.makeTexture(descriptor: descriptor), let commands = queue.makeCommandBuffer() else {
             throw RenderError.resourceFailed("snapshot")
         }
-        try draw(camera: camera, daylight: daylight, seconds: 12, isUnderwater: isUnderwater, to: output, commands: commands)
+        try draw(camera: camera, daylight: daylight, seconds: 12, isUnderwater: isUnderwater,
+                 shapes: shapes, selected: selected, to: output, commands: commands)
         commands.commit()
         commands.waitUntilCompleted()
         if let error = commands.error { throw error }

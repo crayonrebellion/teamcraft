@@ -18,6 +18,13 @@ public struct Camera: Sendable {
         SIMD3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
     }
 
+    /// The place of a point on the screen, from 0 to 1. The result is nil when the point is behind the camera.
+    public func screenPoint(_ point: SIMD3<Double>, aspect: Float) -> SIMD2<Float>? {
+        let clip = viewProjection(aspect: aspect) * SIMD4(SIMD3<Float>(point - position), 1)
+        guard clip.w > 0.1 else { return nil }
+        return SIMD2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5)
+    }
+
     /// The matrix for positions that are relative to the camera. Near depth is 1, and far depth is 0.
     func viewProjection(aspect: Float) -> simd_float4x4 {
         let f = forward

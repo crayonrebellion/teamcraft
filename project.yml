@@ -1,0 +1,55 @@
+name: Glimmerdeep
+options:
+  bundleIdPrefix: family.glimmerdeep
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  GameKit:
+    path: Packages/GameKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    ARCHS: arm64
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Glimmerdeep:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: GameKit
+        product: GameCore
+      - package: GameKit
+        product: GameNet
+      - package: GameKit
+        product: GameRender
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: family.glimmerdeep.game
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: build/Info.plist
+      properties:
+        # The app shows this name everywhere. Change the name here only.
+        CFBundleDisplayName: Glimmerdeep
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.games
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSSupportsGameMode: true
+        GCSupportsGameMode: true
+        NSLocalNetworkUsageDescription: The game finds and joins the games of your family on your home network.
+        NSBonjourServices: [_glimmerdeep._tcp]
+schemes:
+  Glimmerdeep:
+    build:
+      targets:
+        Glimmerdeep: all
+    run:
+      config: Release

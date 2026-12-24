@@ -63,6 +63,9 @@ public final class GameClient: BlockSource {
     private var changed: Set<ColumnPosition> = []
     private var removed: Set<ColumnPosition> = []
     private let name: String
+    private var firstUpdate: Double?
+    /// The seconds that the client waits for the first answer.
+    private static let connectLimit = 20.0
 
     public init(link: any Link, profile: PlayerProfile, code: String, viewDistance: UInt8) {
         self.link = link
@@ -76,6 +79,9 @@ public final class GameClient: BlockSource {
     /// Reads all new messages. The time is in seconds, and it must always increase.
     public func update(time: Double) {
         if case .ended = state { return }
+        let start = firstUpdate ?? time
+        firstUpdate = start
+        if state == .connecting, time - start > Self.connectLimit { return end("The host did not answer.") }
         let isClosed = link.isClosed
         var received: UInt16 = 0
         for bytes in link.receive() {

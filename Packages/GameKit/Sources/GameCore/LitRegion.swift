@@ -160,3 +160,33 @@ public struct LitRegion: Sendable {
         }
     }
 }
+
+/// The light of one column in a small format. The game uses it to light the moving figures.
+public struct ColumnLight: Sendable {
+    private let height: Int
+    private let values: [UInt16]
+
+    public init(_ region: LitRegion) {
+        height = region.height
+        var values: [UInt16] = []
+        values.reserveCapacity(height * 1024)
+        for y in 0..<height {
+            for z in 16..<48 {
+                for x in 16..<48 {
+                    let i = LitRegion.index(x, y, z)
+                    values.append(UInt16(region.sky[i]) | UInt16(region.red[i]) << 4
+                        | UInt16(region.green[i]) << 8 | UInt16(region.blue[i]) << 12)
+                }
+            }
+        }
+        self.values = values
+    }
+
+    /// Sky, red, green, and blue light from 0 to 1.
+    public func value(x: Int, y: Int, z: Int) -> SIMD4<Float> {
+        guard y >= 0 else { return .zero }
+        guard y < height else { return SIMD4(1, 0, 0, 0) }
+        let v = values[x | (z << 5) | (y << 10)]
+        return SIMD4(Float(v & 15), Float((v >> 4) & 15), Float((v >> 8) & 15), Float(v >> 12)) / 15
+    }
+}

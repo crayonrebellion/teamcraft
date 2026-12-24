@@ -71,6 +71,16 @@ private func join(_ host: GameHost, _ name: String, code: String = "", view: UIn
     #expect(client.state == .ended("The code is not correct."))
 }
 
+@Test func clientStopsWhenTheHostDoesNotAnswer() {
+    let (near, _) = MemoryLink.pair()
+    let client = GameClient(link: near, profile: profile("Mia"), code: "", viewDistance: 2)
+    client.update(time: 100)
+    client.update(time: 119)
+    #expect(client.state == .connecting)
+    client.update(time: 121)
+    #expect(client.state == .ended("The host did not answer."))
+}
+
 @Test func hostMovesAPlayerWhoIsTooFast() async throws {
     let host = try GameHost(settings: creative())
     let client = await join(host, "Mia")

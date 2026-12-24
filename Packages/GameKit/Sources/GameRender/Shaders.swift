@@ -14,6 +14,7 @@ struct Uniforms {
     float4 skyHorizon;     // w: quantity of stars
     float4 camera;         // xyz: position, w: time in seconds
     float4 fog;            // x: start, y: end, z: 1 when the camera is in water
+    float4 selected;       // xyz: relative corner of the selected block, w: 1 when there is one
 };
 
 struct Quad { uint place; uint look; uint corner[4]; };
@@ -190,7 +191,65 @@ fragment float4 blockFragment(BlockVertex in [[stage_in]],
     float3 total = (ambient + lamp + float3(0.012, 0.016, 0.022)) * corner + sun * mix(0.75, 1.0, in.open);
     float3 result = color * total;
     if ((in.flags & 4) != 0) result += paint.rgb * (1 - paint.a) * 2.2;
+    if (u.selected.w > 0.5) {
+        float3 local = in.relative - u.selected.xyz;
+        if (all(local > -0.02) && all(local < 1.02)) {
+            float2 edge = abs(fract(in.uv) - 0.5);
+            float rim = smoothstep(0.36, 0.5, max(edge.x, edge.y));
+            result += float3(1.0, 0.72, 0.30) * (0.05 + rim * 0.45) * (0.35 + u.ambientColor.g);
+        }
+    }
     return float4(addFog(result, in.relative, u), 1);
+}
+
+struct ShapeInstance { float4 x; float4 y; float4 z; float4 place; float4 color; float4 light; };
+
+struct ShapeVertex {
+    float4 position [[position]];
+    float3 relative;
+    float3 normal;
+    float3 color [[flat]];
+    float4 light [[flat]];
+    float glow [[flat]];
+};
+
+vertex ShapeVertex shapeVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                               const device packed_float3* points [[buffer(0)]],
+                               constant Uniforms& u [[buffer(1)]],
+                               const device ShapeInstance* shapes [[buffer(2)]]) {
+    ShapeInstance s = shapes[iid];
+    float3 p = points[vid * 2], n = points[vid * 2 + 1];
+    ShapeVertex out;
+    out.relative = s.x.xyz * p.x + s.y.xyz * p.y + s.z.xyz * p.z + s.place.xyz;
+    out.normal = s.x.xyz * (n.x / dot(s.x.xyz, s.x.xyz)) + s.y.xyz * (n.y / dot(s.y.xyz, s.y.xyz))
+               + s.z.xyz * (n.z / dot(s.z.xyz, s.z.xyz));
+    out.color = s.color.rgb;
+    out.glow = s.place.w;
+    out.light = s.light;
+    out.position = u.viewProjection * float4(out.relative, 1);
+    return out;
+}
+
+vertex float4 shapeShadowVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                                const device packed_float3* points [[buffer(0)]],
+                                constant Uniforms& u [[buffer(1)]],
+                                const device ShapeInstance* shapes [[buffer(2)]]) {
+    ShapeInstance s = shapes[iid];
+    float3 p = points[vid * 2];
+    return u.shadowMatrix * float4(s.x.xyz * p.x + s.y.xyz * p.y + s.z.xyz * p.z + s.place.xyz, 1);
+}
+
+fragment float4 shapeFragment(ShapeVertex in [[stage_in]], constant Uniforms& u [[buffer(1)]],
+                              depth2d<float> shadowMap [[texture(1)]]) {
+    float3 n = normalize(in.normal);
+    float facing = saturate(dot(n, u.sunDirection.xyz) * 0.8 + 0.2);
+    float shadow = shadowAt(in.relative, n, u, shadowMap);
+    float3 light = u.sunColor.rgb * facing * mix(1.0, shadow, u.sunDirection.w) * smoothstep(0.25, 0.8, in.light.x);
+    light += u.ambientColor.rgb * (0.65 + 0.35 * n.y) * pow(in.light.x, 1.7);
+    light += in.light.yzw * in.light.yzw * float3(1.9, 1.7, 1.6) + float3(0.012, 0.016, 0.022);
+    float rim = pow(1 - saturate(dot(n, -normalize(in.relative))), 3.0);
+    float3 color = in.color * light * (1 + rim * 0.5) + in.color * in.glow;
+    return float4(addFog(color, in.relative, u), 1);
 }
 
 fragment float4 waterFragment(BlockVertex in [[stage_in]],
