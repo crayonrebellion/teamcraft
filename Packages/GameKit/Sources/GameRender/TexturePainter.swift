@@ -119,7 +119,7 @@ struct TexturePainter {
     }
 
     private mutating func leaves(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
-        for _ in 0..<44 {
+        for _ in 0..<70 {
             dab(next() * 64, next() * 64, between(5, 9), between(4, 7), angle: next() * 3, Self.hex(shadow), soft: 0.2)
         }
         for _ in 0..<150 {
@@ -192,7 +192,7 @@ struct TexturePainter {
     }
 
     private mutating func draw(_ id: TextureID) {
-        let greens: [UInt32] = [0x5C9A5B, 0x4B8A58, 0x78AD5E, 0x3F7C58, 0x90B866]
+        let greens: [UInt32] = [0x86A35F, 0x789A5C, 0x97B06B, 0x6B8F5E, 0xA9BB74]
         let browns: [UInt32] = [0x7B5B45, 0x6B4D3D, 0x8C6A50, 0x5E4438]
         let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
         switch id {
@@ -214,7 +214,7 @@ struct TexturePainter {
             dabs(120, browns, width: 3...8)
             dabs(20, [0xA88765], width: 1...2.2, strength: 0.7)
         case .turfTop:
-            fill(0x5F9C5C)
+            fill(0x829F5F)
             dabs(210, greens, width: 2.5...7, shape: 0.35, strength: 0.6)
         case .turfSide:
             fill(0x74553F)
@@ -245,7 +245,7 @@ struct TexturePainter {
             dabs(60, [0x3A9DAA, 0x277D90, 0x49ABB2], width: 6...14, shape: 0.3, angle: -0.3...0.3, strength: 0.4)
         case .amberLog: log(0x7E573C, [0x8E6545, 0x6C4934, 0x9C7450], 0x4B3329)
         case .amberRings: rings(0x6C4934, 0xD9A766, 0xAC7B45)
-        case .amberLeaves: leaves(0x9A4F2A, [0xD98A35, 0xE8A744, 0xC46A30, 0xF0BC5A, 0xB55A2E], shape: 0.6)
+        case .amberLeaves: leaves(0x9C5F3C, [0xCF9150, 0xDBA863, 0xBC7845, 0xE3BB7C, 0xAE693F], shape: 0.6)
         case .amberPlanks: planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
         case .silverLog: log(0xC3CBC8, [0xD6DCD7, 0xAFB9B9, 0xE3E6DF], 0x68757A)
         case .silverRings: rings(0xAFB9B9, 0xE8E0CC, 0xBFB49B)
@@ -253,7 +253,7 @@ struct TexturePainter {
         case .silverPlanks: planks(0xDAD5C3, [0xE6E2D2, 0xC9C4B2, 0xEFEBDD], 0x8E8B80)
         case .needleLog: log(0x5B4540, [0x6B524A, 0x4C3936, 0x776056], 0x33282A)
         case .needleRings: rings(0x4C3936, 0xB58A6A, 0x89624B)
-        case .needleLeaves: leaves(0x1F4B4C, [0x2F6C62, 0x3B7E6C, 0x285C5A, 0x4D9179], shape: 0.25)
+        case .needleLeaves: leaves(0x34544F, [0x47705F, 0x587F6A, 0x3D6359, 0x6E9478], shape: 0.3)
         case .needlePlanks: planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
         case .coalOre: seam([0x25262E, 0x565A68], glow: false)
         case .copperOre: seam([0xD07A48, 0xF3B27C], glow: false)
@@ -286,7 +286,7 @@ struct TexturePainter {
             blades(9, greens, height: 14...26, width: 2, lean: 8)
             for stem in 0..<3 {
                 let x = Float(20 + stem * 12), top = between(20, 30)
-                line(x, 61, x, top, width: 1.3, 0x4B8A58)
+                line(x, 61, x, top, width: 1.3, 0x6B8F5E)
                 for bell in 0..<3 {
                     dab(x + Float(bell % 2) * 5 - 2.5, top + Float(bell) * 6, 3.6, 4.6, Self.hex(0x5B7BE0), soft: 0.2)
                     dab(x + Float(bell % 2) * 5 - 3.2, top - 1 + Float(bell) * 6, 1.4, 2, Self.hex(0xA8BEFF))
@@ -294,7 +294,7 @@ struct TexturePainter {
             }
         case .sunpetal:
             blades(8, greens, height: 12...22, width: 2.2, lean: 9)
-            line(32, 61, 32, 26, width: 1.6, 0x4B8A58)
+            line(32, 61, 32, 26, width: 1.6, 0x6B8F5E)
             for petal in 0..<8 {
                 let a = Float(petal) / 8 * 2 * .pi
                 dab(32 + cos(a) * 7.5, 20 + sin(a) * 7.5, 5.5, 3, angle: a, Self.hex(0xF4C04A), soft: 0.2)

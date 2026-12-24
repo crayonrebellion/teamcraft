@@ -64,8 +64,10 @@ static BlockVertex placeCorner(uint vid, Quad q, constant Uniforms& u, constant 
     float3 p;
     if (face >= 6) {
         bool first = (face & 1) == 0;
-        float along = 0.12 + corner.x * 0.76;
-        p = base + float3(along, corner.y, first ? along : 1 - along);
+        bool puff = (q.place & (1u << 29)) != 0;
+        float along = puff ? corner.x * 1.56 - 0.28 : 0.12 + corner.x * 0.76;
+        float rise = puff ? corner.y * 1.5 - 0.25 : corner.y;
+        p = base + float3(along, rise, first ? along : 1 - along);
         out.normal = float3(0, 1, 0);
         out.tangentU = float3(0);
         out.tangentV = float3(0);
@@ -251,7 +253,7 @@ fragment float4 finishFragment(ScreenVertex in [[stage_in]], texture2d<float> sc
     float3 c = scene.sample(smp, in.uv).rgb;
     c = saturate((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c = mix(float3(grey), c, 1.08);
+    c = mix(float3(grey), c, 0.94);
     float2 d = in.uv - 0.5;
     return float4(c * (1 - dot(d, d) * 0.28), 1);
 }

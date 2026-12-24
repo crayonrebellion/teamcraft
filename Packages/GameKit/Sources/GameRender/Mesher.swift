@@ -13,6 +13,8 @@ public struct Quad: Sendable, Equatable {
     static let cutout: UInt32 = 1 << 26
     static let glow: UInt32 = 1 << 27
     static let sway: UInt32 = 1 << 28
+    /// A large tuft of leaves that goes past the edges of its block.
+    static let puff: UInt32 = 1 << 29
 }
 
 public struct ColumnMesh: Sendable {
@@ -37,6 +39,7 @@ public enum Mesher {
     private struct Look {
         var shape = BlockShape.empty
         var isOpaque = false
+        var isLeaf = false
         var flags: UInt32 = 0
         var top: UInt32 = 0, side: UInt32 = 0, bottom: UInt32 = 0
     }
@@ -50,7 +53,8 @@ public enum Mesher {
             if block.tool == .shears || block.kind == .glass { flags = Quad.cutout }
             if block.light != .zero { flags |= Quad.glow }
             table[Int(block.kind.rawValue)] = Look(
-                shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15, flags: flags,
+                shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15,
+                isLeaf: block.tool == .shears, flags: flags,
                 top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue)
         }
         return table
@@ -215,6 +219,11 @@ public enum Mesher {
             }
         }
 
+        private func isOpenToAir(_ i: Int, _ y: Int) -> Bool {
+            for step in [1, -1, 64, -64, 4096] where blocks[i + step].isAir { return true }
+            return y > 0 && blocks[i - 4096].isAir
+        }
+
         private func addPlants(bottom: Int, _ mesh: inout ColumnMesh) {
             for y in bottom..<(bottom + 32) {
                 for z in 0..<32 {
@@ -222,12 +231,13 @@ public enum Mesher {
                         let i = LitRegion.index(x + 16, y, z + 16)
                         if blocks[i].isAir { continue }
                         let own = look(i)
-                        guard own.shape == .plant else { continue }
+                        guard own.shape == .plant || (own.isLeaf && isOpenToAir(i, y)) else { continue }
+                        let flags = own.isLeaf ? own.flags | Quad.sway | Quad.puff : own.flags
                         let light = UInt32(sky[i]) * 4 | UInt32(red[i]) * 4 << 6
                             | UInt32(green[i]) * 4 << 12 | UInt32(blue[i]) * 4 << 18 | 3 << 24
                         for face in UInt32(6)...9 {
                             mesh.solid.append(Quad(
-                                place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | own.flags,
+                                place: UInt32(x) | UInt32(z) << 6 | UInt32(y) << 12 | face << 21 | flags,
                                 look: own.side, corner0: light, corner1: light, corner2: light, corner3: light))
                         }
                     }

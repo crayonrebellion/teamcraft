@@ -19,6 +19,8 @@ public struct Section: Sendable, Equatable {
         blocks = values.allSatisfy { $0 == first } ? [] : Array(values)
     }
 
+    var allBlocks: [Block] { blocks.isEmpty ? Array(repeating: fill, count: Self.volume) : blocks }
+
     public var isUniform: Bool { blocks.isEmpty }
     public var isEmpty: Bool { blocks.isEmpty && fill.isAir }
 
@@ -55,6 +57,12 @@ public struct Column: Sendable, Equatable {
     public init(position: ColumnPosition) {
         self.position = position
         sections = Array(repeating: Section(), count: WorldSize.sectionsPerColumn)
+    }
+
+    init(position: ColumnPosition, sections: [Section]) {
+        precondition(sections.count == WorldSize.sectionsPerColumn)
+        self.position = position
+        self.sections = sections
     }
 
     public init(position: ColumnPosition, blocks: [Block]) {

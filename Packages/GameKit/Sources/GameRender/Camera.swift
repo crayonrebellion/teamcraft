@@ -62,7 +62,7 @@ public struct Daylight: Sendable {
         let ambient = blend([0.035, 0.055, 0.10], [0.46, 0.56, 0.62])
         if sun.y > -0.04 {
             let strength = smooth(-0.04, 0.2)
-            let warm = SIMD3<Float>(2.5, 1.15, 0.45), white = SIMD3<Float>(2.35, 2.05, 1.62)
+            let warm = SIMD3<Float>(2.1, 1.05, 0.48), white = SIMD3<Float>(1.85, 1.62, 1.30)
             return Colors(direction: sun, sun: (warm + (white - warm) * smooth(0.02, 0.45)) * strength,
                           ambient: ambient, top: top, horizon: horizon, stars: 1 - day)
         }
