@@ -36,7 +36,7 @@ struct StackView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if let tool = stack.item.tool, stack.wear > 0 {
+                if let tool = stack.tool, stack.wear > 0 {
                     let part = 1 - Double(stack.wear) / Double(tool.durability)
                     Rectangle().fill(part > 0.3 ? Color(hex: 0x6FAE9F) : Color(hex: 0xE0604C))
                         .frame(width: 32 * part, height: 3).frame(width: 32, alignment: .leading)
@@ -105,8 +105,8 @@ struct SatchelPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(source == place ? Color.amber : .clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
-                .help(stack?.item.name ?? "")
-                .accessibilityLabel(stack.map { "\($0.count) \($0.item.name)" } ?? "Empty place")
+                .help(stack?.title ?? "")
+                .accessibilityLabel(stack.map { "\($0.count) \($0.title)" } ?? "Empty place")
             }
         }
     }
@@ -135,7 +135,7 @@ struct SatchelPanel: View {
             HStack {
                 title("Recipes")
                 Spacer()
-                Toggle("Ready now", isOn: $showsOnlyPossible).toggleStyle(.checkbox).font(.callout)
+                Toggle("Ready now", isOn: $showsOnlyPossible).toggleStyle(SquareToggleStyle(fillsWidth: false)).font(.callout)
             }
             TextField("Search", text: $search).textFieldStyle(.plain)
                 .padding(.horizontal, 14).padding(.vertical, 8).background(.black.opacity(0.3), in: .rect(cornerRadius: 3))
@@ -171,7 +171,7 @@ private struct RecipeRow: View {
                 }
             }
             Spacer()
-            Button("Make") { session.client.make(recipe) }.buttonStyle(GameButtonStyle(isMain: isReady)).disabled(!isReady)
+            Button("Make") { session.make(recipe) }.buttonStyle(GameButtonStyle(isMain: isReady)).disabled(!isReady)
         }
         .padding(8)
         .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 3))

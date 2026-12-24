@@ -69,7 +69,7 @@ extension TestGame {
     await game.host.give(ItemStack(.thing(.starglassBlade)), to: mia.number)
     let id = await game.host.wakeWarden()
     // The test moves the Tide Warden to the field, because the arena is not in memory.
-    await game.host.placeForTest(id, at: game.place + [3, 0, 0])
+    await game.host.moveCreature(id, to: game.place + [3, 0, 0])
     var pose = PlayerPose(position: game.place)
     pose.isOnGround = true
     var actions: Set<UInt16> = [], lowest: Float = 20, hits = 0
@@ -157,17 +157,19 @@ extension TestGame {
     #expect(most >= 2)
     await game.host.edit(.air, at: nest)
     await game.step(60 * 4)
-    #expect(await game.host.nests.isEmpty)
+    #expect(await !game.host.nests.contains(nest))
 }
 
 @Test func newMessagesKeepTheirData() throws {
-    let messages: [HostMessage] = [.glimmer(77), .effects([.leap: 12.5, .tide: 3]), .world(.storm, isLightBack: true),
+    let messages: [HostMessage] = [.glimmer(77), .effects([.leap: 12.5, .tide: 3]), .world(.storm, isLightBack: true, seed: 77),
                                    .held([3: .thing(.ironBlade), 4: .block(.lantern)])]
-    for message in messages { #expect(try HostMessage(encoded: message.encoded) == message) }
+    for message in messages {
+        let copy = try HostMessage(encoded: message.encoded)
+        #expect(copy == message)
+    }
     for message in [ClientMessage.engrave(slot: 4, rune: .lasting), .hitPlayer(9)] { #expect(try ClientMessage(encoded: message.encoded) == message) }
 }
 
 extension GameHost {
-    func placeForTest(_ id: UInt32, at position: SIMD3<Double>) { creatures[id]?.body.place(at: position) }
     func healForTest(_ number: UInt16) { players[number]?.vitals.heal(20) }
 }

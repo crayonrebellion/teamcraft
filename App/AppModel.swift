@@ -119,7 +119,7 @@ final class AppModel {
                     listener = new
                 }
                 let (near, far) = MemoryLink.pair()
-                await host.attach(far)
+                await host.attach(far, isOwner: true)
                 await host.start()
                 stopFinding()
                 session = try GameSession(link: near, profile: profile, code: code,

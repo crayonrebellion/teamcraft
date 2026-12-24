@@ -72,3 +72,51 @@ struct BlockPicture: View {
         if let picture { Image(decorative: picture, scale: 2).resizable().scaledToFit() }
     }
 }
+
+/// A switch from squares. The complete game has a square style.
+struct SquareToggleStyle: ToggleStyle {
+    var fillsWidth = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label
+                if fillsWidth { Spacer(minLength: 0) }
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Rectangle().fill(configuration.isOn ? Color.amber : Color.mist.opacity(0.18)).frame(width: 40, height: 20)
+                    Rectangle().fill(configuration.isOn ? Color.night : Color.mist).frame(width: 14, height: 14).padding(3)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .animation(.snappy(duration: 0.12), value: configuration.isOn)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+/// A slider from squares.
+struct SquareSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double?
+
+    var body: some View {
+        GeometryReader { area in
+            let part = (value - range.lowerBound) / (range.upperBound - range.lowerBound), width = area.size.width - 14
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.mist.opacity(0.18)).frame(height: 6)
+                Rectangle().fill(Color.amber).frame(width: 7 + width * part, height: 6)
+                Rectangle().fill(Color.mist).frame(width: 14, height: 18).offset(x: width * part)
+            }
+            .frame(height: area.size.height)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                let new = range.lowerBound + min(max((drag.location.x - 7) / width, 0), 1) * (range.upperBound - range.lowerBound)
+                value = step.map { (new / $0).rounded() * $0 } ?? new
+            })
+        }
+        .frame(height: 20)
+        .accessibilityRepresentation { Slider(value: $value, in: range) }
+    }
+}

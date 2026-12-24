@@ -29,6 +29,8 @@ targets:
         product: GameNet
       - package: GameKit
         product: GameRender
+      - package: GameKit
+        product: GameAudio
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: family.glimmerdeep.game

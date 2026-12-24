@@ -133,7 +133,7 @@ public enum HostMessage: Sendable, Equatable {
     case glimmer(UInt32)
     /// The effects of drinks, and the seconds that each effect continues.
     case effects([Effect: Float])
-    case world(Weather, isLightBack: Bool)
+    case world(Weather, isLightBack: Bool, seed: UInt32)
     /// The items in the hands of the other players.
     case held([UInt16: Item])
 }
@@ -396,10 +396,11 @@ extension HostMessage {
                 w.write(effect.rawValue)
                 w.write(seconds)
             }
-        case .world(let weather, let isLightBack):
+        case .world(let weather, let isLightBack, let seed):
             w.write(UInt8(20))
             w.write(weather.rawValue)
             w.write(isLightBack)
+            w.write(seed)
         case .held(let items):
             w.write(UInt8(21))
             w.write(UInt8(items.count))
@@ -453,7 +454,7 @@ extension HostMessage {
             self = .effects(effects)
         case 20:
             guard let weather = Weather(rawValue: try r.read()) else { throw DataError.incorrect("weather") }
-            self = .world(weather, isLightBack: try r.readBool())
+            self = .world(weather, isLightBack: try r.readBool(), seed: try r.read())
         case 21:
             var items: [UInt16: Item] = [:]
             for _ in 0..<(try r.read(UInt8.self)) {

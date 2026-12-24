@@ -9,7 +9,7 @@ extension Renderer {
     /// Draws one picture to a PNG file without a window. Returns the graphics time in seconds.
     @discardableResult
     public func saveSnapshot(camera: Camera, daylight: Daylight, isUnderwater: Bool = false,
-                             shapes: [Shape] = [], selected: BlockPosition? = nil, width: Int, height: Int, to url: URL) throws -> Double {
+                             shapes: [Shape] = [], overlays: [Shape] = [], selected: BlockPosition? = nil, width: Int, height: Int, to url: URL) throws -> Double {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.outputFormat, width: width, height: height, mipmapped: false)
         descriptor.usage = .renderTarget
@@ -18,7 +18,7 @@ extension Renderer {
             throw RenderError.resourceFailed("snapshot")
         }
         try draw(camera: camera, daylight: daylight, seconds: 12, isUnderwater: isUnderwater,
-                 shapes: shapes, selected: selected, to: output, commands: commands)
+                 shapes: shapes, overlays: overlays, selected: selected, to: output, commands: commands)
         commands.commit()
         commands.waitUntilCompleted()
         if let error = commands.error { throw error }

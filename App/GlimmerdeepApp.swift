@@ -22,7 +22,13 @@ let gameName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") a
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
-    func applicationDidFinishLaunching(_ notification: Notification) { Demo.startIfNecessary(model) }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Pad.shared.start(model)
+        // The first use makes the sounds in the background.
+        Sounds.player.soundVolume = Float(Settings.shared.soundVolume)
+        Sounds.player.musicVolume = Float(Settings.shared.musicVolume)
+        Demo.startIfNecessary(model)
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 

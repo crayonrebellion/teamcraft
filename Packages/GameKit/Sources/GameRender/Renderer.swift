@@ -162,8 +162,9 @@ public final class Renderer {
 
     // MARK: Drawing
 
+    /// The overlays are shapes without a shadow, such as rain and the hand of the player.
     public func draw(camera: Camera, daylight: Daylight, seconds: Float, isUnderwater: Bool = false,
-                     shapes: [Shape] = [], selected: BlockPosition? = nil, progress: Float = 0, to output: MTLTexture, commands: MTLCommandBuffer) throws {
+                     shapes: [Shape] = [], overlays: [Shape] = [], selected: BlockPosition? = nil, progress: Float = 0, to output: MTLTexture, commands: MTLCommandBuffer) throws {
         try prepareTargets(width: output.width, height: output.height)
         statistics = Statistics()
         let colors = daylight.colors
@@ -180,7 +181,7 @@ public final class Renderer {
             selected: selected.map {
                 SIMD4(SIMD3<Float>(SIMD3(Double($0.x), Double($0.y), Double($0.z)) - camera.position), 1 + progress)
             } ?? .zero)
-        let shapeBuffer = makeShapeBuffer(shapes, camera: camera)
+        let shapeBuffer = makeShapeBuffer(shapes, camera: camera), overlayBuffer = makeShapeBuffer(overlays, camera: camera)
 
         let shadowPass = MTLRenderPassDescriptor()
         shadowPass.depthAttachment.texture = shadowMap
@@ -225,6 +226,7 @@ public final class Renderer {
             encoder.setRenderPipelineState(shapePipeline)
             encoder.setCullMode(.none)
             drawShapes(encoder, shapeBuffer, shapes.count)
+            drawShapes(encoder, overlayBuffer, overlays.count)
 
             encoder.setRenderPipelineState(skyPipeline)
             encoder.setDepthStencilState(skyDepth)

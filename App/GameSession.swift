@@ -1,4 +1,5 @@
 import AppKit
+import GameAudio
 import GameCore
 import GameNet
 import GameRender
@@ -22,7 +23,7 @@ final class GameSession {
         let place: CGPoint
     }
 
-    enum Panel { case none, pause, blocks, satchel, chat }
+    enum Panel { case none, pause, blocks, satchel, chat, runes, map, settings }
 
     // The screen shows these values.
     private(set) var state = GameClient.State.connecting
@@ -37,9 +38,16 @@ final class GameSession {
     private(set) var faintReason: String?
     private(set) var stations: Set<Station> = [.hands]
     private(set) var isCreative = true
+    private(set) var glimmer = 0
+    /// The effects of the drinks with the seconds that remain.
+    private(set) var effects: [Effect: Int] = [:]
+    /// The strength of the Tide Warden from 0 to 1, or nil when it sleeps.
+    private(set) var wardenStrength: Double?
     var panel = Panel.none { didSet { panelChanged() } }
     var slots: [BlockKind] = [.stoneBrick, .clayBrick, .amberPlanks, .silverPlanks, .glass, .lantern, .amberLog, .turf]
     var selectedSlot = 0 { didSet { client.select(slot: selectedSlot) } }
+    let guide = Guide()
+    let map = WorldMap()
 
     let hosting: Hosting?
     @ObservationIgnored let client: GameClient
@@ -50,9 +58,21 @@ final class GameSession {
     @ObservationIgnored var pitch: Float = 0
     @ObservationIgnored private(set) var averageFrameTime = 0.0
 
-    @ObservationIgnored private var keys: Set<UInt16> = []
-    @ObservationIgnored private var isShiftDown = false
-    @ObservationIgnored private var isControlDown = false
+    @ObservationIgnored private(set) var now = 0.0
+    @ObservationIgnored let sounds = Sounds()
+    /// The block that the player digs now.
+    var digTarget: BlockPosition? { digging?.position }
+
+    @ObservationIgnored private var actions: Set<GameAction> = []
+    /// The left stick of a game controller: x is to the right, y is forward.
+    @ObservationIgnored var padMove = SIMD2<Float>.zero
+    @ObservationIgnored private var swingStart = -1.0
+    @ObservationIgnored private var bobDistance = 0.0
+    @ObservationIgnored private var clouds: Float = 0
+    @ObservationIgnored private var nextFlash = 0.0
+    @ObservationIgnored private var flash: Float = 0
+    @ObservationIgnored private var ground: [ColumnPosition: [Int16]] = [:]
+    @ObservationIgnored private var viewColumns = Settings.shared.viewColumns
     @ObservationIgnored private var buttons: Set<Int> = []
     @ObservationIgnored private var nextAction = 0.0
     @ObservationIgnored private var digging: (position: BlockPosition, start: Double, time: Double, slot: Int)?
@@ -78,14 +98,13 @@ final class GameSession {
     @ObservationIgnored private var walks: [UInt16: (position: SIMD3<Double>, distance: Float, speed: Float)] = [:]
     @ObservationIgnored private let startTime = CACurrentMediaTime()
 
-    private static let viewColumns = 6
     private static let largestJobCount = 5
 
     init(link: any Link, profile: PlayerProfile, code: String, hosting: Hosting?) throws {
         self.hosting = hosting
         renderer = try Renderer()
-        renderer.viewDistance = Float(Self.viewColumns * 32)
-        client = GameClient(link: link, profile: profile, code: code, viewDistance: UInt8(Self.viewColumns))
+        renderer.viewDistance = Float(viewColumns * 32)
+        client = GameClient(link: link, profile: profile, code: code, viewDistance: UInt8(viewColumns))
         // macOS does not draw a hidden window, but the game must continue to read messages.
         backgroundLoop = Task { [weak self] in
             while !Task.isCancelled {
@@ -98,6 +117,7 @@ final class GameSession {
     }
 
     func stop() async {
+        map.save(seed: client.seed, world: client.worldName)
         backgroundLoop?.cancel()
         view?.releaseMouse()
         client.leave()
@@ -107,42 +127,43 @@ final class GameSession {
 
     // MARK: Controls
 
-    private enum Key {
-        static let w: UInt16 = 13, a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, space: UInt16 = 49
-        static let e: UInt16 = 14, f: UInt16 = 3, t: UInt16 = 17, enter: UInt16 = 36, escape: UInt16 = 53
-        static let numbers: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
-    }
-
     var isControlling: Bool { panel == .none && state == .playing && faintReason == nil }
 
     func keyDown(_ code: UInt16) {
-        switch code {
-        case Key.escape: panel == .none ? (panel = .pause) : closePanel()
-        case Key.e where panel == .none: panel = isCreative ? .blocks : .satchel
-        case Key.e where panel == .blocks || panel == .satchel: closePanel()
-        case Key.t where panel == .none, Key.enter where panel == .none: panel = .chat
-        case Key.f where panel == .none: if client.isCreative { body.isFlying.toggle() }
-        case Key.space where panel == .none:
-            let now = CACurrentMediaTime()
+        if code == GameKey.escape { return panel == .none ? (panel = .pause) : closePanel() }
+        if let action = Settings.shared.action(for: code) { return press(action) }
+        if code == 36, panel == .none { panel = .chat }
+        if let number = GameKey.numbers.firstIndex(of: code), panel == .none { selectedSlot = number }
+    }
+
+    func keyUp(_ code: UInt16) { if let action = Settings.shared.action(for: code) { release(action) } }
+
+    func press(_ action: GameAction) {
+        switch action {
+        case .inventory where panel == .none: panel = isCreative ? .blocks : .satchel
+        case .inventory where [.blocks, .satchel, .runes, .map].contains(panel): closePanel()
+        case .map where panel == .none: panel = .map
+        case .map where panel == .map: closePanel()
+        case .chat where panel == .none: panel = .chat
+        case .fly where panel == .none: if client.isCreative { body.isFlying.toggle() }
+        case .drop where panel == .none: if !isCreative { client.dropItem(slot: selectedSlot, count: 1) }
+        case .jump where panel == .none:
             if client.isCreative, now - lastJump < 0.28 { body.isFlying.toggle() }
             lastJump = now
-            keys.insert(code)
-        default:
-            if let number = Key.numbers.firstIndex(of: code), panel == .none { selectedSlot = number }
-            keys.insert(code)
+            actions.insert(action)
+        default: if panel == .none { actions.insert(action) }
         }
     }
 
-    func keyUp(_ code: UInt16) { keys.remove(code) }
+    func release(_ action: GameAction) { actions.remove(action) }
 
-    func modifiersChanged(_ flags: NSEvent.ModifierFlags) {
-        isShiftDown = flags.contains(.shift)
-        isControlDown = flags.contains(.control)
-    }
+    func changeSlot(_ steps: Int) { selectedSlot = ((selectedSlot + steps) % slots.count + slots.count) % slots.count }
+
+    func padReset() { padMove = .zero }
 
     func look(x: Double, y: Double) {
         guard isControlling else { return }
-        let speed = 0.0024
+        let speed = 0.0024 * Settings.shared.lookSpeed, y = Settings.shared.isLookReversed ? -y : y
         yaw = (yaw + Float(x * speed)).remainder(dividingBy: 2 * .pi)
         pitch = min(max(pitch - Float(y * speed), -1.55), 1.55)
     }
@@ -161,7 +182,7 @@ final class GameSession {
         let steps = Int(scrollTotal.rounded(.towardZero))
         guard steps != 0 else { return }
         scrollTotal -= Double(steps)
-        selectedSlot = ((selectedSlot - steps.signum()) % slots.count + slots.count) % slots.count
+        changeSlot(-steps.signum())
     }
 
     /// The items in the bar. A creative world has all blocks without a limit.
@@ -180,8 +201,9 @@ final class GameSession {
     }
 
     private func panelChanged() {
-        keys = []
+        actions = []
         buttons = []
+        padMove = .zero
         if panel == .none { view?.captureMouse() } else { view?.releaseMouse() }
     }
 
@@ -190,17 +212,24 @@ final class GameSession {
         panel = .none
     }
 
-    /// The self-test uses this function to hold a key.
-    func hold(_ code: UInt16) { keys.insert(code) }
+    func make(_ recipe: Recipe) {
+        client.make(recipe)
+        sounds.play(.make, self, volume: 0.7)
+    }
+
+    func engrave(slot: Int, rune: Rune) {
+        client.engrave(slot: slot, rune: rune)
+        sounds.play(.rune, self)
+    }
 
     private var input: MoveInput {
         var input = MoveInput()
         guard isControlling else { return input }
-        input.forward = (keys.contains(Key.w) ? 1 : 0) - (keys.contains(Key.s) ? 1 : 0)
-        input.side = (keys.contains(Key.d) ? 1 : 0) - (keys.contains(Key.a) ? 1 : 0)
-        input.jump = keys.contains(Key.space)
-        input.sneak = isShiftDown
-        input.sprint = isControlDown
+        input.forward = min(max((actions.contains(.forward) ? 1 : 0) - (actions.contains(.back) ? 1 : 0) + padMove.y, -1), 1)
+        input.side = min(max((actions.contains(.right) ? 1 : 0) - (actions.contains(.left) ? 1 : 0) + padMove.x, -1), 1)
+        input.jump = actions.contains(.jump)
+        input.sneak = actions.contains(.sneak)
+        input.sprint = actions.contains(.run)
         return input
     }
 
@@ -218,8 +247,8 @@ final class GameSession {
         let (camera, hit) = advance(now, aspect: Float(view.drawableSize.width / max(view.drawableSize.height, 1)))
         guard let drawable = view.currentDrawable, let commands = renderer.queue.makeCommandBuffer() else { return }
         do {
-            try renderer.draw(camera: camera, daylight: Daylight(time: client.timeOfDay), seconds: Float(now - startTime),
-                              isUnderwater: isUnderwater(camera), shapes: figures(now, time),
+            try renderer.draw(camera: camera, daylight: daylight(camera, now, time), seconds: Float(now - startTime),
+                              isUnderwater: isUnderwater(camera), shapes: figures(now, time), overlays: overlays(camera, now),
                               selected: panel == .none ? hit?.position : nil, progress: digProgress,
                               to: drawable.texture, commands: commands)
             commands.present(drawable)
@@ -233,16 +262,31 @@ final class GameSession {
     private func advance(_ now: Double, aspect: Float) -> (Camera, BlockHit?) {
         let time = lastFrame == 0 ? 0 : min(now - lastFrame, 0.25)
         lastFrame = now
+        self.now = now
         client.update(time: now)
         if state != client.state { state = client.state }
+        if let seed = client.seed { map.load(seed: seed, world: client.worldName) }
         if let place = client.newPlace {
             client.newPlace = nil
+            let move = place.position - body.position
+            if isPlaced, (move * move).sum() > 200 * 200 {
+                // The new area is not in memory yet, so the loading panel shows again.
+                readyPart = 0
+                sounds.play(.well, self)
+            }
             body.place(at: place.position)
             body.isFlying = place.isFlying
             if !isPlaced { (yaw, pitch) = (place.yaw, place.pitch) }
             isPlaced = true
             previousPosition = place.position
         }
+        if viewColumns != Settings.shared.viewColumns {
+            viewColumns = Settings.shared.viewColumns
+            renderer.viewDistance = Float(viewColumns * 32)
+            client.setViewDistance(UInt8(viewColumns))
+        }
+        body.speedFactor = isActive(.swift) ? 1.4 : 1
+        body.jumpFactor = isActive(.leap) ? 1.35 : 1
         moveBody(time)
         updateMeshes()
 
@@ -254,13 +298,67 @@ final class GameSession {
         let hit = state == .playing ? client.firstBlock(from: camera.position, direction: direction, reach: 6) : nil
         act(on: hit, now)
         updateScreen(camera, now, aspect: aspect)
+        updateWeather(camera, now, time)
+        guide.update(self, time)
         return (camera, hit)
     }
 
     func savePicture(to url: URL) throws {
         let camera = Camera(position: body.eye, yaw: yaw, pitch: pitch)
-        try renderer.saveSnapshot(camera: camera, daylight: Daylight(time: client.timeOfDay),
-                                  shapes: figures(lastFrame, 0), width: 1280, height: 720, to: url)
+        try renderer.saveSnapshot(camera: camera, daylight: daylight(camera, lastFrame, 0),
+                                  shapes: figures(lastFrame, 0), overlays: overlays(camera, lastFrame), width: 1280, height: 720, to: url)
+    }
+
+    // MARK: Weather and light
+
+    private func isActive(_ effect: Effect) -> Bool { client.effects[effect].map { $0 > now } ?? false }
+
+    private func daylight(_ camera: Camera, _ now: Double, _ time: Double) -> Daylight {
+        var light = Daylight(time: client.timeOfDay)
+        light.isUnderglow = Underglow.contains(camera.position.x)
+        light.clouds = clouds
+        light.hasGlimmer = client.isLightBack
+        light.nightSight = isActive(.night) ? 1 : 0
+        light.flash = flash
+        return light
+    }
+
+    private func updateWeather(_ camera: Camera, _ now: Double, _ time: Double) {
+        let isReef = Underglow.contains(camera.position.x)
+        let target: Float = client.weather == .clear ? 0 : client.weather == .rain ? 0.85 : 1
+        clouds += min(max(target - clouds, -Float(time) / 6), Float(time) / 6)
+        flash = max(flash - Float(time) * 3, 0)
+        if client.weather == .storm, !isReef, now >= nextFlash {
+            if nextFlash > 0 {
+                flash = 1
+                sounds.thunder(at: now)
+            }
+            nextFlash = now + .random(in: 7...22)
+        }
+        var rain = isReef ? 0 : max(clouds - 0.4, 0) / 0.6
+        let x = Int32(camera.position.x.rounded(.down)), z = Int32(camera.position.z.rounded(.down))
+        // The rain is not loud below a roof.
+        if let height = groundHeight(x, z)?.height, Double(height) > camera.position.y { rain *= 0.3 }
+        sounds.update(self, rain: rain)
+    }
+
+    /// The height of the highest solid block. A negative number in the list shows a cold area.
+    private func groundHeight(_ x: Int32, _ z: Int32) -> (height: Int, isCold: Bool)? {
+        let place = ColumnPosition(x: x >> 5, z: z >> 5)
+        guard let value = ground[place]?[Int(x & 31) + Int(z & 31) * 32] else { return nil }
+        return (Int(abs(value)), value < 0)
+    }
+
+    /// The hand of the player, the item in it, and the rain.
+    private func overlays(_ camera: Camera, _ now: Double) -> [Shape] {
+        var shapes: [Shape] = []
+        if clouds > 0.4, !Underglow.contains(camera.position.x) {
+            shapes = Rain.shapes(camera: camera, seconds: Float(now - startTime), count: Int((clouds - 0.4) * 800), ground: groundHeight)
+        }
+        guard faintReason == nil, panel == .none || panel == .chat else { return shapes }
+        let swing = Float(min(max((now - swingStart) / 0.26, 0), 1)), walk = Float(bobDistance * 3)
+        return shapes + HeldItem.firstPerson(bar[selectedSlot]?.item, color: client.color, camera: camera, swing: swing,
+                                             bob: [sin(walk) * 0.012, -abs(cos(walk)) * 0.012], light: light(at: camera.position))
     }
 
     private func isUnderwater(_ camera: Camera) -> Bool {
@@ -293,6 +391,7 @@ final class GameSession {
             previousPosition = body.position
             let wasOnGround = body.isOnGround
             body.step(input, yaw: yaw, world: client, time: 1.0 / 60)
+            if body.isOnGround { bobDistance += (body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z).squareRoot() / 60 }
             // A step up moves the eyes slowly, so the view does not jump.
             let rise = body.position.y - previousPosition.y
             if abs(rise) > 0.1, wasOnGround, body.isOnGround {
@@ -319,12 +418,23 @@ final class GameSession {
             }
             return
         }
-        if let creature = creature([.gloomcap, .rattlekin, .duskwing], before: hit?.distance ?? 4.5, now) {
+        if let creature = creature([.gloomcap, .rattlekin, .duskwing, .tideling, .tideWarden], before: hit?.distance ?? 4.5, now) {
             digging = nil
             digProgress = 0
             if now >= nextAction {
                 nextAction = now + 0.36
+                swing(isAttack: true)
                 client.attack(creature)
+            }
+            return
+        }
+        if let other = player(before: hit?.distance ?? 4, now) {
+            digging = nil
+            digProgress = 0
+            if now >= nextAction {
+                nextAction = now + 0.45
+                swing(isAttack: true)
+                client.hitPlayer(other)
             }
             return
         }
@@ -332,9 +442,11 @@ final class GameSession {
               let time = client.digTime(for: kind) else {
             digging = nil
             digProgress = 0
+            if now - swingStart > 0.4 { swing(isAttack: hit == nil) }
             return
         }
         guard now >= nextAction else { return }
+        if now - swingStart > 0.26 { swing(isAttack: false) }
         if digging?.position != hit.position || digging?.slot != selectedSlot {
             digging = (hit.position, now, Double(time), selectedSlot)
             client.startBreak(at: hit.position)
@@ -349,22 +461,40 @@ final class GameSession {
         }
     }
 
+    private func swing(isAttack: Bool) {
+        swingStart = now
+        if isAttack { sounds.play(.swing, self, volume: 0.6) }
+    }
+
+    /// The nearest player on the line of the view.
+    private func player(before limit: Double, _ now: Double) -> UInt16? {
+        client.players.compactMap { number, player -> (UInt16, Double)? in
+            let offset = player.pose(at: now).position + [0, 0.8, 0] - body.eye, along = (offset * direction).sum()
+            let side = offset - direction * along
+            return along > 0 && along < min(limit, 4) && (side * side).sum() < 0.5 ? (number, along) : nil
+        }.min { $0.1 < $1.1 }?.0
+    }
+
     /// The nearest creature on the line of the view.
     private func creature(_ kinds: Set<EntityKind>, before limit: Double, _ now: Double) -> UInt32? {
         let eye = body.eye, line = direction
         var best: (id: UInt32, distance: Double)?
         for (id, entity) in client.entities where kinds.contains(entity.state.kind) {
-            let offset = entity.pose(at: now).position + [0, 0.65, 0] - eye
+            let isWarden = entity.state.kind == .tideWarden, reach = isWarden ? 6.0 : 4.5, width = isWarden ? 1.7 : 0.65
+            var offset = entity.pose(at: now).position - eye
+            // The line can hit the Tide Warden at each height of its body.
+            offset.y += isWarden ? min(max(-offset.y, 0.6), 3.6) : 0.65
             let along = (offset * line).sum()
-            guard along > 0, along < min(limit + 0.5, 4.5), along < best?.distance ?? .infinity else { continue }
+            guard along > 0, along < min(limit + (isWarden ? 1.7 : 0.5), reach), along < best?.distance ?? .infinity else { continue }
             let side = offset - line * along
-            if (side * side).sum() < 0.65 * 0.65 { best = (id, along) }
+            if (side * side).sum() < width * width { best = (id, along) }
         }
         return best?.id
     }
 
     private func useOrPlace(_ hit: BlockHit?) {
         let held = bar[selectedSlot]
+        let isSneaking = actions.contains(.sneak)
         if let animal = creature([.woolback, .puddleHen, .shellTortoise], before: hit?.distance ?? 4.5, lastFrame), held != nil {
             return client.touch(animal)
         }
@@ -376,13 +506,21 @@ final class GameSession {
             return client.fish(at: water?.position ?? BlockPosition(x: 0, y: -1, z: 0))
         }
         if let hit, let kind = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind {
-            if kind == .chest, !isShiftDown {
+            if kind == .chest, !isSneaking {
                 client.openChest(at: hit.position)
                 buttons = []
                 return panel = .satchel
             }
             if kind == .dimLantern { return client.use(hit.position) }
-            if kind == .bedroll || [.amberDoor, .silverDoor, .needleDoor, .sparkSwitch, .timer].contains(kind), !isShiftDown {
+            if [.runeTable, .kettle, .workbench, .kiln].contains(kind), !isSneaking, !isCreative {
+                buttons = []
+                return panel = kind == .runeTable ? .runes : .satchel
+            }
+            if [.dryWell, .glowWell, .tideBell].contains(kind), !isSneaking {
+                buttons = []
+                return client.use(hit.position)
+            }
+            if kind == .bedroll || [.amberDoor, .silverDoor, .needleDoor, .sparkSwitch, .timer].contains(kind), !isSneaking {
                 buttons = []
                 return client.use(hit.position)
             }
@@ -396,11 +534,16 @@ final class GameSession {
                     guard let ground = client.block(x: place.x, y: place.y - 1, z: place.z)?.kind, Farming.canStand(block, on: ground) else { return }
                 }
                 guard !body.overlaps(new, at: place) else { return }
+                swing(isAttack: false)
                 return client.placeBlock(new, at: place)
             }
         }
-        if held?.item.food != nil {
+        if let item = held?.item, item.isForMouth {
             nextAction = lastFrame + 0.6
+            if item.food == nil || vitals.energy < Vitals.limit || item.effect != nil {
+                sounds.play(item.food == nil ? .drink : .eat, self)
+                swing(isAttack: false)
+            }
             client.eat()
         }
     }
@@ -422,6 +565,7 @@ final class GameSession {
             renderer.removeMesh(at: position)
             lights[position] = nil
             jobs[position] = nil
+            ground[position] = nil
         }
         let center = ColumnPosition(x: Int32((body.position.x / 32).rounded(.down)), z: Int32((body.position.z / 32).rounded(.down)))
         guard runningJobs < Self.largestJobCount else { return }
@@ -433,19 +577,23 @@ final class GameSession {
             jobs[position] = number
             Task.detached(priority: .userInitiated) { [weak self] in
                 let region = LitRegion(columns: columns)
-                let mesh = Mesher.build(region), light = ColumnLight(region)
-                await self?.finishJob(position, number, mesh, light)
+                let mesh = Mesher.build(region), light = ColumnLight(region), view = ColumnView(columns[4])
+                await self?.finishJob(position, number, mesh, light, view)
             }
         }
     }
 
-    private func finishJob(_ position: ColumnPosition, _ number: Int, _ mesh: ColumnMesh, _ light: ColumnLight) {
+    private func finishJob(_ position: ColumnPosition, _ number: Int, _ mesh: ColumnMesh, _ light: ColumnLight, _ view: ColumnView) {
         runningJobs -= 1
         // A newer job for the same column can finish first.
         guard jobs[position] == number else { return }
         renderer.setMesh(mesh, at: position)
         lights[position] = light
-        if readyPart < 1 { readyPart = min(Double(lights.count) / 40, 1) }
+        ground[position] = view.heights
+        map.add(view, at: position)
+        guard readyPart < 1 else { return }
+        let x = Int32((body.position.x / 32).rounded(.down)), z = Int32((body.position.z / 32).rounded(.down))
+        readyPart = min(Double(lights.keys.count { abs($0.x - x) <= 3 && abs($0.z - z) <= 3 }) / 40, 1)
     }
 
     private func light(at p: SIMD3<Double>) -> SIMD4<Float> {
@@ -466,14 +614,14 @@ final class GameSession {
             walks[number] = walk
             shapes += Explorer.shapes(
                 position: pose.position, yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
-                speed: walk.speed, isSneaking: pose.isSneaking, seconds: Float(now - startTime),
+                speed: walk.speed, isSneaking: pose.isSneaking, seconds: Float(now - startTime), held: client.held[number],
                 light: light(at: pose.position + [0, 0.9, 0]))
         }
         let seconds = Float(now - startTime)
         for (id, entity) in client.entities {
             let pose = entity.pose(at: now), light = light(at: pose.position + [0, 0.5, 0])
             // The number changes the start time, so creatures of one group do not move together.
-            let phase = seconds + Float(id % 17) * 0.37, isHurt = pose.detail == 1
+            let phase = seconds + Float(id % 17) * 0.37, isHurt = pose.detail & 1 != 0
             switch pose.kind {
             case .drop:
                 if let item = Item(rawValue: pose.detail) {
@@ -499,6 +647,12 @@ final class GameSession {
                 }
             case .fishingFloat:
                 shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
+            case .tideling:
+                shapes += ReefFigures.tideling(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
+            case .tideWarden:
+                shapes += ReefFigures.warden(position: pose.position, yaw: pose.yaw, seconds: seconds, speed: entity.speed,
+                                             action: Int(pose.detail >> 1 & 3), isHurt: isHurt, light: self.light(at: pose.position + [0, 2.5, 0]))
+            case .tideRock: shapes += ReefFigures.rock(position: pose.position, seconds: phase, light: light)
             case .spore: shapes += CreatureFigures.spore(position: pose.position, seconds: phase, light: light)
             }
         }
@@ -517,6 +671,12 @@ final class GameSession {
         if isCreative != client.isCreative { isCreative = client.isCreative }
         if satchel != client.satchel { satchel = client.satchel }
         if vitals != client.vitals { vitals = client.vitals }
+        if glimmer != client.glimmer { glimmer = client.glimmer }
+        let newEffects = client.effects.compactMapValues { $0 > now ? Int(($0 - now).rounded(.up)) : nil }
+        if newEffects != effects { effects = newEffects }
+        let strength = client.entities.values.first { $0.state.kind == .tideWarden }.map { Double($0.state.detail >> 8) / 200 }
+        if strength != wardenStrength { wardenStrength = strength }
+        if panel == .map { map.update(self) }
         if chest != client.chest?.satchel {
             chest = client.chest?.satchel
         }
@@ -527,7 +687,7 @@ final class GameSession {
                 view?.releaseMouse()
             }
         }
-        if panel == .satchel, now >= nextStationCheck {
+        if panel == .satchel || panel == .runes, now >= nextStationCheck {
             nextStationCheck = now + 0.3
             let near = client.stations(near: body.position)
             if near != stations { stations = near }

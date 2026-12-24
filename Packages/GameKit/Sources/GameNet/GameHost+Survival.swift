@@ -75,6 +75,7 @@ extension GameHost {
     }
 
     public func setPeaceful(_ isPeaceful: Bool) { settings.isPeaceful = isPeaceful }
+    public func setKeepsItems(_ keepsItems: Bool) { settings.keepsItems = keepsItems }
 
     // MARK: Dig
 

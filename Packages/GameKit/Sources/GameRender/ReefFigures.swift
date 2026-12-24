@@ -110,11 +110,20 @@ public enum HeldItem {
             return [([0, 0.10, 0], [0.09, 0.11, 0.03], color, item.effect == nil ? 0 : 0.4), ([0, 0.23, 0], [0.04, 0.03, 0.025], color * 0.6, 0)]
         }
         let handle: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>, Float) = ([0, 0.16, 0], [0.025, 0.30, 0.025], wood, 0)
-        return switch tool.kind {
-        case .pick: [handle, ([0, 0.47, 0], [0.035, 0.045, 0.24], color, 0), ([0, 0.42, -0.24], [0.03, 0.05, 0.04], color * 0.8, 0), ([0, 0.42, 0.24], [0.03, 0.05, 0.04], color * 0.8, 0)]
-        case .axe: [handle, ([0, 0.40, -0.10], [0.03, 0.11, 0.09], color, 0), ([0, 0.40, -0.20], [0.02, 0.14, 0.03], color * 1.2, 0)]
-        case .shovel: [handle, ([0, 0.52, 0], [0.085, 0.12, 0.025], color, 0), ([0, 0.65, 0], [0.05, 0.03, 0.02], color * 1.2, 0)]
-        default: [([0, 0.02, 0], [0.028, 0.10, 0.028], wood, 0), ([0, 0.13, 0], [0.035, 0.025, 0.12], Shape.color(0x3E6F70), 0), ([0, 0.42, 0], [0.022, 0.28, 0.055], color, 0)]
+        switch tool.kind {
+        case .pick:
+            // The head goes down in three steps to thin points.
+            var boxes = [handle]
+            boxes.append(([0, 0.47, 0], [0.034, 0.036, 0.11], color, 0))
+            for side in [Float(-1), 1] {
+                boxes.append(([0, 0.44, side * 0.16], [0.028, 0.032, 0.05], color * 0.9, 0))
+                boxes.append(([0, 0.39, side * 0.23], [0.022, 0.032, 0.035], color * 0.8, 0))
+                boxes.append(([0, 0.34, side * 0.275], [0.016, 0.028, 0.018], color * 0.7, 0))
+            }
+            return boxes
+        case .axe: return [handle, ([0, 0.40, -0.10], [0.03, 0.11, 0.09], color, 0), ([0, 0.40, -0.20], [0.02, 0.14, 0.03], color * 1.2, 0)]
+        case .shovel: return [handle, ([0, 0.52, 0], [0.085, 0.12, 0.025], color, 0), ([0, 0.65, 0], [0.05, 0.03, 0.02], color * 1.2, 0)]
+        default: return [([0, 0.02, 0], [0.028, 0.10, 0.028], wood, 0), ([0, 0.13, 0], [0.035, 0.025, 0.12], Shape.color(0x3E6F70), 0), ([0, 0.42, 0], [0.022, 0.28, 0.055], color, 0)]
         }
     }
 
@@ -127,13 +136,15 @@ public enum HeldItem {
             Shape(position: camera.position + SIMD3<Double>(view.act(hand + rotation.act(center))),
                   axes: simd_float3x3(view * rotation) * simd_float3x3(diagonal: half), color: color, glow: glow, light: light)
         }
+        // The side of a tool points to the player, so the player sees its form.
+        let side = simd_quatf(angle: item?.tool == nil ? 0.5 : -0.95, axis: [0, 1, 0])
         let arm = simd_quatf(angle: 0.95 - arc * 0.7, axis: [1, 0, 0])
         let sleeve = Shape.color(Explorer.colors[((color % 8) + 8) % 8])
         var shapes = [shape([0, -0.02, 0.04], [0.055, 0.055, 0.06], Shape.color(0xE9C6A0), 0, arm),
                       shape([0, -0.02, 0.15], [0.068, 0.068, 0.05], sleeve, 0, arm),
                       shape([0, -0.02, 0.36], [0.064, 0.064, 0.17], Shape.color(0x3E5660), 0, arm)]
         // The item is smaller here, because it is near the camera.
-        if let item { shapes += boxes(item).map { shape($0.center * 0.72, $0.half * 0.72, $0.color, $0.glow, turn) } }
+        if let item { shapes += boxes(item).map { shape($0.center * 0.72, $0.half * 0.72, $0.color, $0.glow, turn * side) } }
         return shapes
     }
 }

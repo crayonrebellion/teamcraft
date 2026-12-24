@@ -96,7 +96,10 @@ final class GameView: MTKView, MTKViewDelegate {
     }
 
     override func keyUp(with event: NSEvent) { session.keyUp(event.keyCode) }
-    override func flagsChanged(with event: NSEvent) { session.modifiersChanged(event.modifierFlags) }
+    override func flagsChanged(with event: NSEvent) {
+        guard let (code, isDown) = GameKey.modifier(event) else { return }
+        isDown ? session.keyDown(code) : session.keyUp(code)
+    }
 }
 
 struct GameViewHolder: NSViewRepresentable {

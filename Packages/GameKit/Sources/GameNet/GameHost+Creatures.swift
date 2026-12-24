@@ -45,6 +45,9 @@ extension GameHost {
         return id
     }
 
+    /// The tests and the self-test use this function.
+    public func moveCreature(_ id: UInt32, to position: SIMD3<Double>) { creatures[id]?.body.place(at: position) }
+
     func stepCreatures(time: Double) {
         guard settings.mode == .survival, !settings.isPeaceful else {
             creatures = [:]

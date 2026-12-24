@@ -25,6 +25,21 @@ struct GameOverlay: View {
         ZStack {
             if session.panel == .none || session.panel == .chat { nameTags }
             if session.panel == .none { Pointer() }
+            if session.panel == .none || session.panel == .chat {
+                VStack {
+                    ZStack(alignment: .top) {
+                        HStack(alignment: .top) {
+                            GuideCard(guide: session.guide)
+                            Spacer()
+                            if !session.isCreative { MagicStatus(session: session) }
+                        }
+                        if let strength = session.wardenStrength { WardenBar(strength: strength) }
+                    }
+                    Spacer()
+                }
+                .padding(20)
+                .allowsHitTesting(false)
+            }
             // The bar hides when a large panel is open.
             if session.panel == .none || session.panel == .chat { VStack {
                 Spacer()
@@ -41,6 +56,9 @@ struct GameOverlay: View {
             case .pause: PausePanel(session: session, leave: leave)
             case .blocks: BlockPanel(session: session)
             case .satchel: SatchelPanel(session: session)
+            case .runes: RunePanel(session: session)
+            case .map: MapPanel(session: session)
+            case .settings: SettingsPanel { session.panel = .pause }
             case .none, .chat: EmptyView()
             }
             if let reason = session.faintReason { FaintPanel(session: session, reason: reason) }
@@ -85,7 +103,7 @@ private struct BlockBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(session.bar[session.selectedSlot]?.item.name ?? " ")
+            Text(session.bar[session.selectedSlot]?.title ?? " ")
                 .font(.system(.callout, weight: .semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.7), radius: 2)
@@ -171,17 +189,27 @@ private struct PausePanel: View {
                     }
                 }
             }
-            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 4) {
-                row("W A S D", "Move")
-                row("Space, Shift", "Jump or rise, sneak or sink")
-                row("Control", "Run")
-                if session.isCreative { row("F, or Space two times", "Fly") }
-                row("Left click, right click", "Dig, build or use")
-                row("E, T", session.isCreative ? "Blocks, chat" : "Satchel, chat")
+            HStack(alignment: .top, spacing: 34) {
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 4) {
+                    let keys = Settings.shared
+                    row("\(keys.name(.forward)) \(keys.name(.left)) \(keys.name(.back)) \(keys.name(.right))", "Move")
+                    row(keys.name(.jump), "Jump or rise")
+                    row(keys.name(.sneak), "Sneak or sink")
+                    row(keys.name(.run), "Run")
+                    if session.isCreative { row("\(keys.name(.fly)), or \(keys.name(.jump)) two times", "Fly") }
+                    row("Left button", "Dig or attack")
+                    row("Right button", "Build or use")
+                    row(keys.name(.inventory), session.isCreative ? "Blocks" : "Satchel")
+                    row(keys.name(.map), "Map")
+                    row(keys.name(.chat), "Chat")
+                    if !session.isCreative { row(keys.name(.drop), "Drop one item") }
+                }
+                .font(.callout)
+                if let hosting = session.hosting { HostOptions(host: hosting.host, session: session) }
             }
-            .font(.callout)
             HStack {
                 Button("Leave the World", action: leave).buttonStyle(GameButtonStyle())
+                Button("Settings") { session.panel = .settings }.buttonStyle(GameButtonStyle())
                 Button("Continue") { session.panel = .none }.buttonStyle(GameButtonStyle(isMain: true))
             }
             Text("\(session.framesPerSecond) frames each second").font(.caption).opacity(0.6)

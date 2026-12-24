@@ -559,7 +559,7 @@ public actor GameHost {
         for player in players.values { player.link.send(bytes) }
     }
 
-    var worldMessage: HostMessage { .world(settings.weather, isLightBack: settings.isLightBack) }
+    var worldMessage: HostMessage { .world(settings.weather, isLightBack: settings.isLightBack, seed: settings.seed) }
 
     private func changeWeather() {
         settings.weatherLeft -= 1

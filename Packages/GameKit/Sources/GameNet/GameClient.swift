@@ -77,6 +77,13 @@ public final class GameClient: BlockSource {
         case ended(String)
     }
 
+    /// The sounds use the changes of blocks.
+    public struct BlockChange: Sendable {
+        public let position: BlockPosition
+        public let old: Block
+        public let new: Block
+    }
+
     public struct ChatLine: Sendable, Equatable {
         public let name: String?
         public let text: String
@@ -100,6 +107,9 @@ public final class GameClient: BlockSource {
     public private(set) var effects: [Effect: Double] = [:]
     public private(set) var weather = Weather.clear
     public private(set) var isLightBack = false
+    /// The map uses the seed to find the ancient wells.
+    public private(set) var seed: UInt32?
+    private var blockChanges: [BlockChange] = []
     /// The items in the hands of the players.
     public private(set) var held: [UInt16: Item] = [:]
     public private(set) var chest: (position: BlockPosition, satchel: Satchel)?
@@ -111,6 +121,7 @@ public final class GameClient: BlockSource {
     private var changed: Set<ColumnPosition> = []
     private var removed: Set<ColumnPosition> = []
     private let name: String
+    public let color: Int
     private var firstUpdate: Double?
     /// The seconds that the client waits for the first answer.
     private static let connectLimit = 20.0
@@ -118,6 +129,7 @@ public final class GameClient: BlockSource {
     public init(link: any Link, profile: PlayerProfile, code: String, viewDistance: UInt8) {
         self.link = link
         name = profile.name
+        color = Int(profile.color)
         send(.hello(version: Protocol.version, code: code, profile: profile))
         send(.setViewDistance(columns: viewDistance))
     }
@@ -201,7 +213,7 @@ public final class GameClient: BlockSource {
             entities = next
         case .glimmer(let points): glimmer = Int(points)
         case .effects(let new): effects = new.mapValues { time + Double($0) }
-        case .world(let weather, let isLightBack): (self.weather, self.isLightBack) = (weather, isLightBack)
+        case .world(let weather, let isLightBack, let seed): (self.weather, self.isLightBack, self.seed) = (weather, isLightBack, seed)
         case .held(let items): held = items
         case .fainted(let reason):
             faintReason = reason
@@ -225,6 +237,7 @@ public final class GameClient: BlockSource {
         guard position.isInHeightRange, let old = self.block(x: position.x, y: position.y, z: position.z),
               old != block else { return }
         columns[position.column]![position.localX, Int(position.y), position.localZ] = block
+        if blockChanges.count < 40 { blockChanges.append(BlockChange(position: position, old: old, new: block)) }
         let a = old.definition, b = block.definition
         // A change without an effect on light needs only the pictures next to it. Circuits make many of these changes.
         let distance: Int32 = a.opacity == b.opacity && a.light == b.light ? 1 : 16
@@ -242,6 +255,11 @@ public final class GameClient: BlockSource {
         let ready = changed.filter { neighbors(of: $0) != nil }.sorted { distance($0) < distance($1) }.prefix(limit)
         changed.subtract(ready)
         return Array(ready)
+    }
+
+    public func takeBlockChanges() -> [BlockChange] {
+        defer { blockChanges = [] }
+        return blockChanges
     }
 
     public func takeRemovedColumns() -> Set<ColumnPosition> {

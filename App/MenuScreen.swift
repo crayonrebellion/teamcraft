@@ -9,6 +9,7 @@ struct MenuScreen: View {
     @State private var isMakingWorld = false
     @State private var joinTarget: JoinTarget?
     @State private var worldForTrash: SavedWorld?
+    @State private var showsSettings = false
 
     enum JoinTarget: Identifiable {
         case game(FoundGame), address
@@ -33,6 +34,10 @@ struct MenuScreen: View {
                 .frame(maxWidth: 960, maxHeight: 400)
             }
             .padding(28)
+            if showsSettings {
+                Color.night.opacity(0.6).ignoresSafeArea()
+                SettingsPanel { showsSettings = false }
+            }
         }
         .onAppear {
             model.loadWorlds()
@@ -66,6 +71,7 @@ struct MenuScreen: View {
                     .accessibilityLabel("Scarf color \(index + 1)")
                 }
             }
+            Button("Settings") { showsSettings = true }.buttonStyle(GameButtonStyle())
         }
         .foregroundStyle(Color.mist)
     }
@@ -75,7 +81,7 @@ struct MenuScreen: View {
             HStack {
                 Text("Your worlds").font(.system(.title2, weight: .bold))
                 Spacer()
-                Toggle("Family can join", isOn: $isShared).toggleStyle(.switch).tint(.amber)
+                Toggle("Family can join", isOn: $isShared).toggleStyle(SquareToggleStyle(fillsWidth: false))
             }
             ScrollView {
                 VStack(spacing: 8) {

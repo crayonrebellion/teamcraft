@@ -22,7 +22,7 @@ public enum ItemIcon {
     }
 
     /// The main color of an item in linear light. Items on the ground use it.
-    static func color(of item: Item) -> SIMD3<Float> {
+    public static func color(of item: Item) -> SIMD3<Float> {
         if let block = item.block {
             let bytes = TexturePainter.paint(TextureID.faces(of: block).side)
             var total = SIMD3<Float>.zero, count: Float = 0
