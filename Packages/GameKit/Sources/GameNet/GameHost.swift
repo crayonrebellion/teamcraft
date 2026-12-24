@@ -36,7 +36,13 @@ public actor GameHost {
         var isOwner = false
         var line: (position: SIMD3<Double>, biteStep: Int)?
 
-        var heldItem: ItemStack? { satchel.slots[selectedSlot] }
+        /// The item that the player selected in a creative world.
+        var creativeItem: Item?
+        /// The horse below the player.
+        var horse: UInt32?
+        var lastHit: (foe: Foe, step: Int)?
+
+        var heldItem: ItemStack? { creativeItem.map { ItemStack($0) } ?? satchel.slots[selectedSlot] }
     }
 
     private struct Visitor {
@@ -239,6 +245,7 @@ public actor GameHost {
         sendAll(.playerJoined(number, name: player.name, color: profile.color, pose: player.pose))
         sendAll(.chat(player: 0, "\(player.name) joined the game."))
         players[number] = player
+        send(ridersMessage, to: player)
         send(.satchel(player.satchel), to: player)
         send(.glimmer(UInt32(player.glimmer)), to: player)
         send(worldMessage, to: player)
@@ -274,6 +281,7 @@ public actor GameHost {
     }
 
     private func remove(_ number: UInt16) {
+        letGo(number)
         guard let player = players.removeValue(forKey: number) else { return }
         savePlayer(player)
         player.link.close()
@@ -295,7 +303,9 @@ public actor GameHost {
                 send(.placePlayer(player.pose), to: player)
                 return
             }
-            if settings.mode != .creative { pose.isFlying = false }
+            if settings.mode != .creative || player.horse != nil { pose.isFlying = false }
+            // The horse does the work, so its rider keeps the energy.
+            if player.horse != nil { pose.isRunning = false }
             player.moveBudget -= distance
             if distance > 0.05 { player.isResting = false }
             player.pose = pose
@@ -328,6 +338,9 @@ public actor GameHost {
         case .fish(let position): fish(position, number)
         case .engrave(let slot, let rune): engrave(Int(slot), rune, number)
         case .hitPlayer(let other): hitPlayer(other, number)
+        case .changeBreed(let id): changeBreed(id, number)
+        case .dismount: dismount(number)
+        case .hold(let item): if settings.mode == .creative { players[number]?.creativeItem = item }
         }
     }
 
@@ -344,7 +357,9 @@ public actor GameHost {
             if isSecond { send(.blockChanged(place, selected), to: player) }
             return
         }
-        setBlock(.air, at: position)
+        // The apple grows again, so children do not lose their apple trees.
+        let regrows = old.kind == .hangingApple && old.state == 0 && settings.mode == .survival
+        setBlock(regrows ? Block(.hangingApple, state: 1) : .air, at: position)
         if [.pusher, .puller].contains(old.kind), old.state & CircuitState.extended != 0 {
             setBlock(.air, at: position + Direction.all[Int(old.state & 7)])
         }
@@ -493,20 +508,23 @@ public actor GameHost {
                 let column: Column
                 if let saved { column = try Column(position: position, encoded: saved) }
                 else { column = generator.makeColumn(at: position) }
-                await self?.finishLoad(column, try saved ?? column.encoded(), Self.findParts(in: column), isNew: saved == nil)
+                let pens = saved == nil ? generator.pens(in: position) : []
+                await self?.finishLoad(column, try saved ?? column.encoded(), Self.findParts(in: column), isNew: saved == nil, pens: pens)
             } catch {
                 await self?.failLoad(position, error)
             }
         }
     }
 
-    private func finishLoad(_ column: Column, _ bytes: [UInt8], _ parts: [(BlockPosition, Block)], isNew: Bool) {
+    private func finishLoad(_ column: Column, _ bytes: [UInt8], _ parts: [(BlockPosition, Block)], isNew: Bool, pens: [Village.Plot]) {
         loading.remove(column.position)
         guard columns[column.position] == nil else { return }
         columns[column.position] = LoadedColumn(column: column, bytes: bytes)
         addParts(parts)
-        if isNew, !Underglow.contains(column.position) { columns[column.position]!.isChanged = addFirstAnimals(to: column) }
+        if isNew, !Underglow.contains(column.position) { columns[column.position]!.isChanged = addFirstAnimals(to: column, pens: pens) }
     }
+
+    func biome(x: Int32, z: Int32) -> Biome { generator.surface(x: x, z: z).biome }
 
     private func failLoad(_ position: ColumnPosition, _ error: any Error) {
         saveProblem = "The saved area at \(position.x), \(position.z) is damaged. \(error)"
@@ -575,7 +593,7 @@ public actor GameHost {
 
     /// Tells all players about the items in the hands.
     private func sendHeld() {
-        let held = settings.mode == .creative ? [:] : players.compactMapValues { $0.heldItem?.item }
+        let held = players.compactMapValues { $0.heldItem?.item }
         guard held != sentHeld else { return }
         sentHeld = held
         sendAll(.held(held))

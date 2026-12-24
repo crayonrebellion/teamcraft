@@ -91,7 +91,7 @@ extension GameHost {
     func collect(_ broken: Block, from position: BlockPosition, _ number: UInt16) {
         let kind = broken.kind
         players[number]?.digging = nil
-        if kind == .chest { emptyChest(at: position, isTreasure: broken.state == Treasure.state) }
+        if kind == .chest { emptyChest(at: position, broken) }
         guard settings.mode == .survival, let player = players[number] else { return }
         let tool = player.heldItem?.tool, isOre = Glimmer.points(for: kind, state: 0) > 0
         for var stack in Mining.drops(from: broken, with: tool, random: .random(in: 0..<1)) {
@@ -179,8 +179,8 @@ extension GameHost {
                 var reader = ByteReader(data)
                 chest = try Satchel(from: &reader, count: Satchel.chestCount)
             }
-            if block(at: position)?.state == Treasure.state {
-                for stack in Treasure.items(at: position, seed: settings.seed) { _ = chest.add(stack) }
+            if let block = block(at: position), Treasure.isNew(block) {
+                for stack in Treasure.items(at: position, state: block.state, seed: settings.seed) { _ = chest.add(stack) }
                 changedChests.insert(position)
                 setBlock(Block(.chest), at: position)
             }
@@ -205,8 +205,8 @@ extension GameHost {
         send(.chestClosed, to: player)
     }
 
-    private func emptyChest(at position: BlockPosition, isTreasure: Bool) {
-        if isTreasure { return Treasure.items(at: position, seed: settings.seed).forEach { addDrop($0, at: position) } }
+    private func emptyChest(at position: BlockPosition, _ broken: Block) {
+        if Treasure.isNew(broken) { return Treasure.items(at: position, state: broken.state, seed: settings.seed).forEach { addDrop($0, at: position) } }
         for player in players.values where player.openChest == position { closeChest(player.number) }
         guard var chest = chest(at: position) else { return }
         for stack in chest.removeAll() { addDrop(stack, at: position) }
@@ -297,7 +297,7 @@ extension GameHost {
             players[number]!.highestPoint = height
             if player.pose.isOnGround, !isWater(at: player.pose.position + [0, 0.4, 0]) {
                 hurt(number, Vitals.fallDamage(distance: (player.highestPoint - height) * (Underglow.contains(player.pose.position.x) ? 0.3 : 1)
-                    - (player.effects[.leap] != nil ? 3 : 0)), "You fell from a high place.")
+                    - (player.effects[.leap] != nil ? 3 : 0) - (player.horse != nil ? 3 : 0)), "You fell from a high place.")
             }
         } else {
             players[number]!.highestPoint = max(player.highestPoint, height)
@@ -311,6 +311,7 @@ extension GameHost {
     }
 
     private func faint(_ number: UInt16, _ reason: String) {
+        letGo(number)
         guard var player = players[number] else { return }
         player.openChest = nil
         player.digging = nil
@@ -381,7 +382,8 @@ extension GameHost {
             changedChests = []
             let open = Set(players.values.compactMap(\.openChest))
             chests = chests.filter { open.contains($0.key) }
-            try store.saveDetail("animals 0", data: animalData)
+            try store.saveDetail("animals 1", data: animalData)
+            try store.saveDetail("animals 0", data: nil)
             guard areDropsChanged else { return }
             var writer = ByteWriter()
             writer.write(UInt32(drops.count))

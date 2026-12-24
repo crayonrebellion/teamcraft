@@ -112,6 +112,10 @@ public final class GameClient: BlockSource {
     private var blockChanges: [BlockChange] = []
     /// The items in the hands of the players.
     public private(set) var held: [UInt16: Item] = [:]
+    /// The players who ride, with the numbers of their horses.
+    public private(set) var riders: [UInt16: UInt32] = [:]
+    public var horse: UInt32? { riders[number] }
+    private var creativeItem: Item?
     public private(set) var chest: (position: BlockPosition, satchel: Satchel)?
     public private(set) var entities: [UInt32: RemoteEntity] = [:]
     /// The reason why the player has no health, or nil.
@@ -215,6 +219,7 @@ public final class GameClient: BlockSource {
         case .effects(let new): effects = new.mapValues { time + Double($0) }
         case .world(let weather, let isLightBack, let seed): (self.weather, self.isLightBack, self.seed) = (weather, isLightBack, seed)
         case .held(let items): held = items
+        case .riders(let new): riders = new
         case .fainted(let reason):
             faintReason = reason
             chest = nil
@@ -318,6 +323,16 @@ public final class GameClient: BlockSource {
     public func openChest(at position: BlockPosition) { send(.openChest(position)) }
     public func attack(_ id: UInt32) { send(.attack(id)) }
     public func touch(_ id: UInt32) { send(.touch(id)) }
+    public func changeBreed(_ id: UInt32) { send(.changeBreed(id)) }
+    public func dismount() { send(.dismount) }
+
+    /// Tells the host about the selected item in a creative world.
+    public func hold(_ item: Item?) {
+        guard isCreative, item != creativeItem else { return }
+        creativeItem = item
+        send(.hold(item))
+    }
+
     public func fish(at position: BlockPosition) { send(.fish(position)) }
     public func use(_ position: BlockPosition) { send(.use(position)) }
     public func engrave(slot: Int, rune: Rune) { send(.engrave(slot: UInt8(clamping: slot), rune: rune)) }

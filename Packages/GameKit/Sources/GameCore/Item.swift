@@ -13,6 +13,7 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case grainSeed, grain, loaf, wool, egg, omelet, berryTart, fishingRod, glimmerfin, grilledFin
     case wellHeart, tidePearl, tideScale, vial
     case mendingDraught, swiftDraught, leapDraught, nightDraught, shellDraught, tideDraught
+    case apple, bone, milk
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -93,6 +94,8 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
     public var food: Float? {
         switch thing {
         case .berries: 3
+        case .apple: 4
+        case .milk: 6
         case .capSlice: 1
         case .roastedCap: 7
         case .loaf: 7
@@ -169,6 +172,8 @@ public enum Mining {
         if broken.kind == .grainCrop, broken.state >= Farming.ripeStage {
             return [ItemStack(.thing(.grain), random < 0.5 ? 2 : 3), ItemStack(.thing(.grainSeed), random < 0.4 ? 2 : 1)]
         }
+        // A green apple is not ready.
+        if broken.kind == .hangingApple, broken.state != 0 { return [] }
         // The lower half of a door gives the item.
         if broken.kind.isDoor, broken.state & DoorState.upper != 0 { return [] }
         if broken.kind.form?.form == .slab, broken.state == 2 {
@@ -192,6 +197,7 @@ public enum Mining {
         case .air, .water, .rootstone, .glass, .ice, .thornbush, .pusherHead, .gloomNest: return []
         case .sparkLampLit: return [ItemStack(.block(.sparkLamp))]
         case .stone: return [ItemStack(.block(.rubble))]
+        case .hangingApple: return [ItemStack(.thing(.apple))]
         case .dimLantern: return [ItemStack(.block(.lantern))]
         case .turf, .snowTurf, .tilledSoil: return [ItemStack(.block(.soil))]
         case .clay: return some(.clayLump, 3, 4)
@@ -202,6 +208,8 @@ public enum Mining {
         case .starglassOre: return some(.starglass, 1, 2)
         case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.78 ? [ItemStack(.thing(.grainSeed))] : []
         case .grainCrop: return [ItemStack(.thing(.grainSeed))]
+        // Old bones are in the gravel.
+        case .gravel: return random < 0.2 ? [ItemStack(.thing(.bone))] : [ItemStack(.block(.gravel))]
         case .berryBush: return some(.berries, 2, 4)
         default: return [ItemStack(.block(kind))]
         }

@@ -106,6 +106,15 @@ public enum HeldItem {
             if BlockDefinition.of(block).shape == .plant { return [([0, 0.12, 0], [0.02, 0.16, 0.02], color * 0.7, 0), ([0, 0.24, 0], [0.09, 0.08, 0.09], color, glow)] }
             return [([0, 0.10, 0], [0.13, 0.13, 0.13], color, glow)]
         }
+        if item == .thing(.stick) { return [([0, 0.16, 0], [0.028, 0.30, 0.028], wood, 0)] }
+        if item == .thing(.bone) {
+            var boxes: [(center: SIMD3<Float>, half: SIMD3<Float>, color: SIMD3<Float>, glow: Float)] = [([0, 0.14, 0], [0.032, 0.17, 0.032], color, 0)]
+            for y in [Float(-0.03), 0.31] { for z in [Float(-0.045), 0.045] { boxes.append(([0, y, z], [0.036, 0.036, 0.036], color, 0)) } }
+            return boxes
+        }
+        if item == .thing(.apple) {
+            return [([0, 0.09, 0], [0.09, 0.085, 0.09], color, 0), ([0, 0.20, 0], [0.013, 0.035, 0.013], wood, 0), ([0.04, 0.21, 0], [0.035, 0.012, 0.022], Shape.color(0x6FAE4F), 0)]
+        }
         guard let tool = item.tool, item != .thing(.shears) else {
             return [([0, 0.10, 0], [0.09, 0.11, 0.03], color, item.effect == nil ? 0 : 0.4), ([0, 0.23, 0], [0.04, 0.03, 0.025], color * 0.6, 0)]
         }

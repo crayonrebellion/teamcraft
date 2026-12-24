@@ -12,7 +12,7 @@ public struct Surface: Sendable, Equatable {
 /// Makes the terrain. The same seed always gives the same world.
 public struct TerrainGenerator: Sendable {
     /// Increase this number when a change gives different terrain.
-    public static let version = 2
+    public static let version = 3
 
     public let seed: UInt32
     let land, hills, peaks, river, warmth, moisture, openings, caveA, caveB, cavern: Noise
@@ -64,7 +64,7 @@ public struct TerrainGenerator: Sendable {
     }
 
     /// True where a cave can break through the ground.
-    private func allowsOpening(x: Int32, z: Int32) -> Bool {
+    func allowsOpening(x: Int32, z: Int32) -> Bool {
         openings.sample(Float(x) / 90, 0.5, Float(z) / 90) > 0.28
     }
 
@@ -77,13 +77,14 @@ public struct TerrainGenerator: Sendable {
         for z in 0..<Int32(32) {
             for x in 0..<Int32(32) { surfaces.append(surface(x: baseX + x, z: baseZ + z)) }
         }
+        let villages = villages(near: position)
         blocks.withUnsafeMutableBufferPointer { buffer in
             placeGround(in: buffer, surfaces: surfaces, baseX: baseX, baseZ: baseZ)
             placeOres(in: buffer, position: position)
             carveCaves(in: buffer, surfaces: surfaces, baseX: baseX, baseZ: baseZ)
             placePlants(in: buffer, surfaces: surfaces, baseX: baseX, baseZ: baseZ)
-            placeTrees(in: buffer, baseX: baseX, baseZ: baseZ)
-            placeBuildings(in: buffer, position: position)
+            placeTrees(in: buffer, baseX: baseX, baseZ: baseZ, villages: villages)
+            placeBuildings(in: buffer, position: position, surfaces: surfaces, villages: villages)
         }
         return Column(position: position, blocks: blocks)
     }
@@ -258,7 +259,7 @@ public struct TerrainGenerator: Sendable {
 
     /// Each square of 6 x 6 blocks can hold one tree. The search includes squares
     /// near the edge, so a tree continues correctly into the next column.
-    private func placeTrees(in buffer: Buffer, baseX: Int32, baseZ: Int32) {
+    private func placeTrees(in buffer: Buffer, baseX: Int32, baseZ: Int32, villages: [Village]) {
         let margin: Int32 = 4, cell: Int32 = 6
         func floorDivide(_ a: Int32, _ b: Int32) -> Int32 { a >= 0 ? a / b : -((-a + b - 1) / b) }
         let xs = floorDivide(baseX - margin, cell)...floorDivide(baseX + 31 + margin, cell)
@@ -267,6 +268,7 @@ public struct TerrainGenerator: Sendable {
             for cx in xs {
                 let random = PositionHash.value(cx, 29, cz, seed)
                 let x = cx * cell + 1 + Int32(random & 3), z = cz * cell + 1 + Int32((random >> 2) & 3)
+                if villages.contains(where: { $0.isInside(x: x, z: z) }) { continue }
                 let ground = surface(x: x, z: z)
                 let density: Float = switch ground.biome {
                 case .meadow: 0.05

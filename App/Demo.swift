@@ -6,6 +6,7 @@ import SwiftUI
 /// A self-test that runs only with special launch arguments. It uses a temporary world.
 ///   --demo-host <folder> --port <number>
 ///   --demo-join <folder> --port <number>
+/// The host can also have "--mode survival", "--tour yes", or "--friends yes".
 enum Demo {
     private static func value(_ name: String) -> String? {
         let arguments = CommandLine.arguments
@@ -45,16 +46,17 @@ enum Demo {
                     window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)
                     """.write(
                     to: folder.appending(path: "\(playerID).txt"), atomically: true, encoding: .utf8)
-                return NSApp.terminate(nil)
+                return quit()
             }
             report.append("window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)")
-            if let host = session.hosting?.host, !session.isCreative {
+            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil {
                 let gifts: [(Item, UInt16)] = [(.thing(.copperPick), 1), (.block(.lantern), 6), (.thing(.berries), 9), (.block(.amberPlanks), 32),
                                                (.thing(.cord), 4), (.thing(.stick), 12), (.thing(.copperBar), 7), (.thing(.starglass), 3)]
                 for (item, count) in gifts { await host.give(ItemStack(item, count), to: session.client.number) }
                 await host.edit(Block(.workbench), at: BlockPosition(
                     x: Int32(session.body.position.x.rounded(.down)) + 3, y: Int32(session.body.position.y), z: Int32(session.body.position.z.rounded(.down))))
             }
+            if value("--friends") != nil { return await friends(session, folder, report) }
             if value("--tour") != nil { return await tour(session, model, folder, report) }
             // The guest walks away from the host, and then they look at each other.
             session.yaw = 0.4
@@ -97,7 +99,7 @@ enum Demo {
             }
             if isHost { try? await Task.sleep(for: .seconds(4)) }
             try? report.joined(separator: "\n").write(to: folder.appending(path: "\(playerID).txt"), atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
+            quit()
         }
     }
 
@@ -180,8 +182,167 @@ enum Demo {
         report.append("frames each second \(session.framesPerSecond), frame time \(session.averageFrameTime * 1000) ms")
         report.append("chat \(session.client.chat.map(\.text))")
         try? report.joined(separator: "\n").write(to: folder.appending(path: "tour.txt"), atomically: true, encoding: .utf8)
-        NSApp.terminate(nil)
+        quit()
     }
+
+    /// One player visits a village, rides a horse, and tames a wolf. The test uses the same keys and buttons as a player.
+    private static func friends(_ session: GameSession, _ folder: URL, _ first: [String]) async {
+        var report = first
+        guard let host = session.hosting?.host, let seed = session.client.seed else { return }
+        let number = session.client.number, forward: UInt16 = 13, jKey: UInt16 = 38, shift: UInt16 = 56
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func picture(_ name: String) { do { try session.savePicture(to: folder.appending(path: "friends-\(name).png")) } catch { report.append("picture problem \(error)") } }
+        func panel(_ name: String) { do { try savePicture(of: GameOverlay(session: session, leave: {}), to: folder.appending(path: "friends-\(name).png")) } catch { report.append("panel problem \(error)") } }
+        func hold(_ thing: Thing) async {
+            for _ in 0..<20 where !session.bar.contains(where: { $0?.item == .thing(thing) }) { await wait(0.1) }
+            guard let slot = session.bar.firstIndex(where: { $0?.item == .thing(thing) }) else { return report.append("no \(thing) in the bar") }
+            session.selectedSlot = slot
+            await wait(0.2)
+        }
+        func look(at place: SIMD3<Double>) {
+            let offset = place - session.body.eye, flat = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+            session.yaw = Float(atan2(offset.x, -offset.z))
+            session.pitch = Float(atan2(offset.y, flat))
+        }
+        /// Looks at an animal, and presses a mouse button one time.
+        func click(_ id: UInt32, _ button: Int) async {
+            guard let entity = session.client.entities[id] else { return report.append("the animal is not there") }
+            look(at: entity.pose(at: session.now).position + [0, 0.65, 0])
+            await wait(0.1)
+            session.buttonDown(button)
+            await wait(0.15)
+            session.buttonUp(button)
+            await wait(0.45)
+        }
+        func look(_ id: UInt32) -> AnimalLook { AnimalLook(session.client.entities[id]?.state.detail ?? 0) }
+        func distance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { (((a - b) * (a - b)) * [1, 0, 1]).sum().squareRoot() }
+
+        await host.setTime(0.4)
+        for (thing, count) in [(Thing.apple, UInt16(8)), (.bone, 8), (.stick, 2), (.ironBlade, 1)] { await host.give(ItemStack(.thing(thing), count), to: number) }
+        let start = session.body.position
+        guard let village = TerrainGenerator(seed: seed).nearestVillage(x: Int32(start.x), z: Int32(start.z)) else { return report.append("no village") }
+        report.append("village at \(village.center), \(Int(distance(start, SIMD3(Double(village.center.x), 0, Double(village.center.z))))) blocks from the start")
+        let square = SIMD3(Double(village.center.x) + 0.5, Double(village.center.y) + 0.1, Double(village.center.z) + 3.5)
+        await host.movePlayer(number, to: square)
+        await wait(1)
+        for _ in 0..<150 where session.readyPart < 1 { await wait(0.1) }
+        await wait(2)
+        session.yaw = 0.6
+        await wait(0.3)
+        picture("village")
+        panel("bar")
+
+        // The key J opens and closes the map.
+        session.keyDown(jKey)
+        session.keyUp(jKey)
+        report.append("J opens the map: \(session.panel == .map)")
+        await wait(2)
+        report.append("markers \(session.map.markers.map { "\($0.name) \(Int($0.x)) \(Int($0.z))" })")
+        panel("map")
+        session.keyDown(jKey)
+        session.keyUp(jKey)
+        report.append("J closes the map: \(session.panel == .none)")
+
+        // The speed after one press and after two presses.
+        func run(_ presses: Int) async -> Double {
+            await host.movePlayer(number, to: square)
+            await wait(0.4)
+            session.yaw = 0
+            session.pitch = 0
+            for press in 1...presses {
+                session.keyDown(forward)
+                if press < presses {
+                    await wait(0.06)
+                    session.keyUp(forward)
+                    await wait(0.06)
+                }
+            }
+            await wait(0.5)
+            let velocity = session.body.velocity
+            session.keyUp(forward)
+            await wait(0.4)
+            return (velocity.x * velocity.x + velocity.z * velocity.z).squareRoot()
+        }
+        let field = session.body.position
+        for x in Int32(-3)...3 { for z in Int32(-14)...4 { for y in Int32(0)...3 {
+            await host.edit(y == 0 ? Block(.stoneBrick) : .air, at: BlockPosition(x: Int32(field.x.rounded(.down)) + x, y: Int32(field.y) - 1 + y, z: Int32(field.z.rounded(.down)) + z))
+        } } }
+        await wait(0.5)
+        report.append("speed with one press \(await run(1)), with two presses \(await run(2))")
+
+        // The horse.
+        await host.movePlayer(number, to: square)
+        await wait(0.4)
+        let horse = await host.addAnimal(.horse, at: square + [0, 0, -2.5], breed: 3)
+        await wait(0.6)
+        await hold(.apple)
+        var count = 0
+        while !look(horse).isTame, count < 4 {
+            await click(horse, 1)
+            count += 1
+        }
+        report.append("horse is tame after \(count) apples: \(look(horse).isTame)")
+        await click(horse, 1)
+        report.append("the player rides: \(session.client.horse == horse)")
+        session.yaw = 0
+        session.pitch = -0.25
+        await wait(0.4)
+        picture("ride")
+        panel("ride-bar")
+        report.append("speed on the horse with two presses \(await run(2))")
+        report.append("the horse is below the player: \(session.client.entities[horse].map { distance($0.pose(at: session.now).position, session.body.position) } ?? -1)")
+        session.keyDown(shift)
+        await wait(0.1)
+        session.keyUp(shift)
+        await wait(0.5)
+        report.append("the player left the horse: \(session.client.horse == nil)")
+
+        // The wolf.
+        await host.movePlayer(number, to: square)
+        await wait(0.3)
+        let wolf = await host.addAnimal(.wolf, at: square + [0.5, 0, -2])
+        await wait(0.5)
+        await hold(.bone)
+        count = 0
+        while !look(wolf).isTame, count < 4 {
+            await click(wolf, 1)
+            count += 1
+        }
+        report.append("wolf is tame after \(count) bones: \(look(wolf).isTame)")
+        await hold(.stick)
+        var breeds: [UInt8] = []
+        for _ in 0..<9 {
+            await click(wolf, 0)
+            breeds.append(look(wolf).breed)
+        }
+        report.append("looks after the clicks with a stick \(breeds)")
+        if let place = session.client.entities[wolf]?.state.position { look(at: place + [0, 0.5, 0]) }
+        picture("wolf")
+        await click(wolf, 1)
+        report.append("the wolf sits: \(look(wolf).isSitting)")
+        picture("wolf-sits")
+        await click(wolf, 1)
+        await host.setTime(0.9)
+        let creature = await host.spawn(.rattlekin, at: square + [0, 0.2, -8])
+        session.yaw = 0
+        session.pitch = -0.15
+        var seconds = 0.0
+        while session.client.entities[creature] == nil, seconds < 2 { await wait(0.1); seconds += 0.1 }
+        seconds = 0
+        while session.client.entities[creature] != nil, seconds < 20 {
+            await wait(0.1)
+            seconds += 0.1
+            if look(wolf).isFighting, abs(seconds - 1) < 0.05 { picture("wolf-fights") }
+        }
+        report.append("the wolf won after \(seconds) s, health \(session.vitals.health)")
+        report.append("frames each second \(session.framesPerSecond), frame time \(session.averageFrameTime * 1000) ms")
+        report.append("chat \(session.client.chat.map(\.text))")
+        try? report.joined(separator: "\n").write(to: folder.appending(path: "friends.txt"), atomically: true, encoding: .utf8)
+        quit()
+    }
+
+    /// The app must quit outside of a task. The world does not save if the current task blocks the main actor.
+    private static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
     private static func savePicture(of view: some View, to url: URL) throws {
         let host = NSHostingView(rootView: view.preferredColorScheme(.dark)

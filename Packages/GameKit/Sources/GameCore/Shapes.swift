@@ -145,6 +145,10 @@ private enum BoxTable {
             return [panel.turned(to: facing)]
         }
         if block.kind.isFence { return [BlockBox(6, 0, 6, 10, 16, 10)] }
+        if block.kind == .hangingApple {
+            return state == 0 ? [BlockBox(5, 5, 5, 11, 11, 11), BlockBox(7, 11, 7, 9, 16, 9, .dark), BlockBox(9, 11, 7, 12, 12, 9, .metal)]
+                : [BlockBox(6, 9, 6, 10, 13, 10), BlockBox(7, 13, 7, 9, 16, 9, .dark)]
+        }
         if block.kind == .ladder {
             let steps = (0..<4).map { BlockBox(3, UInt8($0) * 4 + 1, 1, 13, UInt8($0) * 4 + 3, 2) }
             return ([BlockBox(2, 0, 0, 4, 16, 3), BlockBox(12, 0, 0, 14, 16, 3)] + steps).map { $0.turned(to: facing) }
@@ -222,6 +226,7 @@ public enum Placement {
         case .ladder: return Int(block.state & 3)
         case .sparkSwitch: return block.state >> 1 == 0 ? 5 : Int(block.state >> 1) - 1
         case .sparkWire, .stepPlate, .notGate, .andGate, .timer: return 5
+        case .hangingApple: return 4
         default:
             let shape = block.definition.shape
             return shape == .plant || shape == .mat || block.kind.isDoor ? 5 : nil

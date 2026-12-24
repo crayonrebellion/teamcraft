@@ -112,8 +112,9 @@ final class Sounds {
                     let sound: Sound = state.kind == .gloomcap ? .gloom : state.kind == .duskwing ? .flutter : .rattle
                     play(sound, session, at: place, volume: 0.6)
                 }
-            case .woolback, .puddleHen, .shellTortoise:
-                if Double.random(in: 0..<1) < time / 22 { play(.animal, session, at: place, volume: 0.45) }
+            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf:
+                let isFighting = state.kind == .wolf && AnimalLook(state.detail).isFighting
+                if Double.random(in: 0..<1) < time / (isFighting ? 1 : 22) { play(Self.voice(state.kind), session, at: place, volume: 0.5) }
             case .spore, .tideRock:
                 if !known.contains(id) { play(state.kind == .spore ? .spore : .rock, session, at: place, volume: 0.7) }
             case .tideWarden:
@@ -149,6 +150,18 @@ final class Sounds {
             play(sound, session, at: place, volume: 0.75)
         } else if old.isAir || old.kind == .water, new.definition.isSolid {
             play(.place, session, at: place, volume: 0.75)
+        }
+    }
+
+    private static func voice(_ kind: EntityKind) -> Sound {
+        switch kind {
+        case .sheep, .woolback: .bleat
+        case .cow: .moo
+        case .pig: .grunt
+        case .bird: .chirp
+        case .horse: .neigh
+        case .wolf: .bark
+        default: .animal
         }
     }
 

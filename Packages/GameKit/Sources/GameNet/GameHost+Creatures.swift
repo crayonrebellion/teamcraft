@@ -263,20 +263,27 @@ extension GameHost {
     }
 
     func attack(_ id: UInt32, _ number: UInt16) {
-        guard let player = players[number], player.vitals.isAlive, var creature = creatures[id],
+        guard let player = players[number], player.vitals.isAlive, let creature = creatures[id],
               stepNumber - player.lastAttack >= 18 else { return }
         let offset = creature.body.position - player.pose.position, distance = length(offset)
         let isWarden = creature.kind == .tideWarden
         guard distance < (isWarden ? 6.5 : 5) else { return }
         players[number]!.lastAttack = stepNumber
-        let damage = player.heldItem?.tool?.damage ?? 1.5
-        if isWarden { damageWarden(&creature, damage, by: number) } else { creature.health -= damage }
-        creature.hurtTime = 0.3
-        if !isWarden { creature.body.velocity += offset / max(distance, 0.5) * [9, 0, 9] + [0, 4.5, 0] }
+        players[number]!.lastHit = (.creature(id), stepNumber)
         if player.heldItem?.tool != nil {
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
             sendSatchel(number)
         }
+        strike(id, player.heldItem?.tool?.damage ?? 1.5, from: player.pose.position, push: 9, by: number)
+    }
+
+    /// Hurts a creature. The player gets the glimmer, also when a wolf bites for the player.
+    func strike(_ id: UInt32, _ damage: Float, from position: SIMD3<Double>, push: Double, by number: UInt16) {
+        guard var creature = creatures[id] else { return }
+        let isWarden = creature.kind == .tideWarden, offset = creature.body.position - position
+        if isWarden { damageWarden(&creature, damage, by: number) } else { creature.health -= damage }
+        creature.hurtTime = 0.3
+        if !isWarden { creature.body.velocity += offset / max(length(offset), 0.5) * [push, 0, push] + [0, push / 2, 0] }
         creatures[id] = creature.health > 0 ? creature : nil
         if creature.health <= 0 {
             if isWarden { finishWarden(creature) } else { addGlimmer(creature.kind.glimmer, to: number) }
@@ -292,6 +299,7 @@ extension GameHost {
               player.vitals.isAlive, stepNumber - player.lastAttack >= 24,
               length(target.pose.position - player.pose.position) < 4.5 else { return }
         players[number]!.lastAttack = stepNumber
+        players[number]!.lastHit = (.player(other), stepNumber)
         hurt(other, (player.heldItem?.tool?.damage ?? 1.5) * 0.6, "\(player.name) won the match.")
     }
 
@@ -330,6 +338,7 @@ extension GameHost {
         case .tideBell: ringBell(number)
         case .chest: openChest(position, number)
         case .dimLantern: setBlock(Block(.lantern), at: position)
+        case .hangingApple: pickApple(at: position, number)
         case .bedroll: rest(at: position, number)
         case .amberDoor, .silverDoor, .needleDoor: toggleDoor(at: position)
         case .sparkSwitch: change(position) { $0 ^ 1 }

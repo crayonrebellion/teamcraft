@@ -18,9 +18,14 @@ enum TextureID: UInt32, CaseIterable {
     case sparkDark, sparkLit, metal, lampDark, lampLit, notGate, andGate, timer, pusherSide, pusherFront, pullerFront
     case reefStone, reefSand, roseCoral, goldCoral, tealCoral, glowKelp, seaFan, mossBrick, wellDry, wellGlow, bell, bellTop
     case gloomNest, pearlLamp, runeTop, runeSide, kettleTop, kettleSide
+    case apple, greenApple
 
     /// The picture for one box of a block.
     static func faces(of block: Block, _ part: BlockBox.Part) -> (top: TextureID, side: TextureID, bottom: TextureID) {
+        if block.kind == .hangingApple {
+            let id: TextureID = part == .main ? (block.state == 0 ? .apple : .greenApple) : part == .dark ? .needleLog : .needleLeaves
+            return (id, id, id)
+        }
         let one: TextureID
         switch part {
         case .main:
@@ -118,6 +123,7 @@ enum TextureID: UInt32, CaseIterable {
         case .pearlLamp: all(.pearlLamp)
         case .runeTable: (.runeTop, .runeSide, .stoneBrick)
         case .kettle: (.kettleTop, .kettleSide, .kettleSide)
+        case .hangingApple: all(.apple)
         default: kind.form.map { faces(of: $0.material) } ?? all(.stone)
         }
     }

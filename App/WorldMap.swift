@@ -9,7 +9,7 @@ import SwiftUI
 @Observable
 final class WorldMap {
     struct Marker: Identifiable, Equatable {
-        enum Kind: Equatable { case me(Float), player, well, bell }
+        enum Kind: Equatable { case me(Float), player, well, bell, village }
         let id: String
         let kind: Kind
         let name: String
@@ -25,6 +25,7 @@ final class WorldMap {
     @ObservationIgnored private var pictures: [ColumnPosition: CGImage] = [:]
     @ObservationIgnored private var nextUpdate = 0.0
     @ObservationIgnored private var well: BlockPosition?
+    @ObservationIgnored private var villages: [BlockPosition] = []
     @ObservationIgnored private var wellCenter: SIMD2<Double>?
     @ObservationIgnored private var hasLoaded = false
     private static let largestCount = 6000
@@ -62,6 +63,10 @@ final class WorldMap {
             new.append(Marker(id: "well", kind: .well, name: "Well to the open sky", color: 0, x: Double(Underglow.well.x), z: Double(Underglow.well.z)))
         } else {
             findWell(near: SIMD2(place.x, place.z), seed: client.seed)
+            // The map shows each village that the player saw, and the nearest village.
+            for (index, village) in villages.enumerated() where index == 0 || pixels[village.column] != nil {
+                new.append(Marker(id: "village \(village.x) \(village.z)", kind: .village, name: "Village", color: 0, x: Double(village.x), z: Double(village.z)))
+            }
             if let well { new.append(Marker(id: "well", kind: .well, name: "Ancient well", color: 0, x: Double(well.x), z: Double(well.z))) }
         }
         new.append(Marker(id: "me", kind: .me(session.yaw), name: "You", color: client.color, x: place.x, z: place.z))
@@ -76,7 +81,10 @@ final class WorldMap {
         }
         wellCenter = place
         Task {
-            well = await Task.detached { TerrainGenerator(seed: seed).nearestWell(x: Int32(place.x), z: Int32(place.y)) }.value
+            (well, villages) = await Task.detached {
+                let generator = TerrainGenerator(seed: seed), x = Int32(place.x), z = Int32(place.y)
+                return (generator.nearestWell(x: x, z: z), generator.villages(around: x, z))
+            }.value
         }
     }
 
@@ -177,6 +185,7 @@ struct MapPanel: View {
             case .me, .player: .explorer(marker.color)
             case .well: Color(hex: 0x56E0CF)
             case .bell: Color(hex: 0xF7D88C)
+            case .village: Color(hex: 0xC8623F)
             }
             var shape = context
             shape.translateBy(x: place.x, y: place.y)
@@ -186,13 +195,25 @@ struct MapPanel: View {
             } else if marker.kind != .player {
                 shape.rotate(by: .degrees(45))
             }
-            let square = Path(CGRect(x: -6, y: -6, width: 12, height: 12))
+            if marker.kind == .village {
+                // A small house: a wall and a roof with two steps.
+                shape.rotate(by: .degrees(-45))
+                shape.fill(Path(CGRect(x: -9, y: -4, width: 18, height: 5)), with: .color(.white))
+                shape.fill(Path(CGRect(x: -5, y: -9, width: 10, height: 5)), with: .color(.white))
+                shape.fill(Path(CGRect(x: -7, y: 1, width: 14, height: 9)), with: .color(.white))
+                shape.fill(Path(CGRect(x: -7, y: -3, width: 14, height: 4)), with: .color(color))
+                shape.fill(Path(CGRect(x: -3, y: -7, width: 6, height: 4)), with: .color(color))
+                shape.fill(Path(CGRect(x: -5, y: 2, width: 10, height: 6)), with: .color(Color(hex: 0xE8B25C)))
+            }
+            let square = marker.kind == .village ? Path() : Path(CGRect(x: -6, y: -6, width: 12, height: 12))
             shape.fill(square, with: .color(color))
             shape.stroke(square, with: .color(.white), lineWidth: 2)
             let distance = Int(((marker.x - me.x) * (marker.x - me.x) + (marker.z - me.z) * (marker.z - me.z)).squareRoot())
-            let text = isOutside || marker.kind == .well || marker.kind == .bell ? "\(marker.name), \(distance) blocks" : marker.name
+            let text = isOutside || [.well, .bell, .village].contains(marker.kind) ? "\(marker.name), \(distance) blocks" : marker.name
             let label = context.resolve(Text(text).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)), area = label.measure(in: size)
-            let center = CGPoint(x: min(max(place.x, area.width / 2 + 6), size.width - area.width / 2 - 6), y: place.y + 17)
+            let center = CGPoint(x: min(max(place.x, area.width / 2 + 6), size.width - area.width / 2 - 6),
+                                 // The label of a village is above it, so a player in the village does not cover it.
+                                 y: place.y + (marker.kind == .village && place.y > 30 ? -20 : 17))
             context.fill(Path(CGRect(x: center.x - area.width / 2 - 4, y: center.y - area.height / 2 - 1, width: area.width + 8, height: area.height + 2)),
                          with: .color(Color.night.opacity(0.75)))
             context.draw(label, at: center)

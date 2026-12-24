@@ -162,12 +162,12 @@ extension TestGame {
 
 @Test func newMessagesKeepTheirData() throws {
     let messages: [HostMessage] = [.glimmer(77), .effects([.leap: 12.5, .tide: 3]), .world(.storm, isLightBack: true, seed: 77),
-                                   .held([3: .thing(.ironBlade), 4: .block(.lantern)])]
+                                   .held([3: .thing(.ironBlade), 4: .block(.lantern)]), .riders([2: 90, 7: 4_000_000])]
     for message in messages {
         let copy = try HostMessage(encoded: message.encoded)
         #expect(copy == message)
     }
-    for message in [ClientMessage.engrave(slot: 4, rune: .lasting), .hitPlayer(9)] { #expect(try ClientMessage(encoded: message.encoded) == message) }
+    for message in [ClientMessage.engrave(slot: 4, rune: .lasting), .hitPlayer(9), .changeBreed(70_000), .dismount, .hold(.thing(.bone)), .hold(nil)] { #expect(try ClientMessage(encoded: message.encoded) == message) }
 }
 
 extension GameHost {

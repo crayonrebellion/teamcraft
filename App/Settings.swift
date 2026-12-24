@@ -35,7 +35,7 @@ enum GameAction: String, CaseIterable, Identifiable {
         case .run: GameKey(code: 59, name: "Control")
         case .inventory: GameKey(code: 14, name: "E")
         case .chat: GameKey(code: 17, name: "T")
-        case .map: GameKey(code: 46, name: "M")
+        case .map: GameKey(code: 38, name: "J")
         case .drop: GameKey(code: 12, name: "Q")
         case .fly: GameKey(code: 3, name: "F")
         }

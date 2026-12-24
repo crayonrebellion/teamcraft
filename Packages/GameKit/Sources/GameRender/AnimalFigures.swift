@@ -2,10 +2,10 @@ import Foundation
 import simd
 
 public enum AnimalFigures {
-    private static func turn(_ angle: Float, _ axis: SIMD3<Float>) -> simd_quatf { simd_quatf(angle: angle, axis: axis) }
+    static func turn(_ angle: Float, _ axis: SIMD3<Float>) -> simd_quatf { simd_quatf(angle: angle, axis: axis) }
 
     /// Makes a figure smaller for a young animal.
-    private static func scaled(_ figure: ShapeBuilder, isYoung: Bool) -> [Shape] {
+    static func scaled(_ figure: ShapeBuilder, isYoung: Bool) -> [Shape] {
         guard isYoung else { return figure.shapes }
         return figure.shapes.map { shape in
             var small = shape
@@ -15,7 +15,7 @@ public enum AnimalFigures {
         }
     }
 
-    private static func addHappySparks(_ figure: inout ShapeBuilder, height: Float, seconds: Float) {
+    static func addHappySparks(_ figure: inout ShapeBuilder, height: Float, seconds: Float) {
         for index in 0..<3 {
             let t = (seconds * 0.6 + Float(index) / 3).truncatingRemainder(dividingBy: 1), a = Float(index) * 2.1 + seconds
             figure.add([cos(a) * 0.3, height + t * 0.6, sin(a) * 0.3], SIMD3(repeating: 0.05 * (1 - t)),

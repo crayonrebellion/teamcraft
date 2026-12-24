@@ -31,7 +31,13 @@ struct GameOverlay: View {
                         HStack(alignment: .top) {
                             GuideCard(guide: session.guide)
                             Spacer()
-                            if !session.isCreative { MagicStatus(session: session) }
+                            VStack(alignment: .trailing, spacing: 8) {
+                                Text("\(Text(Settings.shared.name(.map)).bold().foregroundStyle(Color.amber))  Map")
+                                    .font(.callout).foregroundStyle(Color.mist)
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .background(Color.night.opacity(0.75), in: .rect(cornerRadius: 3))
+                                if !session.isCreative { MagicStatus(session: session) }
+                            }
                         }
                         if let strength = session.wardenStrength { WardenBar(strength: strength) }
                     }
@@ -103,6 +109,12 @@ private struct BlockBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if session.isRiding {
+                Text("Press \(Settings.shared.name(.sneak)) to leave the horse")
+                    .font(.callout.bold()).foregroundStyle(Color.amber)
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(Color.night.opacity(0.72), in: .rect(cornerRadius: 3))
+            }
             Text(session.bar[session.selectedSlot]?.title ?? " ")
                 .font(.system(.callout, weight: .semibold))
                 .foregroundStyle(.white)
@@ -195,7 +207,7 @@ private struct PausePanel: View {
                     row("\(keys.name(.forward)) \(keys.name(.left)) \(keys.name(.back)) \(keys.name(.right))", "Move")
                     row(keys.name(.jump), "Jump or rise")
                     row(keys.name(.sneak), "Sneak or sink")
-                    row(keys.name(.run), "Run")
+                    row("\(keys.name(.run)), or \(keys.name(.forward)) two times", "Run")
                     if session.isCreative { row("\(keys.name(.fly)), or \(keys.name(.jump)) two times", "Fly") }
                     row("Left button", "Dig or attack")
                     row("Right button", "Build or use")
@@ -229,16 +241,18 @@ private struct BlockPanel: View {
     let session: GameSession
     @State private var search = ""
 
-    private var kinds: [BlockKind] {
-        BlockDefinition.all.filter { block in
-            block.isBreakable && block.kind.usualKind == block.kind && (search.isEmpty || block.name.localizedCaseInsensitiveContains(search))
-        }.map(\.kind)
+    /// The items that are useful in a creative world. Most of them are for animals.
+    private static let things: [Thing] = [.apple, .bone, .stick, .grain, .grainSeed, .berries, .shears]
+
+    private var items: [Item] {
+        let blocks = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map { Item.block($0.kind) }
+        return (Self.things.map { .thing($0) } + blocks).filter { search.isEmpty || ItemStack($0).title.localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Blocks").font(.system(.title, weight: .bold))
+                Text("Blocks and items").font(.system(.title, weight: .bold))
                 Spacer()
                 TextField("Search", text: $search).textFieldStyle(.plain)
                     .padding(.horizontal, 14).padding(.vertical, 8)
@@ -246,14 +260,14 @@ private struct BlockPanel: View {
             }
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(kinds, id: \.self) { kind in
+                    ForEach(items, id: \.self) { item in
                         Button {
-                            session.pick(kind)
+                            session.choose(item)
                             session.panel = .none
                         } label: {
                             VStack(spacing: 3) {
-                                BlockPicture(kind: kind).frame(height: 46)
-                                Text(BlockDefinition.of(kind).name).font(.caption2).lineLimit(2, reservesSpace: true)
+                                ItemPicture(item: item).frame(height: 46)
+                                Text(ItemStack(item).title).font(.caption2).lineLimit(2, reservesSpace: true)
                                     .multilineTextAlignment(.center)
                             }
                             .padding(6)

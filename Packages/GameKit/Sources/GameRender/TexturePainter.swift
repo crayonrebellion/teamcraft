@@ -334,6 +334,13 @@ struct TexturePainter {
         case .needleRings: rings(0x4C3936, 0xB58A6A, 0x89624B)
         case .needleLeaves: leaves(0x34544F, [0x47705F, 0x587F6A, 0x3D6359, 0x6E9478], shape: 0.3)
         case .needlePlanks: planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
+        case .apple:
+            fill(0xD8322F)
+            dabs(26, [0xE8504A, 0xB9242A], width: 6...14, strength: 0.7)
+            square(12, 12, 24, 24, 0xFF9A8A)
+        case .greenApple:
+            fill(0x8FBF4A)
+            dabs(26, [0xA8D25E, 0x76A63C], width: 6...14, strength: 0.7)
         case .coalOre: seam([0x25262E, 0x565A68], glow: false)
         case .copperOre: seam([0xD07A48, 0xF3B27C], glow: false)
         case .ironOre: seam([0xC9B3A0, 0xF1E4D4], glow: false)

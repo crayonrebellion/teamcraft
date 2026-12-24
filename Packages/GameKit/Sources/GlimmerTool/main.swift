@@ -75,6 +75,10 @@ func snapshot() throws {
     if option("place") == "reef" { (x, z) = (Double(Underglow.center.x), 0) }
     if option("place") == "arena" { (x, z) = (Double(Underglow.bell.x), Double(Underglow.bell.z) + 14) }
     if option("place") == "well", let well = generator.nearestWell(x: 0, z: 0) { (x, z) = (Double(well.x), Double(well.z) + 9) }
+    if option("place") == "village", let village = generator.nearestVillage(x: Int32(number("near-x", 0)), z: Int32(number("near-z", 0))) {
+        (x, z) = (Double(village.center.x) + number("dx", 0), Double(village.center.z) + number("dz", 30))
+        print("village \(village.center), \(village.plots.map { "\($0.kind) \($0.place)" })")
+    }
     if x.isNaN || z.isNaN {
         let spawn = generator.spawnPoint()
         (x, z) = (Double(spawn.x), Double(spawn.z))
@@ -162,6 +166,36 @@ func snapshot() throws {
             }
         }
     }
+    if option("animals") == "yes" {
+        // Two rows of animals in front of the camera. The back row has the large animals.
+        let forward = SIMD3<Double>(Double(sin(camera.yaw)), 0, -Double(cos(camera.yaw))), right = SIMD3<Double>(-forward.z, 0, forward.x)
+        let light = SIMD4<Float>(1, 0, 0, 0), number = UInt8(option("breed") ?? "") ?? 0
+        func show(_ kind: AnimalKind, _ look: AnimalLook, _ far: Double, _ side: Double, turn: Float = 0.8, speed: Float = 0, rise: Double = 0) -> SIMD3<Double> {
+            var p = camera.position + forward * far + right * side
+            p.y = Double(generator.surface(x: Int32(p.x.rounded(.down)), z: Int32(p.z.rounded(.down))).height) + rise
+            shapes += AnimalFigures.shapes(kind, look: look, position: p, yaw: camera.yaw + .pi + turn, seconds: 1.3, speed: speed, light: light)
+            return p
+        }
+        if option("wolves") == "yes" {
+            for i in 0..<8 {
+                _ = show(.wolf, AnimalLook(isTame: i > 0, isSitting: i == 3 || i == 6, isFighting: i == 2, breed: UInt8(i), ownerColor: UInt8(i)),
+                         i < 4 ? 3.2 : 4.8, (Double(i % 4) - 1.5) * (i < 4 ? 1.15 : 1.5))
+            }
+        } else {
+            _ = show(.cow, AnimalLook(breed: number), 7, -4)
+            _ = show(.horse, AnimalLook(breed: number), 7, -1.4)
+            let seat = show(.horse, AnimalLook(isTame: true, breed: number + 1, ownerColor: 1), 7, 1.6, speed: 4)
+            shapes += Explorer.shapes(position: seat + [0, AnimalFigures.seatHeight, 0], yaw: camera.yaw + .pi + 0.8, pitch: 0, color: 1, walk: 0, speed: 0,
+                                      isSneaking: false, isRiding: true, seconds: 1, light: light)
+            _ = show(.cow, AnimalLook(breed: number + 1), 7, 4.2)
+            _ = show(.sheep, AnimalLook(breed: number), 4.4, -2.4)
+            _ = show(.sheep, AnimalLook(isBare: true, breed: number + 1), 4.4, -1.1)
+            _ = show(.pig, AnimalLook(breed: number), 4.2, 0.1)
+            _ = show(.bird, AnimalLook(breed: number), 3, 0.9)
+            _ = show(.bird, AnimalLook(isFlying: true, breed: number + 1), 3.4, 1.6, rise: 1.2)
+            _ = show(.wolf, AnimalLook(isTame: true, isSitting: true, breed: number, ownerColor: 2), 4.2, 2.4)
+        }
+    }
     if option("place") == "arena" {
         let bell = SIMD3(Double(Underglow.bell.x) + 0.5, 60, Double(Underglow.bell.z)), light = SIMD4<Float>(1, 0, 0, 0)
         for i in 0..<4 { shapes += ReefFigures.warden(position: bell + [Double(i) * 5 - 7.5, 0, -2], yaw: .pi, seconds: 1, speed: 1, action: i, isHurt: false, light: light) }
@@ -181,35 +215,77 @@ func snapshot() throws {
     print("quads \(renderer.statistics.quads), draws \(renderer.statistics.drawCalls), GPU \(gpu * 1000) ms")
 }
 
-/// Draws the icon of the app: a lantern block on a dark sky with square stars.
+/// Draws the icon of the app: a floating island from blocks with a large lantern. All parts are square pixels.
 func icon() throws {
-    let size = 1024.0, url = URL(fileURLWithPath: option("out") ?? "icon.png")
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB), let lantern = BlockIcon.image(for: .lantern, size: 640), let turf = BlockIcon.image(for: .turf, size: 640),
+    let url = URL(fileURLWithPath: option("out") ?? "icon.png"), count = 32, cell = 824.0 / 32
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
           let context = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
           let target = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { throw RenderError.resourceFailed("icon") }
-    func color(_ hex: Int, _ alpha: Double = 1) -> CGColor {
-        CGColor(srgbRed: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: alpha)
+    var pixels = [UInt32](repeating: 0, count: count * count)
+    func set(_ x: Int, _ y: Int, _ color: UInt32) { if x >= 0, x < count, y >= 0, y < count { pixels[x + y * count] = color } }
+    func fill(_ x: ClosedRange<Int>, _ y: ClosedRange<Int>, _ color: UInt32) { for py in y { for px in x { set(px, py, color) } } }
+    func mix(_ a: UInt32, _ b: UInt32, _ part: Double) -> UInt32 {
+        [16, 8, 0].reduce(UInt32(0)) { $0 | UInt32(Double(a >> $1 & 255) * (1 - part) + Double(b >> $1 & 255) * part) << UInt32($1) }
     }
+
+    // The sky is dark at the top, and warm light from the lantern makes square rings.
+    let sky: [UInt32] = [0x0E2A3C, 0x123748, 0x174757, 0x1E5A66, 0x276E75, 0x338484, 0x439A92, 0x58AE9F]
+    for y in 0..<count {
+        for x in 0..<count {
+            let far = max(abs(Double(x) - 15.5), abs(Double(y) - 12.5)), glow = far < 9 ? 0.52 : far < 11 ? 0.32 : far < 13 ? 0.15 : 0
+            set(x, y, mix(sky[y / 4], 0xF7B94E, glow))
+        }
+    }
+    for (x, y) in [(3, 5), (27, 3), (6, 2), (29, 9), (2, 13), (24, 6)] { set(x, y, 0xD8FFF4) }
+
+    // The island: grass on top, soil and stone below, and crystals in the stone.
+    let rows: [(y: Int, low: Int, high: Int)] = [(20, 3, 28), (21, 2, 29), (22, 3, 28), (23, 3, 28), (24, 4, 27), (25, 5, 26), (26, 6, 25), (27, 8, 23), (28, 10, 21), (29, 12, 19)]
+    for row in rows {
+        for x in row.low...row.high {
+            let random = PositionHash.value(Int32(x), Int32(row.y), 5, 11) % 5
+            let grass: [UInt32] = [0x9CCB4F, 0x8FC046, 0xA9D65C, 0x86B53F, 0x9CCB4F], soil: [UInt32] = [0x7A4B3A, 0x6C4133, 0x885644, 0x7A4B3A, 0x6C4133]
+            let stone: [UInt32] = [0x5B6470, 0x4F5763, 0x68727F, 0x5B6470, 0x4F5763]
+            set(x, row.y, (row.y < 22 ? grass : row.y < 25 ? soil : stone)[Int(random)])
+        }
+    }
+    for x in [3, 4, 8, 12, 13, 18, 22, 23, 27, 28] { set(x, 22, 0x7DAA3A) }
+    for (x, y) in [(9, 26), (10, 26), (10, 27), (19, 27), (20, 27), (20, 26), (15, 28), (14, 28)] { set(x, y, 0x6FF0DF) }
+    for (x, y) in [(9, 25), (21, 26), (15, 27)] { set(x, y, 0xD0FFF7) }
+
+    // A small tree with apples, and flowers.
+    fill(5...6, 15...19, 0x4A2D27)
+    fill(2...9, 10...14, 0xD08A3A)
+    fill(3...8, 8...9, 0xE3A24A)
+    fill(2...9, 14...14, 0xA9682B)
+    for (x, y) in [(3, 11), (7, 10), (5, 13), (8, 12), (4, 9)] { set(x, y, 0xF2BE66) }
+    for (x, y) in [(3, 13), (8, 14), (6, 11)] { set(x, y, 0xD8322F) }
+    for (x, y, color) in [(25, 19, UInt32(0xF6D24F)), (28, 19, 0x5B8BE8), (23, 19, 0xE76F9B)] { set(x, y, color) }
+
+    // The lantern.
+    fill(14...17, 4...4, 0x232A33)
+    set(13, 5, 0x232A33); set(18, 5, 0x232A33); set(13, 6, 0x232A33); set(18, 6, 0x232A33)
+    fill(11...20, 7...8, 0x232A33)
+    fill(12...19, 7...7, 0x3E4957)
+    fill(11...20, 9...17, 0x232A33)
+    fill(12...19, 9...17, 0xF7B23C)
+    fill(13...18, 10...16, 0xFFD36B)
+    fill(14...17, 11...15, 0xFFF0B8)
+    fill(15...16, 12...14, 0xFFFFFF)
+    for y in 9...17 { for x in [11, 20] { set(x, y, 0x3E4957) } }
+    fill(10...21, 18...19, 0x232A33)
+    fill(11...20, 18...18, 0x3E4957)
+
     context.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil))
     context.clip()
-    for (row, hex) in [0x2A7C7C, 0x23696E, 0x1C5660, 0x164552, 0x113544, 0x0D2836, 0x0A1E2A, 0x081722].enumerated() {
-        context.setFillColor(color(hex))
-        context.fill(CGRect(x: 0, y: 100 + Double(row) * 103, width: size, height: 104))
+    context.setShouldAntialias(false)
+    for y in 0..<count {
+        for x in 0..<count {
+            let color = pixels[x + y * count]
+            context.setFillColor(CGColor(srgbRed: Double(color >> 16 & 255) / 255, green: Double(color >> 8 & 255) / 255, blue: Double(color & 255) / 255, alpha: 1))
+            context.fill(CGRect(x: 100 + Double(x) * cell, y: 924 - Double(y + 1) * cell, width: cell + 0.5, height: cell + 0.5))
+        }
     }
-    for i in 0..<16 {
-        let random = PositionHash.value(Int32(i), 3, 8, 21), side = Double(10 + (random % 3) * 6)
-        context.setFillColor(color(i % 3 == 0 ? 0x8CF5E6 : 0xF7E3B0, 0.8))
-        context.fill(CGRect(x: 130 + Double((random >> 4) % 740), y: 560 + Double((random >> 14) % 330), width: side, height: side))
-    }
-    // Square rings make the glow around the lantern.
-    for (i, half) in [360.0, 300, 240].enumerated() {
-        context.setFillColor(color(0xF2B04A, 0.10 + Double(i) * 0.05))
-        context.fill(CGRect(x: 512 - half, y: 560 - half, width: half * 2, height: half * 2))
-    }
-    context.interpolationQuality = .none
-    for (x, y) in [(512.0, 330.0), (270, 210), (754, 210), (512, 90)] { context.draw(turf, in: CGRect(x: x - 275, y: y - 275, width: 550, height: 550)) }
-    context.draw(lantern, in: CGRect(x: 512 - 235, y: 375, width: 470, height: 470))
     guard let image = context.makeImage() else { throw RenderError.resourceFailed("icon") }
     CGImageDestinationAddImage(target, image, nil)
     guard CGImageDestinationFinalize(target) else { throw RenderError.resourceFailed("icon") }

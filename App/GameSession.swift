@@ -44,7 +44,9 @@ final class GameSession {
     /// The strength of the Tide Warden from 0 to 1, or nil when it sleeps.
     private(set) var wardenStrength: Double?
     var panel = Panel.none { didSet { panelChanged() } }
-    var slots: [BlockKind] = [.stoneBrick, .clayBrick, .amberPlanks, .silverPlanks, .glass, .lantern, .amberLog, .turf]
+    /// The bar of a creative world.
+    var slots: [Item] = [BlockKind.stoneBrick, .clayBrick, .amberPlanks, .silverPlanks, .glass, .lantern, .amberLog, .turf].map { .block($0) }
+    private(set) var isRiding = false
     var selectedSlot = 0 { didSet { client.select(slot: selectedSlot) } }
     let guide = Guide()
     let map = WorldMap()
@@ -79,6 +81,11 @@ final class GameSession {
     @ObservationIgnored private var digProgress: Float = 0
     @ObservationIgnored private var nextStationCheck = 0.0
     @ObservationIgnored private var lastJump = 0.0
+    @ObservationIgnored private var lastForward = -1.0
+    /// The player pressed forward two times, and runs until the key is up.
+    @ObservationIgnored private var isDashing = false
+    @ObservationIgnored private var feet = SIMD3<Double>.zero
+    @ObservationIgnored private var viewWidth = 0.0
     @ObservationIgnored private var scrollTotal = 0.0
     @ObservationIgnored private var isPlaced = false
     /// The time of the last update, and the time of the last picture.
@@ -145,17 +152,27 @@ final class GameSession {
         case .map where panel == .none: panel = .map
         case .map where panel == .map: closePanel()
         case .chat where panel == .none: panel = .chat
-        case .fly where panel == .none: if client.isCreative { body.isFlying.toggle() }
+        case .fly where panel == .none: if client.isCreative, client.horse == nil { body.isFlying.toggle() }
         case .drop where panel == .none: if !isCreative { client.dropItem(slot: selectedSlot, count: 1) }
         case .jump where panel == .none:
-            if client.isCreative, now - lastJump < 0.28 { body.isFlying.toggle() }
+            if client.isCreative, client.horse == nil, now - lastJump < 0.28 { body.isFlying.toggle() }
             lastJump = now
+            actions.insert(action)
+        case .forward where panel == .none:
+            if now - lastForward < 0.32 { isDashing = true }
+            lastForward = now
+            actions.insert(action)
+        case .sneak where panel == .none:
+            if client.horse != nil { client.dismount() }
             actions.insert(action)
         default: if panel == .none { actions.insert(action) }
         }
     }
 
-    func release(_ action: GameAction) { actions.remove(action) }
+    func release(_ action: GameAction) {
+        actions.remove(action)
+        if action == .forward { isDashing = false }
+    }
 
     func changeSlot(_ steps: Int) { selectedSlot = ((selectedSlot + steps) % slots.count + slots.count) % slots.count }
 
@@ -187,7 +204,7 @@ final class GameSession {
 
     /// The items in the bar. A creative world has all blocks without a limit.
     var bar: [ItemStack?] {
-        isCreative ? slots.map { ItemStack(.block($0)) } : Array(satchel.slots.prefix(Satchel.barCount))
+        isCreative ? slots.map { ItemStack($0) } : Array(satchel.slots.prefix(Satchel.barCount))
     }
 
     func closePanel() {
@@ -202,6 +219,7 @@ final class GameSession {
 
     private func panelChanged() {
         actions = []
+        isDashing = false
         buttons = []
         padMove = .zero
         if panel == .none { view?.captureMouse() } else { view?.releaseMouse() }
@@ -228,8 +246,8 @@ final class GameSession {
         input.forward = min(max((actions.contains(.forward) ? 1 : 0) - (actions.contains(.back) ? 1 : 0) + padMove.y, -1), 1)
         input.side = min(max((actions.contains(.right) ? 1 : 0) - (actions.contains(.left) ? 1 : 0) + padMove.x, -1), 1)
         input.jump = actions.contains(.jump)
-        input.sneak = actions.contains(.sneak)
-        input.sprint = actions.contains(.run)
+        input.sneak = actions.contains(.sneak) && client.horse == nil
+        input.sprint = actions.contains(.run) || (isDashing && input.forward > 0)
         return input
     }
 
@@ -285,16 +303,25 @@ final class GameSession {
             renderer.viewDistance = Float(viewColumns * 32)
             client.setViewDistance(UInt8(viewColumns))
         }
-        body.speedFactor = isActive(.swift) ? 1.4 : 1
-        body.jumpFactor = isActive(.leap) ? 1.35 : 1
+        let rides = client.horse != nil
+        body.speedFactor = (isActive(.swift) ? 1.4 : 1) * (rides ? 1.9 : 1)
+        body.jumpFactor = (isActive(.leap) ? 1.35 : 1) * (rides ? 1.3 : 1)
+        body.extraHeight = rides ? AnimalFigures.seatHeight : 0
+        if rides { body.isFlying = false }
+        if isRiding != rides { isRiding = rides }
+        client.hold(isCreative ? bar[selectedSlot]?.item : nil)
         moveBody(time)
         updateMeshes()
 
         let blend = physicsTime * 60
-        let feet = previousPosition + (body.position - previousPosition) * blend
+        feet = previousPosition + (body.position - previousPosition) * blend
         eyeDrop *= exp(-time * 14)
         let sneak = input.sneak && !body.isFlying ? 0.18 : 0
-        let camera = Camera(position: feet + [0, PlayerBody.eyeHeight - sneak - eyeDrop, 0], yaw: yaw, pitch: pitch)
+        // The view becomes a small amount wider when the player runs.
+        let runs = input.sprint && input.forward > 0 && state == .playing
+        viewWidth += ((runs ? 1 : 0) - viewWidth) * min(time * 8, 1)
+        let camera = Camera(position: feet + [0, PlayerBody.eyeHeight + body.extraHeight - sneak - eyeDrop, 0], yaw: yaw, pitch: pitch,
+                            fieldOfView: Float(70 + viewWidth * 7) * .pi / 180)
         let hit = state == .playing ? client.firstBlock(from: camera.position, direction: direction, reach: 6) : nil
         act(on: hit, now)
         updateScreen(camera, now, aspect: aspect)
@@ -428,6 +455,19 @@ final class GameSession {
             }
             return
         }
+        // A stick changes the look of a tame wolf.
+        if bar[selectedSlot]?.item == .thing(.stick), let wolf = creature([.wolf], before: hit?.distance ?? 4.5, now) {
+            digging = nil
+            digProgress = 0
+            if now >= nextAction {
+                nextAction = now + 0.4
+                buttons = []
+                swing(isAttack: false)
+                client.changeBreed(wolf)
+                sounds.play(.rune, self, volume: 0.35)
+            }
+            return
+        }
         if let other = player(before: hit?.distance ?? 4, now) {
             digging = nil
             digProgress = 0
@@ -479,7 +519,7 @@ final class GameSession {
     private func creature(_ kinds: Set<EntityKind>, before limit: Double, _ now: Double) -> UInt32? {
         let eye = body.eye, line = direction
         var best: (id: UInt32, distance: Double)?
-        for (id, entity) in client.entities where kinds.contains(entity.state.kind) {
+        for (id, entity) in client.entities where kinds.contains(entity.state.kind) && id != client.horse {
             let isWarden = entity.state.kind == .tideWarden, reach = isWarden ? 6.0 : 4.5, width = isWarden ? 1.7 : 0.65
             var offset = entity.pose(at: now).position - eye
             // The line can hit the Tide Warden at each height of its body.
@@ -492,11 +532,22 @@ final class GameSession {
         return best?.id
     }
 
+    func isNear(_ place: SIMD3<Double>, _ distance: Double) -> Bool {
+        let offset = place - body.position
+        return (offset * offset).sum() < distance * distance
+    }
+
     private func useOrPlace(_ hit: BlockHit?) {
         let held = bar[selectedSlot]
         let isSneaking = actions.contains(.sneak)
-        if let animal = creature([.woolback, .puddleHen, .shellTortoise], before: hit?.distance ?? 4.5, lastFrame), held != nil {
-            return client.touch(animal)
+        if let animal = creature(Set(Self.animals.keys), before: hit?.distance ?? 4.5, lastFrame), let kind = client.entities[animal]?.state.kind {
+            if kind == .horse || kind == .wolf {
+                // One click is one touch, because a wolf sits or stands after each touch.
+                buttons = []
+                nextAction = lastFrame + 0.4
+                return client.touch(animal)
+            }
+            if held != nil { return client.touch(animal) }
         }
         if held?.item == .thing(.fishingRod) {
             nextAction = lastFrame + 0.5
@@ -511,7 +562,7 @@ final class GameSession {
                 buttons = []
                 return panel = .satchel
             }
-            if kind == .dimLantern { return client.use(hit.position) }
+            if kind == .dimLantern || kind == .hangingApple { return client.use(hit.position) }
             if [.runeTable, .kettle, .workbench, .kiln].contains(kind), !isSneaking, !isCreative {
                 buttons = []
                 return panel = kind == .runeTable ? .runes : .satchel
@@ -555,8 +606,18 @@ final class GameSession {
             if let slot = bar.firstIndex(where: { $0?.item == .block(kind) }) { selectedSlot = slot }
             return
         }
-        if let slot = slots.firstIndex(of: kind) { selectedSlot = slot } else { slots[selectedSlot] = kind }
+        choose(.block(kind))
     }
+
+    /// Puts an item in the bar of a creative world.
+    func choose(_ item: Item) {
+        if let slot = slots.firstIndex(of: item) { selectedSlot = slot } else { slots[selectedSlot] = item }
+    }
+
+    static let animals: [EntityKind: AnimalKind] = [
+        .woolback: .woolback, .puddleHen: .puddleHen, .shellTortoise: .shellTortoise, .sheep: .sheep, .cow: .cow, .pig: .pig,
+        .bird: .bird, .horse: .horse, .wolf: .wolf,
+    ]
 
     // MARK: World pictures
 
@@ -612,12 +673,13 @@ final class GameSession {
             if time > 0 { walk.speed += (min(distance / Float(time), 8) - walk.speed) * Float(min(time * 10, 1)) }
             walk.position = pose.position
             walks[number] = walk
+            let rides = client.riders[number] != nil
             shapes += Explorer.shapes(
-                position: pose.position, yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
-                speed: walk.speed, isSneaking: pose.isSneaking, seconds: Float(now - startTime), held: client.held[number],
+                position: pose.position + [0, rides ? AnimalFigures.seatHeight : 0, 0], yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
+                speed: walk.speed, isSneaking: pose.isSneaking && !rides, isRiding: rides, seconds: Float(now - startTime), held: client.held[number],
                 light: light(at: pose.position + [0, 0.9, 0]))
         }
-        let seconds = Float(now - startTime)
+        let seconds = Float(now - startTime), riders = Dictionary(client.riders.map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, entity) in client.entities {
             let pose = entity.pose(at: now), light = light(at: pose.position + [0, 0.5, 0])
             // The number changes the start time, so creatures of one group do not move together.
@@ -633,18 +695,20 @@ final class GameSession {
                 shapes += CreatureFigures.rattlekin(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
             case .duskwing:
                 shapes += CreatureFigures.duskwing(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
-            case .woolback, .puddleHen, .shellTortoise:
-                let move = entity.speed, isYoung = pose.detail & 1 != 0, isHappy = pose.detail & 4 != 0
-                if pose.kind == .woolback {
-                    shapes += AnimalFigures.woolback(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move, isYoung: isYoung,
-                                                     isBare: pose.detail & 2 != 0, isHappy: isHappy, light: light)
-                } else if pose.kind == .puddleHen {
-                    shapes += AnimalFigures.puddleHen(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move,
-                                                      isYoung: isYoung, isHappy: isHappy, light: light)
-                } else {
-                    shapes += AnimalFigures.shellTortoise(position: pose.position, yaw: pose.yaw, seconds: phase, speed: move,
-                                                          isYoung: isYoung, isHappy: isHappy, light: light)
+            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf:
+                guard let kind = Self.animals[pose.kind] else { continue }
+                // A horse is always exactly below its rider.
+                var (place, yaw, speed) = (pose.position, pose.yaw, entity.speed)
+                if let rider = riders[id] {
+                    if rider == client.number {
+                        (place, yaw) = (feet, self.yaw)
+                        speed = Float((body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z).squareRoot())
+                    } else if let player = client.players[rider] {
+                        let pose = player.pose(at: now)
+                        (place, yaw, speed) = (pose.position, pose.yaw, walks[rider]?.speed ?? 0)
+                    }
                 }
+                shapes += AnimalFigures.shapes(kind, look: AnimalLook(pose.detail), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
             case .fishingFloat:
                 shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
             case .tideling:
@@ -661,7 +725,7 @@ final class GameSession {
 
     private func updateScreen(_ camera: Camera, _ now: Double, aspect: Float) {
         let newTags = client.players.compactMap { number, player -> NameTag? in
-            let head = player.pose(at: now).position + [0, 1.95, 0]
+            let head = player.pose(at: now).position + [0, client.riders[number] == nil ? 1.95 : 2.8, 0]
             let offset = head - camera.position
             guard (offset * offset).sum() < 96 * 96, let place = camera.screenPoint(head, aspect: aspect) else { return nil }
             return NameTag(id: number, name: player.name, color: Int(player.color),

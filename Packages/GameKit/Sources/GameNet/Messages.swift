@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 5
+    public static let version: UInt16 = 6
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -64,6 +64,7 @@ public enum EntityKind: UInt8, Sendable, CaseIterable {
     case woolback, puddleHen, shellTortoise, fishingFloat
     /// The high eight bits of the detail show the strength of the Tide Warden. The bits 1 and 2 show its action.
     case tideling, tideWarden, tideRock
+    case sheep, cow, pig, bird, horse, wolf
 }
 
 /// The visible data of one moving object.
@@ -106,6 +107,12 @@ public enum ClientMessage: Sendable, Equatable {
     case engrave(slot: UInt8, rune: Rune)
     /// Hits a different player.
     case hitPlayer(UInt16)
+    /// Changes the look of a tame wolf.
+    case changeBreed(UInt32)
+    /// Leaves the horse.
+    case dismount
+    /// The item that the player selected in a creative world.
+    case hold(Item?)
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -136,6 +143,8 @@ public enum HostMessage: Sendable, Equatable {
     case world(Weather, isLightBack: Bool, seed: UInt32)
     /// The items in the hands of the other players.
     case held([UInt16: Item])
+    /// The players who ride, with the numbers of their horses.
+    case riders([UInt16: UInt32])
 }
 
 extension ByteWriter {
@@ -274,6 +283,13 @@ extension ClientMessage {
         case .hitPlayer(let number):
             w.write(UInt8(22))
             w.write(number)
+        case .changeBreed(let id):
+            w.write(UInt8(23))
+            w.write(id)
+        case .dismount: w.write(UInt8(24))
+        case .hold(let item):
+            w.write(UInt8(25))
+            w.write(item?.rawValue ?? 0)
         }
         return w.bytes
     }
@@ -311,6 +327,9 @@ extension ClientMessage {
             guard let rune = Rune(rawValue: try r.read()) else { throw DataError.incorrect("rune") }
             self = .engrave(slot: slot, rune: rune)
         case 22: self = .hitPlayer(try r.read())
+        case 23: self = .changeBreed(try r.read())
+        case 24: self = .dismount
+        case 25: self = .hold(Item(rawValue: try r.read()))
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }
@@ -408,6 +427,13 @@ extension HostMessage {
                 w.write(player)
                 w.write(item.rawValue)
             }
+        case .riders(let riders):
+            w.write(UInt8(22))
+            w.write(UInt8(riders.count))
+            for (player, horse) in riders {
+                w.write(player)
+                w.write(horse)
+            }
         }
         return w.bytes
     }
@@ -463,6 +489,13 @@ extension HostMessage {
                 items[player] = item
             }
             self = .held(items)
+        case 22:
+            var riders: [UInt16: UInt32] = [:]
+            for _ in 0..<(try r.read(UInt8.self)) {
+                let player = try r.read(UInt16.self)
+                riders[player] = try r.read()
+            }
+            self = .riders(riders)
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

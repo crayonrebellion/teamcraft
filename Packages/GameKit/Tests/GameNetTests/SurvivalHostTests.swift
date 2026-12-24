@@ -204,7 +204,7 @@ final class TestGame {
         await game.step(20)
     }
     #expect(mia.entities[id] == nil)
-    let twigs = mia.satchel.count(of: .thing(.stick)) + mia.satchel.count(of: .thing(.fiber))
+    let twigs = [Thing.stick, .fiber, .bone].reduce(0) { $0 + mia.satchel.count(of: .thing($1)) }
     let onGround = mia.entities.values.contains { $0.state.kind == .drop }
     #expect(twigs > 0 || onGround)
 }

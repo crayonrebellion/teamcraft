@@ -1,13 +1,18 @@
 #!/bin/zsh
-# Draws the app icon, and writes it to App/AppIcon.icns.
+# Draws the app icon, and writes it to App/Assets.xcassets.
 set -euo pipefail
 cd "${0:A:h}/.."
-work=$(mktemp -d)
+work=$(mktemp -d) set=App/Assets.xcassets/AppIcon.appiconset
 trap 'rm -rf "$work"' EXIT
 swift run -c release --package-path Packages/GameKit GlimmerTool icon --out "$work/icon.png"
-mkdir "$work/AppIcon.iconset"
+mkdir -p "$set"
+print '{ "info" : { "author" : "xcode", "version" : 1 } }' > App/Assets.xcassets/Contents.json
+images=()
 for size in 16 32 128 256 512; do
-  sips -z $size $size "$work/icon.png" --out "$work/AppIcon.iconset/icon_${size}x${size}.png" > /dev/null
-  sips -z $((size * 2)) $((size * 2)) "$work/icon.png" --out "$work/AppIcon.iconset/icon_${size}x${size}@2x.png" > /dev/null
+  for scale in 1 2; do
+    pixels=$((size * scale)) file="icon-$size@$scale.png"
+    sips -z $pixels $pixels "$work/icon.png" --out "$set/$file" > /dev/null
+    images+="    { \"filename\" : \"$file\", \"idiom\" : \"mac\", \"scale\" : \"${scale}x\", \"size\" : \"${size}x${size}\" }"
+  done
 done
-iconutil -c icns "$work/AppIcon.iconset" -o App/AppIcon.icns
+print -l '{' '  "images" : [' "${(pj:,\n:)images}" '  ],' '  "info" : { "author" : "xcode", "version" : 1 }' '}' > "$set/Contents.json"

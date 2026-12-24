@@ -51,6 +51,7 @@ extension GameHost {
 
     /// Moves a player between the usual world and the Underglow.
     func travel(from well: BlockPosition, _ number: UInt16) {
+        letGo(number)
         guard var player = players[number] else { return }
         let place: SIMD3<Double>
         if Underglow.contains(player.pose.position.x) {

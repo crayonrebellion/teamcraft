@@ -1,27 +1,103 @@
 /// The friendly animals. Players feed them, and they cannot be hurt.
+/// Saved worlds contain these numbers. Add new cases only at the end.
 public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
-    /// A round hill animal with thick wool.
+    /// A hill animal with thick wool.
     case woolback
     /// A small water bird that gives eggs.
     case puddleHen
     /// A slow tortoise with a garden on its shell.
     case shellTortoise
+    case sheep, cow, pig, bird
+    /// A player can ride a tame horse.
+    case horse
+    /// A tame wolf follows its owner and fights the creatures of the dark.
+    case wolf
 
     public var food: Item {
         switch self {
-        case .woolback: .thing(.grain)
-        case .puddleHen: .thing(.grainSeed)
-        case .shellTortoise: .thing(.berries)
+        case .woolback, .sheep, .cow: .thing(.grain)
+        case .puddleHen, .bird: .thing(.grainSeed)
+        case .shellTortoise, .pig: .thing(.berries)
+        case .horse: .thing(.apple)
+        case .wolf: .thing(.bone)
         }
     }
 
     /// The item that the animal gives, and the seconds until it can give one more.
-    public var gift: (item: Item, delay: Double) {
+    public var gift: (item: Item, delay: Double)? {
         switch self {
-        case .woolback: (.thing(.wool), 180)
+        case .woolback, .sheep: (.thing(.wool), 180)
         case .puddleHen: (.thing(.egg), 200)
         case .shellTortoise: (.thing(.fiber), 150)
+        case .cow: (.thing(.milk), 90)
+        // A pig finds caps in the ground.
+        case .pig: (.thing(.capSlice), 200)
+        case .bird, .horse, .wolf: nil
         }
+    }
+
+    /// The item that a player must hold to get the gift. Other animals put their gift on the ground.
+    public var giftTool: Item? {
+        switch self {
+        case .woolback, .sheep: .thing(.shears)
+        case .cow: .thing(.vial)
+        default: nil
+        }
+    }
+
+    public var canBeTame: Bool { self == .horse || self == .wolf }
+
+    /// The number of different looks. A stick changes the look of a tame wolf.
+    public var breedCount: UInt8 {
+        switch self {
+        case .woolback, .puddleHen, .shellTortoise: 1
+        case .sheep, .pig: 3
+        case .cow, .bird: 4
+        case .horse: 6
+        case .wolf: 8
+        }
+    }
+
+    /// The animals that live in an area. An animal that is in the list two times is more usual.
+    public static func residents(of biome: Biome) -> [AnimalKind] {
+        switch biome {
+        case .meadow: [.sheep, .sheep, .cow, .cow, .horse, .horse, .pig, .puddleHen]
+        case .amberForest: [.pig, .pig, .wolf, .wolf, .cow, .sheep, .horse]
+        case .silverGrove: [.wolf, .wolf, .horse, .woolback, .sheep, .cow]
+        case .needlewood: [.wolf, .wolf, .wolf, .woolback, .sheep]
+        case .snowfield: [.wolf, .woolback, .woolback, .sheep]
+        case .marsh: [.puddleHen, .puddleHen, .pig, .shellTortoise]
+        case .dunes: [.shellTortoise, .shellTortoise, .horse]
+        case .highlands: [.woolback, .sheep, .horse]
+        }
+    }
+}
+
+/// The visible properties of an animal. They fit in the detail of its state.
+public struct AnimalLook: Sendable, Equatable {
+    public var isYoung = false, isBare = false, isHappy = false, isTame = false, isSitting = false, isFighting = false, isFlying = false
+    /// The number of the look, from 0 to 15.
+    public var breed: UInt8 = 0
+    /// The color number of the collar, from 0 to 7.
+    public var ownerColor: UInt8 = 0
+
+    public init(isYoung: Bool = false, isBare: Bool = false, isHappy: Bool = false, isTame: Bool = false, isSitting: Bool = false,
+                isFighting: Bool = false, isFlying: Bool = false, breed: UInt8 = 0, ownerColor: UInt8 = 0) {
+        (self.isYoung, self.isBare, self.isHappy, self.isTame) = (isYoung, isBare, isHappy, isTame)
+        (self.isSitting, self.isFighting, self.isFlying, self.breed, self.ownerColor) = (isSitting, isFighting, isFlying, breed, ownerColor)
+    }
+
+    public init(_ detail: UInt16) {
+        func bit(_ index: UInt16) -> Bool { detail >> index & 1 == 1 }
+        (isYoung, isBare, isHappy, isTame) = (bit(0), bit(1), bit(2), bit(3))
+        (isSitting, isFighting, isFlying) = (bit(4), bit(5), bit(6))
+        breed = UInt8(detail >> 8 & 15)
+        ownerColor = UInt8(detail >> 12 & 7)
+    }
+
+    public var detail: UInt16 {
+        let flags = [isYoung, isBare, isHappy, isTame, isSitting, isFighting, isFlying]
+        return flags.enumerated().reduce(UInt16(breed & 15) << 8 | UInt16(ownerColor & 7) << 12) { $0 | ($1.element ? 1 << UInt16($1.offset) : 0) }
     }
 }
 
@@ -32,6 +108,7 @@ public enum Farming {
         switch block.kind {
         case .grainCrop: block.state < ripeStage
         case .amberSeedling, .silverSeedling, .needleSeedling: true
+        case .hangingApple: block.state != 0
         default: false
         }
     }
@@ -63,7 +140,15 @@ public enum Tree {
         public var isLog: Bool { BlockDefinition.of(kind).tool == .axe }
     }
 
-    /// The blocks of a tree. The position of the lowest log is zero. All leaves come before the logs.
+    /// The apples below a ring of leaves. One tree has two to five apples.
+    private static func apples(below level: Int, corners: [(Int, Int)], random: UInt32) -> [Part] {
+        let ring = [(2, 0), (0, 2), (-2, 0), (0, -2)] + corners
+        return ring.indices.filter { $0 == Int(random >> 6 & 3) || (random >> (8 + UInt32($0))) & 1 == 1 }.prefix(5).map {
+            Part(x: ring[$0].0, y: level - 1, z: ring[$0].1, kind: .hangingApple)
+        }
+    }
+
+    /// The blocks of a tree. The position of the lowest log is zero. All leaves and apples come before the logs.
     public static func parts(from seedling: BlockKind, random: UInt32) -> [Part] {
         let extra = Int(random & 3)
         var parts: [Part] = []
@@ -89,6 +174,7 @@ public enum Tree {
                     }
                 }
             }
+            if random >> 4 & 3 == 0 { parts += apples(below: height - 4, corners: [(1, 1), (-1, 1), (-1, -1), (1, -1)], random: random) }
             for level in 0..<height { parts.append(Part(x: 0, y: level, z: 0, kind: .silverLog)) }
         default:
             let height = 5 + extra / 2
@@ -99,6 +185,7 @@ public enum Tree {
                     }
                 }
             }
+            if random >> 4 & 1 == 0 { parts += apples(below: height - 1, corners: [(2, 1), (-1, 2), (-2, -1), (1, -2)], random: random) }
             for level in 0...height { parts.append(Part(x: 0, y: level, z: 0, kind: .amberLog)) }
         }
         return parts

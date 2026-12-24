@@ -77,6 +77,9 @@ extension TexturePainter {
         case .nightDraught: 0x6A5BC8
         case .shellDraught: 0xE08A4A
         case .tideDraught: 0x35B8A6
+        case .apple: 0xD8322F
+        case .bone: 0xF0EBDC
+        case .milk: 0xF7F4EA
         default: 0xFFFFFF
         }
     }
@@ -209,12 +212,25 @@ extension TexturePainter {
             square(20, 36, 44, 48, main)
             square(28, 48, 36, 56, 0xA84B40)
             for y in [Float(20), 32] { square(20, y, 44, y + 4, 0xF4C9A8) }
-        case .vial, .mendingDraught, .swiftDraught, .leapDraught, .nightDraught, .shellDraught, .tideDraught:
+        case .vial, .mendingDraught, .swiftDraught, .leapDraught, .nightDraught, .shellDraught, .tideDraught, .milk:
             square(24, 8, 40, 16, 0x9C7450)
             square(24, 16, 40, 28, 0xD6EEEE)
             square(16, 28, 48, 56, 0xD6EEEE)
             square(20, thing == .vial ? 48 : 32, 44, 52, main)
             square(20, 32, 24, 44, 0xFFFFFF)
+        case .apple:
+            square(16, 24, 48, 48, main)
+            square(12, 28, 52, 44, main)
+            square(20, 48, 44, 54, 0xB9242A)
+            square(40, 32, 48, 48, 0xB9242A)
+            square(20, 28, 28, 36, 0xFF9A8A)
+            square(30, 10, 34, 24, 0x6B4B43)
+            square(34, 12, 46, 20, 0x6FAE4F)
+        case .bone:
+            for step in 0..<7 { square(18 + Float(step) * 4, 40 - Float(step) * 4, 26 + Float(step) * 4, 48 - Float(step) * 4, main) }
+            for (x, y) in [(Float(10), Float(40)), (18, 48), (38, 10), (46, 18)] { square(x, y, x + 10, y + 10, main) }
+            square(12, 48, 18, 50, 0xC9C0A8)
+            square(20, 56, 26, 58, 0xC9C0A8)
         case .shears:
             line(18, 50, 44, 14, width: 3.2, main)
             line(46, 50, 20, 14, width: 3.2, 0xB9AFA4)

@@ -22,6 +22,8 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case sparkWire, sparkSwitch, stepPlate, sparkLamp, sparkLampLit, notGate, andGate, timer, pusher, puller, pusherHead
     case reefStone, reefSand, roseCoral, goldCoral, tealCoral, glowKelp, seaFan, mossBrick
     case dryWell, glowWell, tideBell, gloomNest, pearlLamp, runeTable, kettle
+    /// The state is 0 for a ripe apple and 1 for a small green apple.
+    case hangingApple
 }
 
 public enum BlockShape: UInt8, Sendable {
@@ -195,6 +197,7 @@ public struct BlockDefinition: Sendable {
         case .pearlLamp: .init(kind, "Pearl Lamp", light: [14, 15, 15], hardness: 0.8)
         case .runeTable: .init(kind, "Rune Table", light: [3, 4, 9], hardness: 6, tool: .pick, tier: 1)
         case .kettle: .init(kind, "Kettle", light: [6, 3, 1], hardness: 4, tool: .pick, tier: 1)
+        case .hangingApple: part(kind, "Hanging Apple", solid: false, hardness: 0.1)
         default: shaped(kind)
         }
     }

@@ -21,6 +21,7 @@ final class Guide {
     @ObservationIgnored private var nextCheck = 0.0
     @ObservationIgnored private var walked = 0.0
     @ObservationIgnored private var hasOpenedBlocks = false
+    @ObservationIgnored private var hasOpenedMap = false
 
     private static func key(_ action: GameAction) -> String { Settings.shared.name(action) }
 
@@ -30,17 +31,30 @@ final class Guide {
 
     private func makeSteps(isCreative: Bool) -> [Step] {
         let walk = Step(title: "Walk around", hint: {
-            "Move with \(Self.key(.forward)), \(Self.key(.left)), \(Self.key(.back)), and \(Self.key(.right)). Turn with the mouse. Press \(Self.key(.jump)) to jump."
+            "Move with \(Self.key(.forward)), \(Self.key(.left)), \(Self.key(.back)), and \(Self.key(.right)). Press \(Self.key(.forward)) two times to run. Turn with the mouse. Press \(Self.key(.jump)) to jump."
         }, isDone: { [weak self] _ in (self?.walked ?? 0) > 12 })
+        let map = Step(title: "Open the map", hint: { "Press \(Self.key(.map)) to open the map. The small houses are villages. Their chests have useful items." }, isDone: { [weak self] in
+            if $0.panel == .map { self?.hasOpenedMap = true }
+            return self?.hasOpenedMap == true && $0.panel == .none
+        })
+        let friend = Step(title: "Find an animal friend", hint: {
+            "Right-click a wild horse with apples from the trees, or a wild wolf with bones. Rattlekin and gravel have bones. A tame horse can carry you, and a tame wolf protects you."
+        }, isDone: { session in
+            session.client.horse != nil || session.client.entities.values.contains {
+                [.horse, .wolf].contains($0.state.kind) && AnimalLook($0.state.detail).isTame && session.isNear($0.state.position, 8)
+            }
+        })
         if isCreative {
             return [
                 walk,
+                map,
                 Step(title: "Fly", hint: { "Press \(Self.key(.jump)) two times quickly. Hold it to rise, and hold \(Self.key(.sneak)) to sink." }, isDone: { $0.body.isFlying }),
                 Step(title: "Select a block", hint: { "Press \(Self.key(.inventory)) to see all blocks. Click a block to put it in the bar." },
                      isDone: { [weak self] in
                          if $0.panel == .blocks { self?.hasOpenedBlocks = true }
                          return self?.hasOpenedBlocks == true && $0.panel == .none
                      }),
+                friend,
                 Step(title: "Visit the Underglow", hint: { "The map (\(Self.key(.map))) shows the nearest ancient well. Right-click the well two times." },
                      isDone: { Underglow.contains($0.body.position.x) }),
             ]
@@ -48,6 +62,7 @@ final class Guide {
         let logs: Set<Item> = [.block(.amberLog), .block(.silverLog), .block(.needleLog)]
         return [
             walk,
+            map,
             Step(title: "Get wood", hint: { "Look at the trunk of a tree. Hold the left mouse button until the block breaks. Then walk to the item." },
                  isDone: { Self.has($0, logs.contains) }),
             Step(title: "Make a workbench", hint: { "Press \(Self.key(.inventory)). Make planks from the wood, then sticks, and then a workbench." },
@@ -58,7 +73,8 @@ final class Guide {
                  isDone: { Self.has($0) { $0.tool.map { $0.kind == .pick && $0.tier >= 2 } ?? false } }),
             Step(title: "Make light", hint: { "Find coal and copper in the ground. A kiln melts copper and makes glass. Then make lanterns. Light keeps creatures away." },
                  isDone: { Self.has($0) { $0 == .block(.lantern) } }),
-            Step(title: "Make a bedroll", hint: { "Cut the wool of woolbacks with shears. When all players use a bedroll at night, the morning comes." },
+            friend,
+            Step(title: "Make a bedroll", hint: { "Cut the wool of sheep or woolbacks with shears. When all players use a bedroll at night, the morning comes." },
                  isDone: { Self.has($0) { $0 == .block(.bedroll) } }),
             Step(title: "Make a Well Heart", hint: { "Iron and starglass are deep in the ground. Get starglass with an iron pick, and make a Well Heart." },
                  isDone: { Self.has($0) { $0 == .thing(.wellHeart) } || Underglow.contains($0.body.position.x) }),

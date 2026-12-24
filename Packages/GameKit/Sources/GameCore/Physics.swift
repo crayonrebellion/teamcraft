@@ -31,6 +31,8 @@ public struct PlayerBody: Sendable, Equatable {
     /// Drinks change these values.
     public var speedFactor = 1.0
     public var jumpFactor = 1.0
+    /// The height that a horse adds to its rider.
+    public var extraHeight = 0.0
     public private(set) var isOnGround = false
     public private(set) var isInWater = false
     public private(set) var isOnLadder = false
@@ -43,7 +45,7 @@ public struct PlayerBody: Sendable, Equatable {
         highestPoint = position.y
     }
 
-    public var eye: SIMD3<Double> { position + [0, Self.eyeHeight, 0] }
+    public var eye: SIMD3<Double> { position + [0, Self.eyeHeight + extraHeight, 0] }
 
     private static let gravity = 26.0
     private static let jumpSpeed = 8.1
@@ -140,7 +142,7 @@ public struct PlayerBody: Sendable, Equatable {
     public func overlaps(_ block: Block, at place: BlockPosition) -> Bool {
         guard block.definition.isSolid else { return false }
         guard block.definition.shape == .parts else { return overlaps(place) }
-        let (low, high) = Self.space(at: position), corner = SIMD3(Double(place.x), Double(place.y), Double(place.z))
+        let (low, high) = space(at: position), corner = SIMD3(Double(place.x), Double(place.y), Double(place.z))
         return block.walls.contains { box in
             let a = corner + SIMD3<Double>(box.low) / 16, b = corner + SIMD3<Double>(box.high) / 16
             return a.x < high.x && a.y < high.y && a.z < high.z && b.x > low.x && b.y > low.y && b.z > low.z
@@ -178,13 +180,13 @@ public struct PlayerBody: Sendable, Equatable {
         }
     }
 
-    private static func space(at point: SIMD3<Double>) -> (low: SIMD3<Double>, high: SIMD3<Double>) {
-        let half = width / 2 - gap
-        return (point + [-half, gap, -half], point + [half, height - gap, half])
+    private func space(at point: SIMD3<Double>) -> (low: SIMD3<Double>, high: SIMD3<Double>) {
+        let half = Self.width / 2 - Self.gap
+        return (point + [-half, Self.gap, -half], point + [half, Self.height + extraHeight - Self.gap, half])
     }
 
     private func isFree(at point: SIMD3<Double>, _ world: some BlockSource) -> Bool {
-        let (low, high) = Self.space(at: point)
+        let (low, high) = space(at: point)
         var isFree = true
         Self.boxes(from: low, to: high, world) { _, _ in isFree = false }
         return isFree
@@ -208,8 +210,8 @@ public struct PlayerBody: Sendable, Equatable {
             position = target
             return false
         }
-        let (low, high) = Self.space(at: target)
-        let start = axis == 1 ? 0 : -Self.width / 2, end = axis == 1 ? Self.height : Self.width / 2
+        let (low, high) = space(at: target)
+        let start = axis == 1 ? 0 : -Self.width / 2, end = axis == 1 ? Self.height + extraHeight : Self.width / 2
         var limit = limited > 0 ? Double.infinity : -Double.infinity
         Self.boxes(from: low, to: high, world) { boxLow, boxHigh in
             limit = limited > 0 ? min(limit, boxLow[axis] - end - Self.gap)
@@ -225,7 +227,7 @@ public struct PlayerBody: Sendable, Equatable {
                                 _ world: some BlockSource) -> Bool {
         var target = start
         target[axis] += distance + (distance > 0 ? 0.05 : -0.05)
-        let (low, high) = Self.space(at: target)
+        let (low, high) = space(at: target)
         var top = start.y
         Self.boxes(from: low, to: high, world) { _, boxHigh in
             // A high part, such as a ceiling, is not a step.

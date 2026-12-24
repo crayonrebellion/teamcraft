@@ -1,9 +1,9 @@
 /// The buildings that are in a new world: ancient wells, small ruins, and rooms below the ground.
 extension TerrainGenerator {
-    private static let wellCell: Int32 = 320
+    static let wellCell: Int32 = 320
     private static let ruinCell: Int32 = 96
 
-    private func divide(_ a: Int32, _ b: Int32) -> Int32 { a >= 0 ? a / b : -((-a + b - 1) / b) }
+    func divide(_ a: Int32, _ b: Int32) -> Int32 { a >= 0 ? a / b : -((-a + b - 1) / b) }
 
     /// The well in one square of the world, or nil when the square has no good ground.
     func well(cellX: Int32, cellZ: Int32) -> BlockPosition? {
@@ -33,7 +33,7 @@ extension TerrainGenerator {
         return nil
     }
 
-    func placeBuildings(in buffer: Buffer, position: ColumnPosition) {
+    func placeBuildings(in buffer: Buffer, position: ColumnPosition, surfaces: [Surface], villages: [Village]) {
         let baseX = position.x * 32, baseZ = position.z * 32
         func put(_ x: Int32, _ y: Int, _ z: Int32, _ block: Block) {
             let px = x - baseX, pz = z - baseZ
@@ -42,7 +42,13 @@ extension TerrainGenerator {
         }
         placeRoom(in: buffer, position: position)
         for cz in divide(baseZ - 8, Self.ruinCell)...divide(baseZ + 40, Self.ruinCell) {
-            for cx in divide(baseX - 8, Self.ruinCell)...divide(baseX + 40, Self.ruinCell) { placeRuin(cx, cz, put) }
+            for cx in divide(baseX - 8, Self.ruinCell)...divide(baseX + 40, Self.ruinCell) { placeRuin(cx, cz, villages, put) }
+        }
+        for village in villages {
+            placeVillage(village, ground: { x, z in
+                let px = x - baseX, pz = z - baseZ
+                return px >= 0 && px < 32 && pz >= 0 && pz < 32 ? surfaces[Int(px | (pz << 5))].height : nil
+            }, put)
         }
         if let well = well(cellX: divide(baseX, Self.wellCell), cellZ: divide(baseZ, Self.wellCell)) {
             Well.build(x: well.x, y: Int(well.y), z: well.z, isAwake: false,
@@ -51,10 +57,11 @@ extension TerrainGenerator {
     }
 
     /// The broken walls of an old house. A chest is inside most of them.
-    private func placeRuin(_ cx: Int32, _ cz: Int32, _ put: (Int32, Int, Int32, Block) -> Void) {
+    private func placeRuin(_ cx: Int32, _ cz: Int32, _ villages: [Village], _ put: (Int32, Int, Int32, Block) -> Void) {
         let random = PositionHash.value(cx, 301, cz, seed)
         guard random % 100 < 38 else { return }
         let x = cx * Self.ruinCell + 10 + Int32((random >> 8) % 70), z = cz * Self.ruinCell + 10 + Int32((random >> 16) % 70)
+        guard !villages.contains(where: { $0.isInside(x: x, z: z) }) else { return }
         let ground = surface(x: x, z: z)
         guard ground.height > WorldSize.seaLevel + 1, ground.biome != .highlands else { return }
         for dz in Int32(-3)...3 {
@@ -110,19 +117,41 @@ extension TerrainGenerator {
 
 /// The items in a chest that nobody opened before.
 public enum Treasure {
-    /// The state of such a chest.
+    /// The state of such a chest in a ruin or in a room below the ground. The chests in villages have higher states.
     public static let state: UInt8 = 1
 
-    public static func items(at p: BlockPosition, seed: UInt32) -> [ItemStack] {
-        let table: [(Item, UInt16, UInt16)] = [
-            (.thing(.coal), 3, 8), (.thing(.copperBar), 2, 6), (.thing(.ironBar), 1, 5), (.thing(.loaf), 1, 3),
-            (.block(.lantern), 1, 3), (.thing(.sparkDust), 3, 8), (.thing(.grainSeed), 2, 5), (.thing(.cord), 2, 4),
-            (.thing(.starglass), 1, 3), (.thing(.vial), 1, 3), (.thing(.duskDust), 1, 4), (.thing(.berryTart), 1, 2),
-        ]
+    public static func isNew(_ chest: Block) -> Bool { chest.kind == .chest && (1...5).contains(chest.state) }
+
+    private typealias Row = (item: Item, low: UInt16, high: UInt16)
+
+    private static func table(_ state: UInt8) -> [Row] {
+        switch state {
+        case 2: // A home
+            [(.thing(.apple), 2, 5), (.thing(.bone), 1, 3), (.thing(.loaf), 1, 3), (.thing(.wool), 1, 4), (.thing(.stick), 3, 8),
+             (.thing(.berryTart), 1, 1), (.block(.lantern), 1, 3), (.thing(.cord), 2, 4), (.thing(.copperBar), 1, 3), (.thing(.vial), 1, 2)]
+        case 3: // A smithy
+            [(.thing(.ironBar), 2, 6), (.thing(.copperBar), 3, 8), (.thing(.coal), 4, 10), (.thing(.ironPick), 1, 1), (.thing(.ironBlade), 1, 1),
+             (.thing(.copperAxe), 1, 1), (.thing(.shears), 1, 1), (.thing(.sparkDust), 2, 6), (.thing(.copperShovel), 1, 1)]
+        case 4: // A store for food
+            [(.thing(.apple), 3, 8), (.thing(.grain), 4, 12), (.thing(.grainSeed), 4, 10), (.thing(.egg), 1, 4), (.thing(.berries), 3, 8),
+             (.thing(.bone), 2, 5), (.thing(.loaf), 2, 4), (.block(.amberSeedling), 1, 3), (.thing(.fishingRod), 1, 1)]
+        case 5: // The study of a person who made drinks
+            [(.thing(.vial), 2, 5), (.thing(.starglass), 1, 3), (.thing(.duskDust), 2, 5), (.thing(.sparkDust), 3, 8), (.thing(.mendingDraught), 1, 2),
+             (.thing(.swiftDraught), 1, 1), (.thing(.nightDraught), 1, 1), (.thing(.shellDraught), 1, 1), (.block(.bluebell), 2, 4)]
+        default:
+            [(.thing(.coal), 3, 8), (.thing(.copperBar), 2, 6), (.thing(.ironBar), 1, 5), (.thing(.loaf), 1, 3),
+             (.block(.lantern), 1, 3), (.thing(.sparkDust), 3, 8), (.thing(.grainSeed), 2, 5), (.thing(.cord), 2, 4),
+             (.thing(.starglass), 1, 3), (.thing(.vial), 1, 3), (.thing(.duskDust), 1, 4), (.thing(.bone), 1, 4)]
+        }
+    }
+
+    public static func items(at p: BlockPosition, state: UInt8 = state, seed: UInt32) -> [ItemStack] {
+        let table = table(state), first = Int(PositionHash.value(p.x, p.y, p.z, seed) >> 8)
         return (0..<6).map { i in
             let random = PositionHash.value(p.x, p.y &* 16 &+ Int32(i), p.z, seed)
-            let row = table[Int(random >> 8) % table.count]
-            return ItemStack(row.0, row.1 + UInt16(random % UInt32(row.2 - row.1 + 1)))
+            // A home always has a bone or an apple, so a player can make a friend.
+            let row = i == 0 && state == 2 ? table[first % 2] : table[Int(random >> 8) % table.count]
+            return ItemStack(row.item, row.low + UInt16(random % UInt32(row.high - row.low + 1)))
         }
     }
 }

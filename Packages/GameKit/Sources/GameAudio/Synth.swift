@@ -75,6 +75,7 @@ public enum Sound: String, CaseIterable, Sendable {
     case digSoft, digStone, digWood, breakSoft, breakStone, breakWood, breakGlass, place
     case pickup, eat, drink, hurt, faint, swing, hit, splash, door, click, chest, make, rune, glimmer
     case rattle, gloom, flutter, animal, spore, slam, rock, bell, well, thunder
+    case bleat, moo, grunt, chirp, neigh, bark
 
     func render() -> [Float] {
         var s = Synth(seconds: 0.35, seed: UInt64(Self.allCases.firstIndex(of: self)!) + 3)
@@ -136,6 +137,24 @@ public enum Sound: String, CaseIterable, Sendable {
         case .animal:
             s.tone(.square, from: 310, to: 250, length: 0.13, volume: 0.14, attack: 0.02, decay: 1)
             s.tone(.square, from: 290, to: 220, start: 0.15, length: 0.18, volume: 0.14, attack: 0.02, decay: 1)
+        case .bleat:
+            s = Synth(seconds: 0.6)
+            // Short tones that go up and down make the voice shake.
+            for i in 0..<9 { s.tone(.square, from: 420 - Float(i % 2) * 45, to: 390 - Float(i % 2) * 45, start: Float(i) * 0.055, length: 0.065, volume: 0.15, attack: 0.01, decay: 0.6) }
+        case .moo:
+            s = Synth(seconds: 1.1)
+            s.tone(.triangle, from: 128, to: 158, length: 0.35, volume: 0.42, attack: 0.08, decay: 0.2)
+            s.tone(.triangle, from: 158, to: 104, start: 0.33, length: 0.7, volume: 0.42, attack: 0.02, decay: 1.2)
+        case .grunt: for i in 0..<2 { s.tone(.square, from: 150, to: 95, start: Float(i) * 0.16, length: 0.12, volume: 0.26, attack: 0.01, decay: 1) }
+        case .chirp: for i in 0..<4 { s.tone(.sine, from: 2300 + Float(i % 2) * 500, to: 3100, start: Float(i) * 0.075, length: 0.055, volume: 0.17, decay: 2) }
+        case .neigh:
+            s = Synth(seconds: 1)
+            for i in 0..<11 { s.tone(.square, from: 900 - Float(i) * 48 + Float(i % 2) * 90, to: 840 - Float(i) * 48, start: Float(i) * 0.075, length: 0.085, volume: 0.13, attack: 0.01, decay: 0.5) }
+        case .bark:
+            for i in 0..<2 {
+                s.tone(.square, from: 430, to: 210, start: Float(i) * 0.17, length: 0.11, volume: 0.24, decay: 2)
+                s.hiss(start: Float(i) * 0.17, length: 0.07, volume: 0.3, filter: 0.3)
+            }
         case .spore: s.tone(.sine, from: 700, to: 260, length: 0.25, volume: 0.25)
         case .slam:
             s = Synth(seconds: 1.1)

@@ -11,12 +11,12 @@ public enum Explorer {
 
     /// The walk value increases with the distance that the player moves.
     public static func shapes(position: SIMD3<Double>, yaw: Float, pitch: Float, color: Int, walk: Float,
-                              speed: Float, isSneaking: Bool, seconds: Float, held: Item? = nil, light: SIMD4<Float>) -> [Shape] {
+                              speed: Float, isSneaking: Bool, isRiding: Bool = false, seconds: Float, held: Item? = nil, light: SIMD4<Float>) -> [Shape] {
         var figure = ShapeBuilder(origin: position, yaw: yaw, light: light)
         let bright = Shape.color(colors[((color % colors.count) + colors.count) % colors.count])
         let coat = Shape.color(0x3E5660), skin = Shape.color(0xE9C6A0), dark = Shape.color(0x232A33)
         let boot = Shape.color(0x6B4B43), leaf = Shape.color(0x8FA65A), crown = Shape.color(0x778F4C)
-        let strength = min(speed / 4, 1), swing = sin(walk * 2.4) * 0.7 * strength
+        let strength = isRiding ? 0 : min(speed / 4, 1), swing = sin(walk * 2.4) * 0.7 * strength
         let low: Float = isSneaking ? -0.14 : 0
         func turn(_ angle: Float) -> simd_quatf { simd_quatf(angle: angle, axis: [1, 0, 0]) }
         /// Adds a box that turns around a joint, such as a shoulder.
@@ -26,6 +26,13 @@ public enum Explorer {
 
         for side in [Float(-1), 1] {
             let hip = SIMD3<Float>(side * 0.125, 0.40 + low, 0)
+            if isRiding {
+                // The legs of a rider go to the front and down on the two sides of the horse.
+                figure.add([side * 0.20, 0.42, -0.13], [0.09, 0.09, 0.20], Shape.color(0x55606B))
+                figure.add([side * 0.33, 0.27, -0.26], [0.075, 0.17, 0.085], Shape.color(0x55606B))
+                figure.add([side * 0.33, 0.07, -0.30], [0.085, 0.07, 0.14], boot)
+                continue
+            }
             limb(hip, side * swing, [0, -0.13, 0], [0.095, 0.15, 0.095], Shape.color(0x55606B))
             limb(hip, side * swing, [0, -0.33 - low, -0.03], [0.11, 0.07, 0.15], boot)
         }

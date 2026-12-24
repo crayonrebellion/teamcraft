@@ -35,7 +35,7 @@ public enum CreatureKind: UInt8, CaseIterable, Sendable, Codable {
     public func drops(random: Float) -> [ItemStack] {
         switch self {
         case .gloomcap: [ItemStack(.thing(.capSlice), random < 0.5 ? 1 : 2)]
-        case .rattlekin: [random < 0.5 ? ItemStack(.thing(.stick), 2) : ItemStack(.thing(.fiber), 2)]
+        case .rattlekin: [random < 0.4 ? ItemStack(.thing(.bone)) : random < 0.7 ? ItemStack(.thing(.stick), 2) : ItemStack(.thing(.fiber), 2)]
         case .duskwing: [ItemStack(.thing(.duskDust), random < 0.7 ? 1 : 2)]
         case .tideling: random < 0.6 ? [ItemStack(.thing(.tideScale))] : []
         case .tideWarden: [ItemStack(.thing(.tideScale), 6), ItemStack(.thing(.starglass), 8)]
