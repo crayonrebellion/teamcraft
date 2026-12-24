@@ -1,3 +1,5 @@
+import CoreGraphics
+import ImageIO
 import Foundation
 import GameCore
 import GameRender
@@ -179,7 +181,42 @@ func snapshot() throws {
     print("quads \(renderer.statistics.quads), draws \(renderer.statistics.drawCalls), GPU \(gpu * 1000) ms")
 }
 
+/// Draws the icon of the app: a lantern block on a dark sky with square stars.
+func icon() throws {
+    let size = 1024.0, url = URL(fileURLWithPath: option("out") ?? "icon.png")
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB), let lantern = BlockIcon.image(for: .lantern, size: 640), let turf = BlockIcon.image(for: .turf, size: 640),
+          let context = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let target = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { throw RenderError.resourceFailed("icon") }
+    func color(_ hex: Int, _ alpha: Double = 1) -> CGColor {
+        CGColor(srgbRed: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255, alpha: alpha)
+    }
+    context.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil))
+    context.clip()
+    for (row, hex) in [0x2A7C7C, 0x23696E, 0x1C5660, 0x164552, 0x113544, 0x0D2836, 0x0A1E2A, 0x081722].enumerated() {
+        context.setFillColor(color(hex))
+        context.fill(CGRect(x: 0, y: 100 + Double(row) * 103, width: size, height: 104))
+    }
+    for i in 0..<16 {
+        let random = PositionHash.value(Int32(i), 3, 8, 21), side = Double(10 + (random % 3) * 6)
+        context.setFillColor(color(i % 3 == 0 ? 0x8CF5E6 : 0xF7E3B0, 0.8))
+        context.fill(CGRect(x: 130 + Double((random >> 4) % 740), y: 560 + Double((random >> 14) % 330), width: side, height: side))
+    }
+    // Square rings make the glow around the lantern.
+    for (i, half) in [360.0, 300, 240].enumerated() {
+        context.setFillColor(color(0xF2B04A, 0.10 + Double(i) * 0.05))
+        context.fill(CGRect(x: 512 - half, y: 560 - half, width: half * 2, height: half * 2))
+    }
+    context.interpolationQuality = .none
+    for (x, y) in [(512.0, 330.0), (270, 210), (754, 210), (512, 90)] { context.draw(turf, in: CGRect(x: x - 275, y: y - 275, width: 550, height: 550)) }
+    context.draw(lantern, in: CGRect(x: 512 - 235, y: 375, width: 470, height: 470))
+    guard let image = context.makeImage() else { throw RenderError.resourceFailed("icon") }
+    CGImageDestinationAddImage(target, image, nil)
+    guard CGImageDestinationFinalize(target) else { throw RenderError.resourceFailed("icon") }
+}
+
 switch CommandLine.arguments.dropFirst().first {
 case "snapshot": try snapshot()
-default: print("Usage: GlimmerTool snapshot [--seed n] [--biome name] [--time 0-1] [--out file.png]")
+case "icon": try icon()
+default: print("Usage: GlimmerTool icon [--out file.png]\n       GlimmerTool snapshot [--seed n] [--biome name] [--time 0-1] [--out file.png]")
 }
