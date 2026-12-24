@@ -41,7 +41,7 @@ public struct Recipe: Sendable, Equatable, Identifiable {
             Ingredient(options: [.thing(thing)], count: count, name: Item.thing(thing).name)
         }
         func planks(_ count: UInt16) -> Ingredient {
-            Ingredient(options: [.block(.amberPlanks), .block(.silverPlanks), .block(.needlePlanks)],
+            Ingredient(options: [.block(.amberPlanks), .block(.silverPlanks), .block(.needlePlanks), .block(.blossomPlanks), .block(.giantPlanks)],
                        count: count, name: "Any Planks")
         }
 
@@ -133,6 +133,9 @@ public struct Recipe: Sendable, Equatable, Identifiable {
             add(.thing(pet), at: .workbench, thing(metal, 5), thing(.wool, 2), thing(.cord, 2))
         }
         add(.block(.emptyHive), at: .workbench, planks(6), thing(.honeycomb, 2))
+        add(.block(.blossomPlanks), 3, at: .hands, block(.blossomLog, 1))
+        add(.block(.giantPlanks), 3, at: .hands, block(.giantLog, 1))
+        add(.thing(.leash), at: .workbench, thing(.cord, 4))
         return list
     }
 }

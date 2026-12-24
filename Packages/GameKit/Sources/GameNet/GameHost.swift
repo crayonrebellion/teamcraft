@@ -50,6 +50,7 @@ public actor GameHost {
         /// The step of the last breath of the dragon.
         var lastBreath = -1000
         var lastHit: (foe: Foe, step: Int)?
+        var wild = WildClock()
 
         /// The direction of the view.
         var viewDirection: SIMD3<Double> {
@@ -98,6 +99,9 @@ public actor GameHost {
     var breaths: [UInt32: Breath] = [:]
     /// The place of each pet that follows its owner.
     var petPlaces: [UInt32: PetPlace] = [:]
+    /// The names and the leashes that the players know.
+    var sentNames: [UInt32: String] = [:]
+    var sentLeads: [Lead] = []
     /// The columns whose villagers and cats are in the world.
     var settled: Set<ColumnPosition> = []
     var growing: Set<BlockPosition> = []
@@ -130,9 +134,15 @@ public actor GameHost {
         generator = TerrainGenerator(seed: settings.seed)
         spawn = generator.spawnPoint()
         drops = try Self.loadDrops(store)
-        animals = try Self.loadAnimals(store, firstID: UInt32(drops.count + 1))
+        let (saved, leashes) = try Self.loadAnimals(store, firstID: UInt32(drops.count + 1))
+        animals = saved
         settled = try Self.loadSettled(store)
         nextEntity = UInt32(drops.count + animals.count + 1)
+        for place in leashes {
+            drops[nextEntity] = Drop(stack: ItemStack(.thing(.leash)), position: place + [0, 0.5, 0])
+            nextEntity += 1
+            areDropsChanged = true
+        }
     }
 
     public var playerCount: Int { players.count }
@@ -194,9 +204,13 @@ public actor GameHost {
             sendColumns()
         }
         settings.timeOfDay += 1 / (Self.dayLength * Double(Self.stepsPerSecond))
-        if settings.timeOfDay >= 1 { settings.timeOfDay -= 1 }
+        if settings.timeOfDay >= 1 {
+            settings.timeOfDay -= 1
+            settings.day += 1
+        }
         if stepNumber % Self.stepsPerSecond == 0 {
             growPlants()
+            stepWild()
             sendHeld()
             changeWeather()
         }
@@ -270,6 +284,8 @@ public actor GameHost {
         players[number] = player
         send(ridersMessage, to: player)
         send(headsMessage, to: player)
+        send(petNamesMessage, to: player)
+        send(leadsMessage, to: player)
         send(.armor(player.armor), to: player)
         send(.satchel(player.satchel), to: player)
         send(.glimmer(UInt32(player.glimmer)), to: player)
@@ -309,6 +325,7 @@ public actor GameHost {
     private func remove(_ number: UInt16) {
         letGo(number)
         putDownCat(number)
+        dropLeashes(of: number)
         guard let player = players.removeValue(forKey: number) else { return }
         savePlayer(player)
         player.link.close()
@@ -377,6 +394,9 @@ public actor GameHost {
         case .trade(let villager, let offer): trade(villager, offer, number)
         case .breathe: breathe(number)
         case .putDownCat: putDownCat(number)
+        case .askOffers(let villager): sendOffers(villager, number)
+        case .writeName(let slot, let text): writeName(Int(slot), text, number)
+        case .namePet(let id, let text): namePet(id, text, number)
         case .hold(let item): if settings.mode == .creative { players[number]?.creativeItem = item }
         }
     }

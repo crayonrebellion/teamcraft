@@ -104,7 +104,7 @@ extension GameHost {
     /// The pet comes near when its owner holds something for it.
     func wantsFood(_ pet: Animal, _ owner: Player) -> Bool {
         guard let item = owner.heldItem?.item else { return false }
-        return item == pet.kind.food || item == pet.kind.breedingFood || item == .thing(.stick) || item.petArmor != nil
+        return item == pet.kind.food || item == pet.kind.breedingFood || [.thing(.stick), .thing(.leash), .thing(.nameTag)].contains(item) || item.petArmor != nil
     }
 
     /// Goes to the place of the pet. A pet at its place looks at its owner.

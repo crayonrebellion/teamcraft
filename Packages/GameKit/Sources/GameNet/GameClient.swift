@@ -121,6 +121,14 @@ public final class GameClient: BlockSource {
     public private(set) var heads: [UInt16: UInt32] = [:]
     /// Tame birds hold the player, so the player falls slowly.
     public private(set) var hasSoftFall = false
+    /// The offers of the last villager that the player asked.
+    public private(set) var offers: (villager: UInt32, list: [Trade])?
+    /// The names of the pets with a name tag.
+    public private(set) var petNames: [UInt32: String] = [:]
+    /// The leashes, with the numbers of their animals.
+    public private(set) var leads: [UInt32: Lead] = [:]
+    /// True when this player holds a leash with an animal.
+    public var leadsAnimal: Bool { leads.values.contains { $0.player == number } }
     public private(set) var armor = Satchel(count: Satchel.armorCount)
     /// The armor of all players.
     public private(set) var worn: [UInt16: [Item?]] = [:]
@@ -231,6 +239,9 @@ public final class GameClient: BlockSource {
         case .riders(let new): riders = new
         case .heads(let new): heads = new
         case .softFall(let isOn): hasSoftFall = isOn
+        case .offers(let villager, let numbers): offers = (villager, numbers.compactMap { Trade.all.indices.contains(Int($0)) ? Trade.all[Int($0)] : nil })
+        case .petNames(let names): petNames = names
+        case .leads(let new): leads = Dictionary(new.map { ($0.animal, $0) }, uniquingKeysWith: { first, _ in first })
         case .armor(let new): armor = new
         case .worn(let new): worn = new
         case .fainted(let reason):
@@ -340,6 +351,9 @@ public final class GameClient: BlockSource {
     public func dismount() { send(.dismount) }
     public func trade(with villager: UInt32, _ offer: Trade) { send(.trade(villager: villager, offer: offer.id)) }
     public func breathe() { send(.breathe) }
+    public func askOffers(of villager: UInt32) { send(.askOffers(villager: villager)) }
+    public func writeName(slot: Int, _ text: String) { send(.writeName(slot: UInt8(clamping: slot), text)) }
+    public func namePet(_ id: UInt32, _ text: String) { send(.namePet(id, text)) }
     public func putDownCat() { send(.putDownCat) }
 
     /// Tells the host about the selected item in a creative world.

@@ -55,6 +55,13 @@ struct SatchelPanel: View {
     @State private var frames = Frames()
     @State private var search = ""
     @State private var showsOnlyPossible = false
+    /// The place in the satchel of the tag that gets a name.
+    @State var tagSlot: Int?
+    @State var tagName = ""
+    @FocusState private var writesName: Bool
+
+    /// The place for a name tag at the workbench. The tag stays in the satchel until it has a name.
+    private static let tagPlace = ItemPlace(slot: 250)
 
     /// The item that the player moves with the mouse, and its position.
     private struct Drag { let from: ItemPlace, stack: ItemStack; var point: CGPoint }
@@ -75,6 +82,7 @@ struct SatchelPanel: View {
                 Text("Bar").font(.callout).opacity(0.7)
                 places(session.satchel, range: 0..<Satchel.barCount, isInChest: false)
                 if session.chest == nil { armor }
+                if session.chest == nil, session.stations.contains(.workbench) { nameTag }
                 HStack {
                     Text(source == nil && drag == nil ? "Drag an item to its new place. You can also click the item, and then click the place." : "Hold Option to move one half.")
                         .font(.caption).opacity(0.7)
@@ -121,6 +129,35 @@ struct SatchelPanel: View {
         }
     }
 
+    /// The tag that the player put in the workbench.
+    private var tag: ItemStack? {
+        guard let tagSlot, let stack = session.satchel.slots[tagSlot], stack.item == .thing(.nameTag) else { return nil }
+        return stack
+    }
+
+    /// The place for a name tag, with a text field for the name.
+    private var nameTag: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Name tag").font(.callout).opacity(0.7)
+            HStack(spacing: 8) {
+                place(Self.tagPlace, tag, hint: "Tag")
+                if tag != nil {
+                    NameField(name: $tagName).focused($writesName).onSubmit(writeName)
+                    Button("Write Name", action: writeName).buttonStyle(GameButtonStyle(isMain: true)).disabled(ItemStack.nameTag(tagName) == nil)
+                } else {
+                    Text("Put a name tag here to write a name on it.").font(.caption).opacity(0.7)
+                }
+            }
+        }
+    }
+
+    private func writeName() {
+        guard let tagSlot, tag != nil, ItemStack.nameTag(tagName) != nil else { return }
+        session.writeName(slot: tagSlot, tagName)
+        self.tagSlot = nil
+        tagName = ""
+    }
+
     private func title(_ text: String) -> some View {
         Text(text).font(.system(.title2, weight: .bold))
     }
@@ -165,12 +202,13 @@ struct SatchelPanel: View {
     }
 
     private func goal(at point: CGPoint) -> ItemPlace? {
-        frames.places.first { $0.value.insetBy(dx: -3, dy: -3).contains(point) && ($0.key.isInChest ? session.chest != nil : $0.key.armorPart == nil || session.chest == nil) }?.key
+        frames.places.first { ($0.key != Self.tagPlace || session.chest == nil && session.stations.contains(.workbench)) && $0.value.insetBy(dx: -3, dy: -3).contains(point) && ($0.key.isInChest ? session.chest != nil : $0.key.armorPart == nil || session.chest == nil) }?.key
     }
 
     private func select(_ place: ItemPlace, _ stack: ItemStack?) {
         guard let from = source else {
-            if stack != nil { source = place }
+            // A click on the tag in the workbench takes it back.
+            if place == Self.tagPlace { tagSlot = nil } else if stack != nil { source = place }
             return
         }
         source = nil
@@ -178,6 +216,12 @@ struct SatchelPanel: View {
     }
 
     private func move(_ from: ItemPlace, _ place: ItemPlace) {
+        if from == Self.tagPlace { return tagSlot = nil }
+        if place == Self.tagPlace {
+            guard !from.isInChest, from.armorPart == nil, session.satchel.slots[Int(from.slot)]?.item == .thing(.nameTag) else { return }
+            tagSlot = Int(from.slot)
+            return writesName = true
+        }
         let origin = from.armorPart != nil ? session.armor : from.isInChest ? session.chest : session.satchel
         guard from != place, let moved = origin?.slots[from.armorPart?.rawValue ?? Int(from.slot)] else { return }
         let half = NSEvent.modifierFlags.contains(.option) ? max(moved.count / 2, 1) : moved.count

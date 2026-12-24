@@ -216,9 +216,9 @@ func snapshot() throws {
                      place(i < 6 ? 2.0 : 3.0, (Double(i % 6) - 2.5) * (i < 6 ? 0.55 : 0.8)))
             }
         case "dragons":
-            for i in 0..<6 {
+            for i in 0..<7 {
                 show(.dragon, AnimalLook(isTame: i == 1 || i == 4, isSitting: i == 3, isFlying: i == 5, breed: UInt8(i), ownerColor: 1), AnimalCoat(armor: i == 4 ? 3 : 0, isGrowling: i == 2),
-                     place(i < 3 ? 5.5 : 9, (Double(i % 3) - 1) * (i < 3 ? 3.2 : 4.6), i == 5 ? 1.5 : 0), speed: i == 5 ? 10 : 0)
+                     place(i < 3 ? 5.5 : 9, (i < 3 ? Double(i) - 1 : Double(i) - 4.5) * (i < 3 ? 3.2 : 3.4), i == 5 ? 1.5 : 0), speed: i == 5 ? 10 : 0)
             }
         case "people":
             for i in 0..<5 { show(.villager, AnimalLook(isHappy: i == 2, breed: UInt8(i)), AnimalCoat(pattern: UInt8(i)), place(3.4, (Double(i) - 2) * 0.95), turn: 0.3, speed: i == 3 ? 1.2 : 0) }
@@ -243,7 +243,7 @@ func snapshot() throws {
                 for j in 0..<3 { show(kind, AnimalLook(isYoung: true, isTame: true, breed: 0), AnimalCoat(mate: 2, pattern: UInt8(j * 2)), place(far - 1, side + Double(j) * (kind == .cat ? 0.4 : 0.8))) }
             }
         default:
-            for (i, power) in [WolfPower.fire, .frost, .storm, .healing, .stone].enumerated() {
+            for (i, power) in [WolfPower.fire, .frost, .storm, .healing, .stone, .forest].enumerated() {
                 shapes += NightFigures.breath(power, position: place(5, (Double(i) - 2) * 1.8, 1.4), yaw: camera.yaw + .pi + 0.9, seconds: 1, light: light)
             }
         }

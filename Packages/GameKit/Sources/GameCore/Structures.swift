@@ -128,7 +128,7 @@ public enum Treasure {
         switch state {
         case 2: // A home
             [(.thing(.apple), 2, 5), (.thing(.bone), 1, 3), (.thing(.loaf), 1, 3), (.thing(.wool), 1, 4), (.thing(.stick), 3, 8),
-             (.thing(.berryTart), 1, 1), (.block(.lantern), 1, 3), (.thing(.cord), 2, 4), (.thing(.copperBar), 1, 3), (.thing(.vial), 1, 2)]
+             (.thing(.berryTart), 1, 1), (.block(.lantern), 1, 3), (.thing(.cord), 2, 4), (.thing(.copperBar), 1, 3), (.thing(.vial), 1, 2), (.thing(.leash), 1, 1)]
         case 3: // A smithy
             [(.thing(.ironBar), 2, 6), (.thing(.copperBar), 3, 8), (.thing(.coal), 4, 10), (.thing(.ironPick), 1, 1), (.thing(.ironBlade), 1, 1),
              (.thing(.copperAxe), 1, 1), (.thing(.shears), 1, 1), (.thing(.sparkDust), 2, 6), (.thing(.copperShovel), 1, 1)]
@@ -145,6 +145,13 @@ public enum Treasure {
         }
     }
 
+    /// Many chests also have an empty name tag, and some have a leash. The number of these items does not depend on the usual items.
+    private static func extras(random: Int, state: UInt8) -> [ItemStack] {
+        // A ruin and a room below the ground have more tags than a village.
+        let limit = state == 1 ? 45 : 22, value = random / 7 % 100
+        return (value < limit ? [ItemStack(.thing(.nameTag), value % 4 == 0 ? 2 : 1)] : []) + (random / 701 % 100 < 12 ? [ItemStack(.thing(.leash))] : [])
+    }
+
     public static func items(at p: BlockPosition, state: UInt8 = state, seed: UInt32) -> [ItemStack] {
         let table = table(state), first = Int(PositionHash.value(p.x, p.y, p.z, seed) >> 8)
         return (0..<6).map { i in
@@ -152,6 +159,6 @@ public enum Treasure {
             // A home always has a bone or an apple, so a player can make a friend.
             let row = i == 0 && state == 2 ? table[first % 2] : table[Int(random >> 8) % table.count]
             return ItemStack(row.item, row.low + UInt16(random % UInt32(row.high - row.low + 1)))
-        }
+        } + extras(random: first, state: state)
     }
 }

@@ -38,12 +38,15 @@ public struct Village: Sendable {
         public let x, z: Int32
     }
 
+    private static let homeJobs: [Job] = [.farmer, .farmer, .fisher, .keeper, .scholar, .smith, .keeper]
+
     /// One person lives at each house and at each pen. Each village has all jobs.
     public var residents: [Resident] {
         var result: [Resident] = [], missing = Set(Job.allCases)
         for plot in plots {
             let job: Job? = switch plot.kind {
-            case .home: .farmer
+            // People with different jobs live in the homes.
+            case .home: Self.homeJobs[Int(plot.random >> 14) % Self.homeJobs.count]
             case .smithy: .smith
             case .store: .fisher
             case .study: .scholar
@@ -79,7 +82,7 @@ extension TerrainGenerator {
             let random = PositionHash.value(cellX, 401 + attempt, cellZ, seed)
             let x = cellX * Village.cell + 44 + Int32(random % 168), z = cellZ * Village.cell + 44 + Int32((random >> 10) % 168)
             let ground = surface(x: x, z: z)
-            guard ground.height > WorldSize.seaLevel + 2, ground.biome != .highlands, !allowsOpening(x: x, z: z) else { continue }
+            guard ground.height > WorldSize.seaLevel + 2, ground.biome != .highlands, ground.biome != .emberLand, !allowsOpening(x: x, z: z) else { continue }
             let plots = findPlots(x: x, z: z, height: ground.height, random: random)
             guard plots.count(where: { $0.kind != .field && $0.kind != .pen }) >= 3, !isNearWell(x: x, z: z) else { continue }
             return Village(center: BlockPosition(x: x, y: Int32(ground.height), z: z), biome: ground.biome, plots: plots)
@@ -207,6 +210,9 @@ extension TerrainGenerator {
     private static func wood(_ biome: Biome) -> (log: BlockKind, planks: BlockKind, fence: BlockKind, door: BlockKind) {
         switch biome {
         case .silverGrove, .marsh: (.silverLog, .silverPlanks, .silverFence, .silverDoor)
+        case .blossomValley: (.blossomLog, .blossomPlanks, .amberFence, .amberDoor)
+        case .giantWoods: (.giantLog, .giantPlanks, .needleFence, .needleDoor)
+        case .glowcapHollow: (.silverLog, .silverPlanks, .silverFence, .silverDoor)
         case .needlewood, .snowfield: (.needleLog, .needlePlanks, .needleFence, .needleDoor)
         default: (.amberLog, .amberPlanks, .amberFence, .amberDoor)
         }
@@ -228,7 +234,7 @@ extension TerrainGenerator {
 
     private func placeHouse(_ plot: Village.Plot, _ biome: Biome, _ put: @escaping Put) {
         let set = local(plot, put), wood = Self.wood(biome), front = UInt8(plot.front)
-        let wall: BlockKind = plot.kind == .smithy ? .stoneBrick : biome == .dunes ? .sandstone : plot.kind == .study ? .clayBrick : wood.planks
+        let wall: BlockKind = plot.kind == .smithy ? .stoneBrick : biome == .dunes ? .sandstone : biome == .redCanyon ? .orangeRock : plot.kind == .study ? .clayBrick : wood.planks
         let (stairs, ridge): (BlockKind, BlockKind) = plot.kind == .smithy || plot.kind == .study ? (.needleStairs, .needlePlanks)
             : wood.log == .amberLog && plot.random >> 9 & 1 == 0 ? (.needleStairs, .needlePlanks) : (.clayBrickStairs, .clayBrick)
         func turned(_ direction: UInt8) -> UInt8 { (direction + front) & 3 }

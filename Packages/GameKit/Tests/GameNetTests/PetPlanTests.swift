@@ -15,6 +15,14 @@ extension GameHost {
         hurtPet(&animal, amount, player)
         animals[id] = animal
     }
+    /// Goes to a day on which the villager has this offer.
+    fileprivate func waitForOffer(_ offer: Trade, of villager: UInt32) -> Bool {
+        for day in 0..<300 {
+            settings.day = day
+            if offers(of: villager).contains(offer) { return true }
+        }
+        return false
+    }
     fileprivate func ride(_ id: UInt32, _ number: UInt16) { mount(id, number) }
     fileprivate func setHead(_ id: UInt32, _ number: UInt16) { putOnHead(id, number) }
     fileprivate func player(_ number: UInt16) -> Player? { players[number] }
@@ -300,7 +308,9 @@ func eachKindHasItsFoodAndItsMixedBaby(_ kind: AnimalKind, _ food: Thing, _ bree
 @Test func villagerTradesItemsForItems() async throws {
     let (game, mia) = try await TestGame.plan()
     let smith = await game.host.addAnimal(.villager, at: game.place + [2, 0, 0], breed: Job.smith.rawValue)
+    // The first offer gives copper bars for coal. The day decides when this villager has it.
     let offer = try #require(Trade.offers(of: .smith).first), fish = try #require(Trade.offers(of: .fisher).first)
+    #expect(await game.host.waitForOffer(offer, of: smith))
     mia.trade(with: smith, offer)
     await game.step(6)
     #expect(mia.satchel.count(of: offer.recipe.result.item) == 0)
@@ -390,8 +400,8 @@ func eachKindHasItsFoodAndItsMixedBaby(_ kind: AnimalKind, _ food: Thing, _ bree
 }
 
 @Test func dragonFliesInTheDirectionOfTheView() async throws {
-    let (_, mia) = try await TestGame.plan()
-    var body = PlayerBody(position: SIMD3(0, 90, 0)), input = MoveInput()
+    let (game, mia) = try await TestGame.plan()
+    var body = PlayerBody(position: game.place + [0, 40, 0]), input = MoveInput()
     input.forward = 1
     body.flightLook = SIMD3(0, 0.6, -0.8)
     for _ in 0..<60 { body.step(input, yaw: 0, world: mia, time: 1 / 60) }

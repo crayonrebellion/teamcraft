@@ -35,6 +35,8 @@ import GameCore
     // The host tests confirm the gifts of the animals, the crops, and the fish.
     items.formUnion(AnimalKind.allCases.flatMap { $0.drops(random: 0) }.map(\.item))
     items.formUnion(AnimalKind.allCases.compactMap(\.gift?.item) + [.thing(.grain), .thing(.glimmerfin), .thing(.tidePearl), .thing(.honeycomb)])
+    // The chests of the ruins hold name tags and leashes.
+    for x in Int32(0)..<60 { items.formUnion(Treasure.items(at: BlockPosition(x: x, y: 100, z: 0), state: 1, seed: 42).filter { [.thing(.nameTag), .thing(.leash)].contains($0.item) }.map(\.item)) }
     var last = -1
     while items.count != last {
         last = items.count

@@ -32,6 +32,28 @@ extension AnimalFigures {
     }
 
     /// The height of an adult, for effects and labels.
+    /// The height of the neck, where a leash starts.
+    public static func neckHeight(of kind: AnimalKind, isYoung: Bool) -> Double {
+        let height = switch kind { case .horse: 1.15; case .dragon: 1.0; case .cow: 0.95; case .bird: 0.25; case .cat: 0.4; default: 0.6 }
+        return isYoung ? height * 0.6 : height
+    }
+
+    /// A leash from the hand of a player or from a fence to the neck of an animal. It is a row of small boxes that hangs down.
+    public static func leash(from a: SIMD3<Double>, to b: SIMD3<Double>, light: SIMD4<Float>) -> [Shape] {
+        let way = SIMD3<Float>(b - a), length = simd_length(way), count = 12
+        guard length > 0.05, length < 24 else { return [] }
+        // A long leash is tight.
+        let sag = max(0.55 - length * 0.07, 0.04)
+        func point(_ t: Float) -> SIMD3<Float> { way * t - [0, sag * 4 * t * (1 - t), 0] }
+        var figure = ShapeBuilder(origin: a, yaw: 0, light: light)
+        for index in 0..<count {
+            let start = point(Float(index) / Float(count)), end = point(Float(index + 1) / Float(count)), step = end - start, long = simd_length(step)
+            guard long > 0.001 else { continue }
+            figure.add((start + end) / 2, [0.022, 0.022, long / 2 + 0.008], Shape.color(index % 2 == 0 ? 0xB98A4E : 0x8E6636), rotation: simd_quatf(from: [0, 0, 1], to: step / long))
+        }
+        return figure.shapes
+    }
+
     public static func height(of kind: AnimalKind) -> Float {
         switch kind {
         case .bird: 0.4

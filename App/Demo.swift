@@ -6,7 +6,7 @@ import SwiftUI
 /// A self-test that runs only with special launch arguments. It uses a temporary world.
 ///   --demo-host <folder> --port <number>
 ///   --demo-join <folder> --port <number>
-/// The host can also have "--mode survival", "--tour yes", "--friends yes", "--hunt yes", or "--plan yes".
+/// The host can also have "--mode survival", "--tour yes", "--friends yes", "--hunt yes", "--plan yes", or "--wild yes".
 enum Demo {
     private static func value(_ name: String) -> String? {
         let arguments = CommandLine.arguments
@@ -49,7 +49,7 @@ enum Demo {
                 return quit()
             }
             report.append("window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)")
-            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil, value("--plan") == nil {
+            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil, value("--plan") == nil, value("--wild") == nil {
                 let gifts: [(Item, UInt16)] = [(.thing(.copperPick), 1), (.block(.lantern), 6), (.thing(.berries), 9), (.block(.amberPlanks), 32),
                                                (.thing(.cord), 4), (.thing(.stick), 12), (.thing(.copperBar), 7), (.thing(.starglass), 3)]
                 for (item, count) in gifts { await host.give(ItemStack(item, count), to: session.client.number) }
@@ -57,6 +57,7 @@ enum Demo {
                     x: Int32(session.body.position.x.rounded(.down)) + 3, y: Int32(session.body.position.y), z: Int32(session.body.position.z.rounded(.down))))
             }
             if value("--plan") != nil { return await plan(session, folder, report) }
+            if value("--wild") != nil { return await wild(session, folder, report) }
             if value("--hunt") != nil { return await hunt(session, folder, report) }
             if value("--friends") != nil { return await friends(session, folder, report) }
             if value("--tour") != nil { return await tour(session, model, folder, report) }
@@ -602,9 +603,14 @@ enum Demo {
         picture("villager")
         await click(smith, 1, height: 1.2)
         report.append("a right-click opens the trade panel: \(session.panel == .trade)")
-        if let offer = Trade.offers(of: .smith).first { session.client.trade(with: smith, offer) }
-        await wait(0.4)
-        report.append("copper bars after one trade \(session.satchel.count(of: .thing(.copperBar))), coal \(session.satchel.count(of: .thing(.coal)))")
+        if let offer = session.offers.first {
+            for part in offer.recipe.ingredients { await host.give(ItemStack(part.options[0], part.count), to: number) }
+            await wait(0.3)
+            let before = session.satchel.count(of: offer.recipe.result.item)
+            session.client.trade(with: smith, offer)
+            await wait(0.4)
+            report.append("one trade gives \(session.satchel.count(of: offer.recipe.result.item) - before) \(offer.recipe.result.item.name)")
+        }
         panel("trade")
         session.closePanel()
 
@@ -794,6 +800,144 @@ enum Demo {
 
     /// The app must quit outside of a task. The world does not save if the current task blocks the main actor.
     private static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+
+    /// The new rules of version 1.4: name tags, leashes, offers, and the forest dragon.
+    private static func wild(_ session: GameSession, _ folder: URL, _ first: [String]) async {
+        var report = first
+        guard let host = session.hosting?.host else { return }
+        let number = session.client.number, start = session.body.position + [0, 0.1, 0]
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func picture(_ name: String) { do { try session.savePicture(to: folder.appending(path: "wild-\(name).png")) } catch { report.append("picture problem \(error)") } }
+        func panel(_ name: String, _ view: some View) { do { try savePicture(of: view, to: folder.appending(path: "wild-\(name).png")) } catch { report.append("panel problem \(error)") } }
+        func look(at place: SIMD3<Double>) {
+            let offset = place - session.body.eye, flat = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+            (session.yaw, session.pitch) = (Float(atan2(offset.x, -offset.z)), Float(atan2(offset.y, flat)))
+        }
+        func position(_ id: UInt32) -> SIMD3<Double> { session.client.entities[id]?.pose(at: session.now).position ?? .zero }
+        func far(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { ((a - b) * (a - b)).sum().squareRoot() }
+        func click(at place: SIMD3<Double>) async {
+            look(at: place)
+            await wait(0.08)
+            session.buttonDown(1)
+            await wait(0.12)
+            session.buttonUp(1)
+            await wait(0.5)
+        }
+        func add(_ kind: AnimalKind, _ x: Double, _ z: Double, breed: UInt8 = 0) async -> UInt32 {
+            let id = await host.addAnimal(kind, at: start + [x, 0, z], breed: breed)
+            for _ in 0..<20 where session.client.entities[id] == nil { await wait(0.1) }
+            return id
+        }
+        func hold(_ item: ItemStack) async {
+            await host.give(item, to: number)
+            for _ in 0..<20 where !session.bar.contains(where: { $0?.isSameType(as: item) == true }) { await wait(0.1) }
+            guard let slot = session.bar.firstIndex(where: { $0?.isSameType(as: item) == true }) else { return report.append("no \(item.item.name)") }
+            session.selectedSlot = slot
+            await wait(0.2)
+        }
+        func finish() {
+            report.append("chat \(session.client.chat.map(\.text))")
+            report.append("save problem \(session.saveProblem ?? "none")")
+            try? report.joined(separator: "\n").write(to: folder.appending(path: "Mia.txt"), atomically: true, encoding: .utf8)
+            quit()
+        }
+
+        await host.setPeaceful(true)
+        await host.setTime(0.4)
+        let base = BlockPosition(x: Int32(start.x.rounded(.down)), y: Int32(start.y.rounded(.down)), z: Int32(start.z.rounded(.down)))
+        for x in Int32(-9)...9 { for z in Int32(-12)...9 { for y in Int32(-1)...6 { await host.edit(y == -1 ? Block(.turf) : .air, at: base + [x, y, z]) } } }
+        await wait(0.5)
+
+        // A name tag at the workbench. The self-test uses the same functions as the panel.
+        await host.edit(Block(.workbench), at: base + [3, 0, 1])
+        await hold(ItemStack(.thing(.nameTag)))
+        session.panel = .satchel
+        await wait(0.6)
+        report.append("the workbench is near: \(session.stations.contains(.workbench))")
+        let empty = session.satchel.slots.firstIndex { $0?.item == .thing(.nameTag) } ?? 0
+        panel("tag-panel", SatchelPanel(session: session, tagSlot: empty, tagName: "Biscuit"))
+        session.writeName(slot: empty, "Biscuit")
+        await wait(0.4)
+        session.closePanel()
+        report.append("the tag has the name \(session.satchel.slots.compactMap { $0?.label })")
+        let wolf = await add(.wolf, 0, -2.5, breed: 2)
+        await host.setOwner(wolf, number)
+        await wait(0.4)
+        session.selectedSlot = session.bar.firstIndex { $0?.label != nil } ?? 0
+        await wait(0.2)
+        await click(at: position(wolf) + [0, 0.6, 0])
+        report.append("the name of the pet is \(session.client.petNames[wolf] ?? "missing"), names on the screen \(session.tags.map(\.name))")
+        await host.stay(wolf, number)
+        look(at: position(wolf) + [0, 0.6, 0])
+        await wait(0.4)
+        report.append("name places \(session.tags.map { "\($0.name) \($0.place)" })")
+        picture("names-world")
+        do {
+            // The names use the size of the window, so this picture needs a window on the screen.
+            let view = NSHostingView(rootView: GameOverlay(session: session, leave: {}).frame(width: 1100, height: 620).background(Color(hex: 0x5F8579)))
+            view.frame = CGRect(x: 0, y: 0, width: 1100, height: 620)
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            window.orderFront(nil)
+            await wait(0.5)
+            if let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: picture)
+                try? picture.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "wild-names.png"))
+            }
+            window.close()
+        }
+
+        // A leash on a cow and a fence.
+        await hold(ItemStack(.thing(.leash), 2))
+        let cow = await add(.cow, 2.6, -1, breed: 1)
+        await click(at: position(cow) + [0, 0.7, 0])
+        report.append("the player leads the cow: \(session.client.leads[cow]?.player == number)")
+        look(at: position(cow) + [0, 0.5, 0])
+        await wait(0.3)
+        picture("leash-hand")
+        // The player walks away, and the cow follows.
+        session.yaw = 3.14
+        session.press(.forward)
+        await wait(1.5)
+        session.release(.forward)
+        await wait(1.5)
+        report.append("the player walked \(far(session.body.position, start)) blocks, and the cow is \(far(position(cow), session.body.position)) blocks away")
+        let here = session.body.position, post = BlockPosition(x: Int32(here.x.rounded(.down)) + 2, y: base.y, z: Int32(here.z.rounded(.down)) - 1)
+        await host.edit(Block(.amberFence), at: post)
+        await wait(0.3)
+        let middle = SIMD3(Double(post.x) + 0.5, Double(post.y) + 0.6, Double(post.z) + 0.5)
+        await click(at: middle)
+        report.append("the cow is on the fence: \(session.client.leads[cow]?.fence == post)")
+        await wait(1)
+        look(at: (middle + position(cow)) / 2 + [0, 0.2, 0])
+        await wait(0.3)
+        picture("leash-fence")
+        await click(at: middle)
+        report.append("the player has the leash again: \(session.client.leads[cow]?.player == number)")
+
+        // The offers of three farmers.
+        await host.movePlayer(number, to: start)
+        await wait(0.6)
+        for index in 0..<2 {
+            let farmer = await add(.villager, index == 0 ? -2.5 : 0, -2.5 + Double(index) * 5, breed: Job.farmer.rawValue)
+            await click(at: position(farmer) + [0, 1.2, 0])
+            await wait(0.3)
+            report.append("farmer \(index + 1): panel \(session.panel == .trade), offers \(session.offers.map { $0.recipe.ingredients[0].name + " -> " + $0.recipe.result.item.name })")
+            panel("offers-\(index + 1)", TradePanel(session: session))
+            session.closePanel()
+        }
+
+        // The forest dragon and its breath.
+        let dragon = await add(.dragon, 1, -5.5, breed: 6)
+        await host.setOwner(dragon, number)
+        await wait(0.4)
+        look(at: position(dragon) + [0, 0.8, 0])
+        await wait(0.3)
+        picture("dragon")
+        panel("dragon-overlay", GameOverlay(session: session, leave: {}))
+        finish()
+    }
 
     private static func savePicture(of view: some View, to url: URL) throws {
         let host = NSHostingView(rootView: view.preferredColorScheme(.dark)

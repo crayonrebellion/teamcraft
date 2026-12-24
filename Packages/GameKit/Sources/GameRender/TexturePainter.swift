@@ -274,6 +274,21 @@ struct TexturePainter {
         }
     }
 
+    /// The top or the side of a turf. Small squares of a second color show leaves or petals on the ground.
+    mutating func turf(_ base: UInt32, _ colors: [UInt32], marks: [UInt32], count: Int, isSide: Bool) {
+        fill(base)
+        dabs(isSide ? 170 : 210, colors, width: 2.5...7, shape: 0.33, angle: isSide ? 1.2...1.9 : 0...3.14, strength: 0.6)
+        cells(isSide ? count / 2 : count, marks, strength: 0.85)
+    }
+
+    mutating func seedling(_ colors: [UInt32]) {
+        line(32, 61, 32, 26, width: 1.8, 0x7E573C)
+        for _ in 0..<34 {
+            let a = next() * 2 * .pi, r = next().squareRoot() * 14
+            dab(32 + cos(a) * r, 26 + sin(a) * r, 5, 3, angle: next() * 3, Self.hex(colors[next() < 0.5 ? 0 : 1]), soft: 0.2)
+        }
+    }
+
     mutating func draw(_ id: TextureID) {
         let greens: [UInt32] = [0x86A35F, 0x789A5C, 0x97B06B, 0x6B8F5E, 0xA9BB74]
         let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
@@ -405,12 +420,102 @@ struct TexturePainter {
                 let x = between(12, 52), y = between(12, 26)
                 for part in 0..<4 { dab(x + (part % 2 == 0 ? -1.6 : 1.6), y + Float(part) * 2.6, 2.4, 1.9, Self.hex(0xF2C75A), soft: 0.2) }
             }
-        case .amberSeedling, .silverSeedling, .needleSeedling:
-            let colors: [UInt32] = id == .amberSeedling ? [0xCF9150, 0xE3BB7C] : id == .silverSeedling ? [0x6FAE9F, 0xA9D5C0] : [0x47705F, 0x6E9478]
-            line(32, 61, 32, 26, width: 1.8, 0x7E573C)
-            for _ in 0..<34 {
-                let a = next() * 2 * .pi, r = next().squareRoot() * 14
-                dab(32 + cos(a) * r, 26 + sin(a) * r, 5, 3, angle: next() * 3, Self.hex(colors[next() < 0.5 ? 0 : 1]), soft: 0.2)
+        case .amberSeedling: seedling([0xCF9150, 0xE3BB7C])
+        case .silverSeedling: seedling([0x6FAE9F, 0xA9D5C0])
+        case .needleSeedling: seedling([0x47705F, 0x6E9478])
+        case .blossomSeedling: seedling([0xE88FB0, 0xF9C6D8])
+        case .giantSeedling: seedling([0x2F6B3C, 0x5C9A4A])
+        case .amberTurfTop, .amberTurfSide:
+            turf(0xA58F4C, [0xB59C55, 0x96823F, 0xC0A862, 0x8C8446], marks: [0xCF7F3C, 0xE0A24E, 0xB8622F], count: 26, isSide: id == .amberTurfSide)
+        case .silverTurfTop, .silverTurfSide:
+            turf(0x7FA897, [0x8DB6A3, 0x709986, 0x9BC2B0, 0x65907F], marks: [0xC6DDD0, 0xAACDBE], count: 14, isSide: id == .silverTurfSide)
+        case .blossomTurfTop, .blossomTurfSide:
+            turf(0x8FBE62, [0x9DCB6E, 0x82B056, 0xABD57C, 0x77A650], marks: [0xF7B7CC, 0xFBD6E2, 0xEE94B2], count: 34, isSide: id == .blossomTurfSide)
+        case .mossTurfTop, .mossTurfSide:
+            turf(0x43703A, [0x4F8043, 0x386231, 0x5C8F4B, 0x2F5630], marks: [0x7BA552, 0x2A4A2C], count: 22, isSide: id == .mossTurfSide)
+        case .glowTurfTop, .glowTurfSide:
+            turf(0x4A4770, [0x565384, 0x3E3B62, 0x64609A, 0x3A4A6B], marks: [0x4FB6BE, 0x7B6FC0], count: 16, isSide: id == .glowTurfSide)
+        case .emberRock:
+            fill(0x2C2A30)
+            cells(110, [0x38353C, 0x222026, 0x433D42, 0x2F2A2E], strength: 0.8)
+        case .emberVein:
+            fill(0x2C2A30)
+            cells(80, [0x38353C, 0x222026, 0x4A2F2A], strength: 0.8)
+            // A bright crack goes through the block with square corners.
+            for (x0, y0, x1, y1) in [(0, 28, 16, 36), (12, 20, 20, 36), (12, 20, 36, 28), (32, 20, 40, 48), (32, 40, 56, 48), (48, 28, 56, 48), (48, 28, 64, 36), (28, 0, 36, 24), (24, 44, 32, 64), (28, 44, 40, 52)] {
+                square(Float(x0), Float(y0), Float(x1), Float(y1), 0xF2702A)
+                glow(x0, y0, x1, y1, 0.75)
+            }
+            for (x0, y0, x1, y1) in [(0, 32, 12, 36), (16, 24, 32, 28), (36, 28, 40, 44), (40, 44, 48, 48), (52, 32, 64, 36), (32, 4, 36, 16), (28, 52, 32, 60)] {
+                square(Float(x0), Float(y0), Float(x1), Float(y1), 0xFFD25A)
+                glow(x0, y0, x1, y1, 0.9)
+            }
+        case .ash:
+            fill(0x5A565A)
+            cells(120, [0x676265, 0x4D494E, 0x736D6E, 0x454147], strength: 0.7)
+        case .emberBloom:
+            blades(6, [0x4A3A38, 0x5C4642], height: 14...24, width: 1.8, lean: 7)
+            line(32, 61, 32, 28, width: 1.8, 0x4A3A38)
+            for (x, y) in [(24, 16), (36, 16), (28, 12), (32, 20), (28, 20)] { square(Float(x), Float(y), Float(x + 8), Float(y + 8), 0xF2702A) }
+            square(28, 16, 36, 24, 0xFFD25A)
+        case .redSand:
+            fill(0xC8703F)
+            dabs(80, [0xD67F4B, 0xB86236, 0xE08F58], width: 4...13, shape: 0.25, angle: -0.3...0.3, strength: 0.5)
+        case .redRock:
+            fill(0xA9502F)
+            dabs(110, [0xB95E39, 0x974427, 0xC26A44], width: 7...18, shape: 0.16, angle: -0.08...0.08)
+        case .orangeRock:
+            fill(0xD4823F)
+            dabs(110, [0xDF9350, 0xC37234, 0xE8A463], width: 7...18, shape: 0.16, angle: -0.08...0.08)
+        case .paleRock:
+            fill(0xE6C79A)
+            dabs(110, [0xF0D5AD, 0xD6B485, 0xF5DFBD], width: 7...18, shape: 0.16, angle: -0.08...0.08)
+        case .dryGrass: blades(22, [0xC9A95A, 0xB8944A, 0xDCC078], height: 14...34, width: 2, lean: 12)
+        case .blossomLog: log(0x6B4A4E, [0x7C585C, 0x5A3D42, 0x8C666A], 0x422B31)
+        case .blossomRings: rings(0x5A3D42, 0xEFC3B0, 0xC9938A)
+        case .blossomLeaves: leaves(0xC96A8E, [0xF2A5C0, 0xE88FB0, 0xF9C6D8, 0xDC7DA0, 0xFBDCE7], shape: 0.6)
+        case .blossomPlanks: planks(0xE3A79A, [0xEDB8AB, 0xD39588, 0xF3C8BC], 0x99635F)
+        case .rosepetal, .starflower:
+            let isRose = id == .rosepetal
+            blades(7, greens, height: 10...20, width: 2, lean: 8)
+            for (x, y) in isRose ? [(20, 28), (36, 16), (44, 32)] : [(16, 20), (32, 28), (44, 16)] {
+                line(Float(x + 4), 61, Float(x + 4), Float(y + 8), width: 1.4, 0x6B8F5E)
+                let petal: UInt32 = isRose ? 0xE2527E : 0xF4F6FF
+                square(Float(x - 4), Float(y), Float(x + 12), Float(y + 8), petal)
+                square(Float(x), Float(y - 4), Float(x + 8), Float(y + 12), petal)
+                square(Float(x), Float(y), Float(x + 8), Float(y + 8), isRose ? 0xF7A3BA : 0x7FB4F2)
+            }
+        case .giantLog: log(0x5F4A34, [0x705A40, 0x4F3D2B, 0x7F6849, 0x55663A], 0x3A2C20)
+        case .giantRings: rings(0x4F3D2B, 0xC79A62, 0x94693F)
+        case .giantLeaves: leaves(0x1F4A2C, [0x2F6B3C, 0x3F8045, 0x5C9A4A, 0x265A35], shape: 0.7)
+        case .giantPlanks: planks(0x8A6A42, [0x99784D, 0x775A36, 0xA88659], 0x4A3722)
+        case .fern:
+            for stem in 0..<5 {
+                let lean = (Float(stem) - 2) * 9
+                for part in 0..<9 {
+                    let t = Float(part) / 8, x = 32 + lean * t * t * 1.4 + lean * t * 0.5, y = 60 - t * (44 - abs(lean) * 0.7), wide = (1 - t) * 8 + 2
+                    line(x - wide, y - 2, x + wide, y - 2, width: 1.8, part % 2 == 0 ? 0x4F9A4B : 0x3C8040)
+                }
+            }
+        case .glowcapStem:
+            fill(0xD9D3E3)
+            dabs(80, [0xE8E3EF, 0xC4BCD3, 0xB3AAC6], width: 5...14, shape: 0.18, angle: 1.45...1.7, strength: 0.6)
+        case .glowcapTop, .glowcapUnder:
+            fill(id == .glowcapTop ? 0x2F8FA6 : 0x6FD6D2)
+            cells(90, id == .glowcapTop ? [0x3AA3B8, 0x267A94, 0x4A6FC0] : [0x8CE8E0, 0x57BFC4, 0xB4F6EC], strength: 0.75)
+            for i in pixels.indices { pixels[i].w = 0.72 }
+            if id == .glowcapTop {
+                // Bright squares of different sizes are on the cap.
+                for (x, y, size) in [(8, 8, 12), (40, 4, 8), (28, 28, 16), (4, 44, 8), (48, 44, 12)] {
+                    square(Float(x), Float(y), Float(x + size), Float(y + size), 0xA8FFF0)
+                    glow(x, y, x + size, y + size, 0.7)
+                }
+            }
+        case .smallGlowcap:
+            for (x, y, wide) in [(16, 36, 16), (36, 24, 20), (28, 48, 12)] {
+                square(Float(x + wide / 2 - 2), Float(y + 8), Float(x + wide / 2 + 2), 62, 0xD9D3E3)
+                square(Float(x), Float(y), Float(x + wide), Float(y + 8), 0x3AA3B8)
+                square(Float(x + 4), Float(y - 4), Float(x + wide - 4), Float(y + 4), 0xA8FFF0)
             }
         case .bedroll:
             fill(0x3E7F86)

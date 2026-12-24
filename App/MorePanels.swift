@@ -114,7 +114,10 @@ struct RunePanel: View {
 
 extension ItemStack {
     /// The name of the item and of its rune.
-    var title: String { rune.map { "\(item.name), \($0.name) \(runeLevel)" } ?? item.name }
+    var title: String {
+        if let label { return "\(item.name): \(label)" }
+        return rune.map { "\(item.name), \($0.name) \(runeLevel)" } ?? item.name
+    }
 }
 
 /// The rules that only the host can change.
@@ -249,6 +252,41 @@ struct SettingsPanel: View {
     }
 }
 
+/// The name of a pet in a creative world.
+struct PetNamePanel: View {
+    let session: GameSession
+    @State private var name = ""
+    @FocusState private var isActive: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Name of your pet").font(.system(.title, weight: .bold))
+            NameField(name: $name).focused($isActive).onSubmit { session.namePet(name) }
+            HStack {
+                Spacer()
+                Button("Cancel") { session.closePanel() }.buttonStyle(GameButtonStyle())
+                Button("Give Name") { session.namePet(name) }.buttonStyle(GameButtonStyle(isMain: true)).disabled(ItemStack.nameTag(name) == nil)
+            }
+        }
+        .frame(width: 360)
+        .fixedSize()
+        .panel()
+        .onAppear { isActive = true }
+        .onExitCommand { session.closePanel() }
+    }
+}
+
+/// A text field for a name that fits on a tag.
+struct NameField: View {
+    @Binding var name: String
+
+    var body: some View {
+        TextField("Name", text: $name).textFieldStyle(.plain)
+            .padding(.horizontal, 14).padding(.vertical, 8).background(.black.opacity(0.3), in: .rect(cornerRadius: 3))
+            .onChange(of: name) { if name.count > ItemStack.labelLimit { name = String(name.prefix(ItemStack.labelLimit)) } }
+    }
+}
+
 /// The offers of a villager: items for items.
 struct TradePanel: View {
     let session: GameSession
@@ -259,8 +297,8 @@ struct TradePanel: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(job.name).font(.system(.title, weight: .bold))
                 Text(job.greeting).foregroundStyle(Color.amber)
-                ForEach(Trade.offers(of: job)) { offer in row(offer) }
-                Text(session.isCreative ? "You can trade in a survival world." : "You give the items on the left, and you get the item on the right.")
+                ForEach(session.offers) { offer in row(offer) }
+                Text(session.isCreative ? "You can trade in a survival world." : "You give the items on the left, and you get the item on the right. The offers change every \(Trade.period) days.")
                     .font(.callout).opacity(0.7)
             }
             .frame(width: 480)

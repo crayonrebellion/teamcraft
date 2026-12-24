@@ -53,13 +53,18 @@ struct Animal {
     /// The host saves these two values. Wolves, cats, and dragons use them.
     var power: WolfPower?
     var character = WolfCharacter.loyal
+    /// The name from a name tag.
+    var name: String?
+    var leash: Leash?
+    /// True after a player fed, named, or led the animal, and for the animals in a pen. The host never removes these animals.
+    var isKept = false
 
     init(kind: AnimalKind, body: PlayerBody, yaw: Float = 0, youth: Double = 0, giftDelay: Double = 0, breed: UInt8 = 0) {
         (self.kind, self.body, self.yaw, self.youth, self.giftDelay, self.breed) = (kind, body, yaw, youth, giftDelay, breed)
         health = kind.health
         if kind.isFighter {
             // Each type of dragon has its own power.
-            power = kind == .dragon ? kind.powers[Int(breed) % kind.powers.count] : kind.powers.randomElement()
+            power = kind == .dragon ? AnimalKind.dragonPower(breed: breed) : kind.powers.randomElement()
             character = WolfCharacter.allCases.randomElement()!
         }
     }
@@ -68,7 +73,6 @@ struct Animal {
 private func distance(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { ((a - b) * (a - b)).sum().squareRoot() }
 
 extension GameHost {
-    private static let animalLimit = 500
 
     // MARK: Plants
 
@@ -148,7 +152,7 @@ extension GameHost {
         guard let player = players[number], let ground = block(at: position), let item = player.heldItem?.item else { return false }
         let above = BlockPosition(x: position.x, y: position.y + 1, z: position.z)
         guard let space = block(at: above), space.isAir || space.definition.shape == .plant else { return false }
-        if item.tool?.kind == .shovel, [.turf, .soil, .snowTurf, .peat].contains(ground.kind) {
+        if item.tool?.kind == .shovel, ground.kind.canBeTilled {
             setBlock(.air, at: above)
             setBlock(Block(.tilledSoil), at: position)
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
@@ -189,15 +193,15 @@ extension GameHost {
     /// because a saved column does not get animals again.
     func addFirstAnimals(to column: Column, pens: [Village.Plot]) -> Bool {
         let p = column.position
-        guard animals.count < Self.animalLimit else { return false }
         for pen in pens {
             let random = PositionHash.value(p.x, 79, p.z, settings.seed), kind = [AnimalKind.horse, .cow, .sheep, .pig, .horse][Int(random % 5)]
             for step in 0..<3 {
-                addAnimal(kind, at: SIMD3(Double(pen.place.x) + Double(step) * 1.6 - 1.1, Double(pen.place.y), Double(pen.place.z) + 0.5),
+                let id = addAnimal(kind, at: SIMD3(Double(pen.place.x) + Double(step) * 1.6 - 1.1, Double(pen.place.y), Double(pen.place.z) + 0.5),
                           breed: UInt8((random >> 8) % 7) + UInt8(step))
+                animals[id]!.isKept = true
             }
         }
-        guard PositionHash.unit(p.x, 77, p.z, settings.seed) < 0.20 else { return !pens.isEmpty }
+        guard PositionHash.unit(p.x, 77, p.z, settings.seed) < 0.13 else { return !pens.isEmpty }
         let number = PositionHash.value(p.x, 78, p.z, settings.seed)
         let residents = AnimalKind.residents(of: biome(x: p.x * 32 + 16, z: p.z * 32 + 16))
         // Birds live in all areas.
@@ -205,7 +209,7 @@ extension GameHost {
         var added = !pens.isEmpty
         for step in 0..<(2 + Int((number >> 12) & 1) + (kind == .bird ? 2 : 0)) {
             let bx = x + step * 2, y = column.surfaceHeight(x: bx, z: z)
-            guard y > WorldSize.seaLevel, [.turf, .snowTurf, .peat, .sand].contains(column[bx, y - 1, z].kind) else { continue }
+            guard y > WorldSize.seaLevel, Self.canWalk(on: column[bx, y - 1, z].kind) else { continue }
             addAnimal(kind, at: SIMD3(Double(p.x * 32) + Double(bx) + 0.5, Double(y), Double(p.z * 32) + Double(z) + 0.5),
                       breed: UInt8(truncatingIfNeeded: number >> 14 & 7) + UInt8(step))
             added = true
@@ -251,6 +255,7 @@ extension GameHost {
             }
             animal.health -= animal.ailments.step(time)
             guard animal.health > 0 || animal.owner != nil else {
+                dropLeash(&animal)
                 animals[id] = nil
                 leaveItems(animal)
                 continue
@@ -268,16 +273,18 @@ extension GameHost {
             } : nil
             let friend = animal.kind == .villager ? nil : players.values.first { $0.heldItem?.item == animal.kind.food && distance($0.pose.position, position) < 9 }
             var isAngry = false
-            if animal.kind == .dragon, animal.owner == nil, animal.ailments.stun == 0 { isAngry = stepAnger(&animal, time) }
+            if animal.kind == .dragon, animal.owner == nil, !animal.ailments.isHeld { isAngry = stepAnger(&animal, time) }
             if isAngry {
                 // The dragon looks only at the player with the blade.
-            } else if animal.owner == nil, animal.fearTime > 0 || animal.ailments.stun > 0 {
+            } else if !animal.isFallen, !animal.ailments.isHeld, stepLeash(&animal, time) {
+                // The leash pulls the animal.
+            } else if animal.owner == nil, animal.fearTime > 0 || animal.ailments.isHeld {
                 stepFear(&animal, time)
             } else if let partner {
                 // An animal in the air comes to the ground first.
                 (animal.body.isFlying, animal.isFighting) = (false, false)
                 walk(&animal, to: partner.value.body.position, near: 0.9)
-                if distance(partner.value.body.position, position) < 1.6, animals.count < Self.animalLimit {
+                if distance(partner.value.body.position, position) < 1.6, hasSpace(for: animal) {
                     animal.happyTime = 0
                     animal.restTime = 200
                     animals[partner.key]!.happyTime = 0
@@ -287,10 +294,12 @@ extension GameHost {
                     (animals[child]!.breed, animals[child]!.mate, animals[child]!.pattern) = (mix.breed, mix.coat.mate, mix.coat.pattern)
                     if animal.kind.isFighter { animals[child]!.power = Bool.random() ? animal.power : partner.value.power }
                     animals[child]!.home = animal.home
+                    animals[child]!.isKept = true
+                    (animal.isKept, animals[partner.key]!.isKept) = (true, true)
                     // The child of tame parents is also tame.
                     if partner.value.owner != nil { (animals[child]!.owner, animals[child]!.ownerColor) = (animal.owner, animal.ownerColor) }
                 }
-            } else if animal.owner != nil {
+            } else if animal.owner != nil, animal.leash == nil {
                 stepPet(&animal, id, time)
             } else if let friend {
                 animal.body.isFlying = false
@@ -306,11 +315,17 @@ extension GameHost {
                 animal.input.forward = Int.random(in: 0..<3) == 0 ? 0.22 : 0
                 animal.input.sprint = false
             }
-            if animal.kind == .bird || animal.kind == .dragon, animal.owner == nil, friend == nil, !isAngry { stepBird(&animal, time) }
-            if !animal.body.isFlying { animal.input.jump = animal.body.isInWater || animal.isHopping }
+            if animal.kind == .bird || animal.kind == .dragon, animal.owner == nil, animal.leash == nil, friend == nil, !isAngry { stepBird(&animal, time) }
+            if !animal.body.isFlying { animal.input.jump = animal.body.isInWater || animal.isHopping || (animal.leash != nil && animal.input.jump) }
             for _ in 0..<3 { animal.body.step(animal.input, yaw: animal.yaw, world: blocks, time: time / 3) }
             animals[id] = animal
         }
+        sendNamesAndLeads()
+    }
+
+    /// Too many animals of one kind near one place do not get more babies.
+    private func hasSpace(for animal: Animal) -> Bool {
+        animals.values.count { $0.kind == animal.kind && distance($0.body.position, animal.body.position) < 48 } < 40
     }
 
     private func walk(_ animal: inout Animal, to goal: SIMD3<Double>, near: Double) {
@@ -336,6 +351,8 @@ extension GameHost {
             sendSatchel(number)
             return tell(number, "The \(animal.kind.word) is healthy again.")
         }
+        if item == .thing(.nameTag), let stack = player.heldItem { return putNameTag(id, stack, number) }
+        if touchLeash(id, player) { return }
         if wearArmor(&animal, player) {
             animals[id] = animal
             return sendSatchel(number)
@@ -350,6 +367,7 @@ extension GameHost {
         }
         // An animal that is not hungry does not take the food. Then the touch has its usual result.
         if item != nil, item == (isWild ? animal.kind.food : animal.kind.breedingFood), isWild || animal.youth > 0 || (animal.happyTime == 0 && animal.restTime == 0) {
+            animal.isKept = true
             if isWild { tame(&animal, player) }
             else if animal.youth > 0 { animal.youth = max(animal.youth - 40, 0) }
             else { animal.happyTime = 30 }
@@ -415,6 +433,8 @@ extension GameHost {
         guard awake == 0 else {
             return sendAll(.chat(player: 0, "\(players[number]!.name) sleeps. \(awake) more must sleep to skip the night."))
         }
+        // The players sleep until the next morning.
+        if settings.timeOfDay > 0.5 { settings.day += 1 }
         setTime(0.25)
         for key in players.keys { players[key]!.isResting = false }
         creatures = creatures.filter { Underglow.contains($0.value.body.position.x) }
@@ -449,7 +469,7 @@ extension GameHost {
             let coat = AnimalCoat(mate: animal.mate, pattern: animal.pattern, armor: animal.armor, isGrowling: animal.growlTime > 0 && !animal.isFighting)
             return EntityState(id: id, kind: kind, detail: look.detail, position: animal.body.position, yaw: animal.yaw,
                                condition: Condition(health: animal.health / animal.kind.health, isBurning: animal.ailments.burn > 0,
-                                                    isFrozen: animal.ailments.freeze > 0, isStunned: animal.ailments.stun > 0, power: animal.power,
+                                                    isFrozen: animal.ailments.freeze > 0, isStunned: animal.ailments.stun > 0, isRooted: animal.ailments.root > 0, power: animal.power,
                                                     character: animal.character).value, coat: coat.value)
         } + players.values.compactMap { player in
             // High numbers cannot be the same as the number of a usual object.
@@ -479,15 +499,25 @@ extension GameHost {
             writer.write(Double(animal.health))
             writer.write(animal.home != nil)
             if let home = animal.home { for part in 0..<3 { writer.write(home[part]) } }
+            writer.write(animal.isKept)
+            writer.write(animal.name ?? "")
+            switch animal.leash {
+            case nil: writer.write(UInt8(0))
+            case .player: writer.write(UInt8(1))
+            case .fence(let place):
+                writer.write(UInt8(2))
+                writer.write(place)
+            }
         }
         return writer.bytes
     }
 
-    static func loadAnimals(_ store: WorldStore?, firstID: UInt32) throws -> [UInt32: Animal] {
+    /// The second result has the places of the leashes that players held at the end of the last game.
+    static func loadAnimals(_ store: WorldStore?, firstID: UInt32) throws -> ([UInt32: Animal], [SIMD3<Double>]) {
         // Older versions saved fewer values. Their data has a different name.
-        let latest = try store?.detail("animals 3"), newest = try latest ?? store?.detail("animals 2"), new = try newest ?? store?.detail("animals 1")
-        guard let data = try new ?? store?.detail("animals 0") else { return [:] }
-        var reader = ByteReader(data), result: [UInt32: Animal] = [:]
+        let last = try store?.detail("animals 4"), latest = try last ?? store?.detail("animals 3"), newest = try latest ?? store?.detail("animals 2"), new = try newest ?? store?.detail("animals 1")
+        guard let data = try new ?? store?.detail("animals 0") else { return ([:], []) }
+        var reader = ByteReader(data), result: [UInt32: Animal] = [:], leashes: [SIMD3<Double>] = []
         for index in 0..<(try reader.read(UInt32.self)) {
             guard let kind = AnimalKind(rawValue: try reader.read()) else { throw DataError.incorrect("animal") }
             var animal = Animal(kind: kind, body: PlayerBody(position: try reader.readPosition()))
@@ -516,9 +546,20 @@ extension GameHost {
                     if animal.health <= 0, animal.owner == nil { animal.health = 1 }
                     if try reader.readBool() { animal.home = try reader.readPosition() }
                 }
+                // The host keeps all animals of an older version.
+                animal.isKept = true
+                if last != nil {
+                    animal.isKept = try reader.readBool()
+                    animal.name = ItemStack.nameTag(try reader.readString(limit: 256))?.label
+                    switch try reader.read(UInt8.self) {
+                    case 0: break
+                    case 1: leashes.append(animal.body.position)
+                    default: animal.leash = .fence(try reader.readBlockPosition())
+                    }
+                }
             }
             result[firstID + index] = animal
         }
-        return result
+        return (result, leashes)
     }
 }

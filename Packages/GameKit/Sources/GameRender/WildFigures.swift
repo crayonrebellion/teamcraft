@@ -160,7 +160,7 @@ extension AnimalFigures {
 
     private struct DragonCoat { let main: UInt32, back: UInt32, belly: UInt32, wing: UInt32, stone: UInt32 }
 
-    /// The six types: Ember, Cinder, Rime, Gale, Bloom, and Crag.
+    /// The seven types: Ember, Cinder, Rime, Gale, Bloom, Crag, and Moss.
     private static let dragons = [
         DragonCoat(main: 0xB5462E, back: 0x5A2A2E, belly: 0xF2B45A, wing: 0xE07A3A, stone: 0xFF8A2E),
         DragonCoat(main: 0x443B40, back: 0xD9622E, belly: 0x7A5A50, wing: 0xA8402A, stone: 0xFF6A2E),
@@ -168,6 +168,7 @@ extension AnimalFigures {
         DragonCoat(main: 0x5A5FA8, back: 0x2E3368, belly: 0xF2D95A, wing: 0x7D84D6, stone: 0xFFE75A),
         DragonCoat(main: 0x7FB56A, back: 0x3F7A55, belly: 0xF6C7D4, wing: 0xE89AB6, stone: 0xFF7FA8),
         DragonCoat(main: 0x9A8C78, back: 0x5E564C, belly: 0xD9CDB4, wing: 0x7E9A6C, stone: 0xE8D2A0),
+        DragonCoat(main: 0x3E6B34, back: 0x6B4A2C, belly: 0xB9C77A, wing: 0x5FA03C, stone: 0xB8F04A),
     ]
 
     /// A long animal with four wings, square plates on its back, and a bright stone at its throat.
@@ -479,6 +480,7 @@ public enum NightFigures {
         case .fire: Shape.color(0xFF7A1E)
         case .frost: Shape.color(0xBDEBFF)
         case .stone: Shape.color(0x7A6A58)
+        case .forest: Shape.color(0x8A5E34)
         default: main * 0.8
         }
         for index in 0..<22 {

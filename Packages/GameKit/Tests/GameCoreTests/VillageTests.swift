@@ -45,7 +45,8 @@ private func villages(_ generator: TerrainGenerator, _ count: Int) -> [Village] 
                         if block.kind == .chest {
                             #expect(Treasure.isNew(block))
                             let items = Treasure.items(at: BlockPosition(x: plot.place.x + x, y: plot.place.y + y, z: plot.place.z + z), state: block.state, seed: 42)
-                            #expect(items.count == 6)
+                            // A name tag and a leash can come in addition to the six usual items.
+                            #expect((6...8).contains(items.count))
                             if plot.kind == .home { #expect(items.contains { $0.item == .thing(.apple) || $0.item == .thing(.bone) }) }
                             chests += 1
                         }
@@ -62,11 +63,12 @@ private func villages(_ generator: TerrainGenerator, _ count: Int) -> [Village] 
 }
 
 @Test func applesHangBelowLeaves() {
-    let generator = TerrainGenerator(seed: 42)
+    // Apples grow in the amber forest, in the silver grove, and in the blossom valley.
+    let generator = TerrainGenerator(seed: 42), start = generator.spawnPoint().column
     var apples = 0
     for z in Int32(-5)...5 {
         for x in Int32(-5)...5 {
-            let column = generator.makeColumn(at: .init(x: x, z: z))
+            let column = generator.makeColumn(at: .init(x: start.x + x, z: start.z + z))
             for bz in 0..<32 { for bx in 0..<32 { for y in 96..<180 where column[bx, y, bz].kind == .hangingApple {
                 apples += 1
                 #expect(column[bx, y + 1, bz].definition.isSolid)

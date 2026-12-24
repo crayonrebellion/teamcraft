@@ -17,13 +17,15 @@ final class GameSession {
     }
 
     struct NameTag: Identifiable, Equatable {
-        let id: UInt16
+        let id: UInt32
         let name: String
         let color: Int
         let place: CGPoint
+        /// The name of a pet has a smaller picture.
+        var isPet = false
     }
 
-    enum Panel { case none, pause, blocks, satchel, chat, runes, map, settings, trade }
+    enum Panel { case none, pause, blocks, satchel, chat, runes, map, settings, trade, petName }
 
     // The screen shows these values.
     private(set) var state = GameClient.State.connecting
@@ -54,6 +56,10 @@ final class GameSession {
     private(set) var armor = Satchel(count: Satchel.armorCount)
     /// The villager of the open trade panel.
     private(set) var trader: (id: UInt32, job: Job)?
+    /// The present offers of this villager.
+    private(set) var offers: [Trade] = []
+    /// The pet that gets a name in a creative world.
+    private(set) var petToName: UInt32?
     var selectedSlot = 0 { didSet { client.select(slot: selectedSlot) } }
     let guide = Guide()
     let map = WorldMap()
@@ -237,6 +243,16 @@ final class GameSession {
     func say(_ text: String) {
         if !text.trimmingCharacters(in: .whitespaces).isEmpty { client.say(text) }
         panel = .none
+    }
+
+    func writeName(slot: Int, _ text: String) {
+        client.writeName(slot: slot, text)
+        sounds.play(.make, self, volume: 0.7)
+    }
+
+    func namePet(_ text: String) {
+        if let petToName { client.namePet(petToName, text) }
+        closePanel()
     }
 
     func make(_ recipe: Recipe) {
@@ -586,10 +602,17 @@ final class GameSession {
             if kind == .villager, let job = client.entities[animal].flatMap({ Job(rawValue: AnimalLook($0.state.detail).breed) }) {
                 buttons = []
                 trader = (animal, job)
+                offers = []
+                client.askOffers(of: animal)
                 sounds.play(.hello, self, volume: 0.7)
                 return panel = .trade
             }
-            if Self.animals[kind]?.canBeTame == true {
+            if isCreative, held?.item == .thing(.nameTag), AnimalLook(client.entities[animal]!.state.detail).isTame {
+                buttons = []
+                petToName = animal
+                return panel = .petName
+            }
+            if Self.animals[kind]?.canBeTame == true || client.leads[animal] != nil || held?.item == .thing(.leash) {
                 // One click is one touch, because a tame animal stays or follows after each touch.
                 buttons = []
                 nextAction = lastFrame + 0.4
@@ -610,6 +633,12 @@ final class GameSession {
                 buttons = []
                 return panel = .satchel
             }
+            if kind.isFence, !isSneaking, client.leadsAnimal || client.leads.values.contains(where: { $0.player == 0 && $0.fence == hit.position }) {
+                // The fence takes the leash, or it gives the leash back.
+                buttons = []
+                sounds.play(.make, self, volume: 0.4)
+                return client.use(hit.position)
+            }
             if kind == .dimLantern || kind == .hangingApple || (kind == .beeHive && !isSneaking) { return client.use(hit.position) }
             if [.runeTable, .kettle, .workbench, .kiln].contains(kind), !isSneaking, !isCreative {
                 buttons = []
@@ -624,7 +653,7 @@ final class GameSession {
                 return client.use(hit.position)
             }
             let isSeed = held?.item == .thing(.grainSeed) && kind == .tilledSoil
-            let isDigTool = held?.item.tool?.kind == .shovel && [.turf, .soil, .snowTurf, .peat].contains(kind)
+            let isDigTool = held?.item.tool?.kind == .shovel && kind.canBeTilled
             let isBerry = held?.item == .thing(.berries) && vitals.energy >= Vitals.limit
             if isSeed || isDigTool || isBerry { return client.use(hit.position) }
             if let block = held?.item.block {
@@ -704,10 +733,11 @@ final class GameSession {
             let growls = AnimalCoat(state.coat).isGrowling
             return Target(name: name, detail: growls ? "It growls. Put your blade away!" : nil, health: health)
         }
-        if look.isFallen { return Target(name: "Tame \(word)", detail: "It has no health. Feed it honeycomb.", health: 0) }
-        guard kind.isFighter, let power = condition.power else { return Target(name: "Tame \(word)", detail: look.isSitting ? "It stays here." : "It follows its owner.", health: health) }
+        let petName = client.petNames[id]
+        if look.isFallen { return Target(name: petName ?? "Tame \(word)", detail: "It has no health. Feed it honeycomb.", health: 0) }
+        guard kind.isFighter, let power = condition.power else { return Target(name: petName ?? "Tame \(word)", detail: look.isSitting ? "It stays here." : "It follows its owner.", health: health) }
         let powerName = kind == .dragon ? power.breathName : power.name
-        return Target(name: "\(condition.character.name) \(word)", detail: "\(powerName). \(look.isSitting ? "It stays here." : condition.character.about)", health: health)
+        return Target(name: petName.map { "\($0), \(condition.character.name.lowercased()) \(word)" } ?? "\(condition.character.name) \(word)", detail: "\(powerName). \(look.isSitting ? "It stays here." : condition.character.about)", health: health)
     }
 
     // MARK: World pictures
@@ -835,17 +865,41 @@ final class GameSession {
                 shapes += ConditionFigures.effects(Condition(pose.condition), position: pose.position, height: pose.kind == .gloomcap ? 1.3 : 0.9, seconds: phase, light: light)
             }
         }
+        for (id, lead) in client.leads where !hidden.contains(id) {
+            guard let entity = client.entities[id], let kind = Self.animals[entity.state.kind] else { continue }
+            let pose = entity.pose(at: now), look = AnimalLook(pose.detail)
+            let neck = pose.position + [0, AnimalFigures.neckHeight(of: kind, isYoung: look.isYoung), 0]
+            let start: SIMD3<Double>
+            if lead.player == 0 {
+                start = SIMD3(Double(lead.fence.x) + 0.5, Double(lead.fence.y) + 0.8, Double(lead.fence.z) + 0.5)
+            } else if lead.player == client.number {
+                // The hand of this player is below the view, on the right side.
+                start = feet + [cos(Double(yaw)) * 0.35 + sin(Double(yaw)) * 0.3, 0.95, sin(Double(yaw)) * 0.35 - cos(Double(yaw)) * 0.3]
+            } else if let holder = client.players[lead.player]?.pose(at: now) {
+                start = holder.position + [cos(Double(holder.yaw)) * 0.35, 0.85, sin(Double(holder.yaw)) * 0.35]
+            } else { continue }
+            shapes += AnimalFigures.leash(from: start, to: neck, light: light(at: neck + [0, 0.4, 0]))
+        }
         return shapes
     }
 
     private func updateScreen(_ camera: Camera, _ now: Double, aspect: Float) {
-        let newTags = client.players.compactMap { number, player -> NameTag? in
+        var newTags = client.players.compactMap { number, player -> NameTag? in
             let head = player.pose(at: now).position + [0, 1.95 + (mountKind(of: number).map(AnimalFigures.seatHeight) ?? 0) + (client.heads[number] == nil ? 0 : 0.55), 0]
             let offset = head - camera.position
             guard (offset * offset).sum() < 96 * 96, let place = camera.screenPoint(head, aspect: aspect) else { return nil }
-            return NameTag(id: number, name: player.name, color: Int(player.color),
+            return NameTag(id: UInt32(number), name: player.name, color: Int(player.color),
                            place: CGPoint(x: Double(place.x), y: Double(place.y)))
         }.sorted { $0.id < $1.id }
+        let onHeads = Set(client.heads.values)
+        for (id, name) in client.petNames.sorted(by: { $0.key < $1.key }) where client.horse != id && !onHeads.contains(id) {
+            guard let entity = client.entities[id], let kind = Self.animals[entity.state.kind] else { continue }
+            let look = AnimalLook(entity.state.detail), height = Double(AnimalFigures.height(of: kind)) * (look.isYoung ? 0.6 : 1) + 0.3
+            let head = entity.pose(at: now).position + [0, height, 0], offset = head - camera.position
+            guard (offset * offset).sum() < 32 * 32, let place = camera.screenPoint(head, aspect: aspect) else { continue }
+            // The numbers of the players are small, so these numbers are always different.
+            newTags.append(NameTag(id: id &+ 100_000, name: name, color: Int(look.ownerColor), place: CGPoint(x: Double(place.x), y: Double(place.y)), isPet: true))
+        }
         if newTags != tags { tags = newTags }
         let newTarget = findTarget(now)
         if newTarget != target { target = newTarget }
@@ -857,6 +911,7 @@ final class GameSession {
         let breath = mount == .dragon ? client.horse.flatMap { client.entities[$0] }.flatMap { Condition($0.state.condition).power?.breathName } : nil
         if breath != breathName { breathName = breath }
         if panel == .trade, let trader {
+            if let new = client.offers, new.villager == trader.id, new.list != offers { offers = new.list }
             // The panel closes when the villager is too far away.
             if let state = client.entities[trader.id]?.state, isNear(state.position, 6.5) {} else { closePanel() }
         }

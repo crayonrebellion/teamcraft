@@ -88,6 +88,8 @@ extension TexturePainter {
         case .copperHelmet, .copperVest, .copperLegGuards, .copperBoots, .copperPetArmor: 0xD98450
         case .ironHelmet, .ironVest, .ironLegGuards, .ironBoots, .ironPetArmor: 0xDCE3E8
         case .starglassHelmet, .starglassVest, .starglassLegGuards, .starglassBoots, .starglassPetArmor: 0xA98CF0
+        case .nameTag: 0xF3E3BC
+        case .leash: 0xB98A4E
         default: 0xFFFFFF
         }
     }
@@ -264,6 +266,25 @@ extension TexturePainter {
                 square(x + 2, y + 2, x + 6, y + 5, 0xFFE08A)
             }
             square(30, 50, 34, 60, 0xF7B32B)
+        case .nameTag:
+            // A wide plate with a cut corner, a square hole, and two lines for the name.
+            square(8, 22, 56, 50, 0x8A6236)
+            square(11, 25, 53, 47, main)
+            square(8, 22, 14, 28, 0x000000)
+            square(14, 33, 20, 39, 0x4C5A66)
+            square(25, 31, 48, 35, 0x2F8F86)
+            square(25, 39, 41, 42, 0x2F8F86)
+            square(15, 10, 19, 34, 0xC9436B)
+            square(19, 10, 30, 14, 0xC9436B)
+        case .leash:
+            // A square loop for the neck, a long cord, and a clip of copper.
+            square(8, 8, 34, 14, main)
+            square(8, 28, 34, 34, main)
+            square(8, 8, 14, 34, 0x8E6636)
+            square(28, 8, 34, 34, 0x8E6636)
+            for step in 0..<6 { square(30 + Float(step) * 4, 32 + Float(step) * 4, 37 + Float(step) * 4, 39 + Float(step) * 4, step % 2 == 0 ? main : 0x8E6636) }
+            square(26, 26, 38, 36, 0xD98450)
+            square(29, 29, 35, 33, 0x6B3A22)
         case .copperHelmet, .ironHelmet, .starglassHelmet: armorPicture(0, main)
         case .copperVest, .ironVest, .starglassVest: armorPicture(1, main)
         case .copperLegGuards, .ironLegGuards, .starglassLegGuards: armorPicture(2, main)

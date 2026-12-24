@@ -1,5 +1,33 @@
 public enum Biome: UInt8, CaseIterable, Sendable, Codable {
     case meadow, amberForest, silverGrove, needlewood, dunes, snowfield, marsh, highlands
+    /// Black rock with bright cracks, and a volcano.
+    case emberLand
+    /// Pink trees and many flowers.
+    case blossomValley
+    /// Layers of red and orange rock.
+    case redCanyon
+    /// Very tall trees and thick plants.
+    case giantWoods
+    /// Large mushrooms that give light.
+    case glowcapHollow
+
+    public var name: String {
+        switch self {
+        case .meadow: "Meadow"
+        case .amberForest: "Amber Forest"
+        case .silverGrove: "Silver Grove"
+        case .needlewood: "Needlewood"
+        case .dunes: "Dunes"
+        case .snowfield: "Snowfield"
+        case .marsh: "Marsh"
+        case .highlands: "Highlands"
+        case .emberLand: "Ember Land"
+        case .blossomValley: "Blossom Valley"
+        case .redCanyon: "Red Canyon"
+        case .giantWoods: "Giant Woods"
+        case .glowcapHollow: "Glowcap Hollow"
+        }
+    }
 }
 
 /// The ground at one horizontal position.
@@ -12,7 +40,7 @@ public struct Surface: Sendable, Equatable {
 /// Makes the terrain. The same seed always gives the same world.
 public struct TerrainGenerator: Sendable {
     /// Increase this number when a change gives different terrain.
-    public static let version = 3
+    public static let version = 4
 
     public let seed: UInt32
     let land, hills, peaks, river, warmth, moisture, openings, caveA, caveB, cavern: Noise
@@ -29,38 +57,93 @@ public struct TerrainGenerator: Sendable {
         return t * t * (3 - 2 * t)
     }
 
+    /// The world consists of regions with this mean size. Each region has one biome.
+    static let regionSize: Float = 300
+    /// The width of the area in which the hills of two regions mix.
+    private static let blendWidth: Float = 56
+
+    /// The biomes for each climate. A biome that is in the list more than one time is more usual.
+    private static let cold: [Biome] = [.snowfield, .snowfield, .needlewood, .needlewood, .needlewood, .highlands, .highlands, .silverGrove, .glowcapHollow]
+    private static let mild: [Biome] = [.meadow, .meadow, .amberForest, .amberForest, .silverGrove, .silverGrove, .blossomValley, .blossomValley,
+                                        .giantWoods, .giantWoods, .marsh, .glowcapHollow, .highlands]
+    private static let warm: [Biome] = [.dunes, .dunes, .redCanyon, .redCanyon, .emberLand, .emberLand, .meadow, .amberForest, .giantWoods]
+
+    private func regionBiome(_ cx: Int32, _ cz: Int32, _ centerX: Float, _ centerZ: Float) -> Biome {
+        let heat = warmth.sample(centerX / 820, 0.5, centerZ / 820), random = PositionHash.value(cx, 91, cz, seed) >> 6
+        let list = heat < -0.13 ? Self.cold : heat > 0.13 ? Self.warm : Self.mild
+        return list[Int(random % UInt32(list.count))]
+    }
+
     public func surface(x: Int32, z: Int32) -> Surface {
-        let fx = Float(x), fz = Float(z), sea = Float(WorldSize.seaLevel)
-        var height = sea + 9 + land.layered(fx / 620, fz / 620, octaves: 4) * 62
-        height += hills.layered(fx / 130, fz / 130, octaves: 4) * 18
-        let mask = smooth(0.04, 0.34, peaks.layered(fx / 560, fz / 560, octaves: 2))
-        let ridge = 1 - abs(peaks.sample(fx / 210, 50.5, fz / 210))
-        let mountain = mask * ridge * ridge
-        height += mountain * 72
+        let fx = Float(x), fz = Float(z), sea = Float(WorldSize.seaLevel), size = Self.regionSize
+        // The noise bends the edges of the regions.
+        let bentX = fx + moisture.layered(fx / 120, fz / 120, octaves: 2) * 60, bentZ = fz + moisture.sample(fx / 120, 60.5, fz / 120) * 60
+        let cellX = Int32((bentX / size).rounded(.down)), cellZ = Int32((bentZ / size).rounded(.down))
+        var near: [(x: Int32, z: Int32, centerX: Float, centerZ: Float, distance: Float)] = []
+        near.reserveCapacity(9)
+        var least = Float.infinity
+        for cz in (cellZ - 1)...(cellZ + 1) {
+            for cx in (cellX - 1)...(cellX + 1) {
+                let random = PositionHash.value(cx, 90, cz, seed)
+                let centerX = (Float(cx) + 0.14 + Float(random & 1023) / 1023 * 0.72) * size, centerZ = (Float(cz) + 0.14 + Float(random >> 12 & 1023) / 1023 * 0.72) * size
+                let dx = bentX - centerX, dz = bentZ - centerZ, distance = (dx * dx + dz * dz).squareRoot()
+                near.append((cx, cz, centerX, centerZ, distance))
+                least = min(least, distance)
+            }
+        }
+
+        let base = sea + 9 + land.layered(fx / 620, fz / 620, octaves: 4) * 58
+        let hill = hills.layered(fx / 130, fz / 130, octaves: 4)
+        var lift: Float = 0, total: Float = 0, biome = Biome.meadow, best = Float.infinity
+        // The border has small irregular steps.
+        let step = Float(PositionHash.value(x, 92, z, seed) & 7) * 0.7
+        for region in near where region.distance - least < Self.blendWidth {
+            let kind = regionBiome(region.x, region.z, region.centerX, region.centerZ)
+            let part = 1 - (region.distance - least) / Self.blendWidth, weight = part * part * (3 - 2 * part)
+            lift += weight * shape(of: kind, fx, fz, base: base, hill: hill, center: region.distance)
+            total += weight
+            let edge = region.distance + (region.distance == least ? step : 0)
+            if edge < best { (best, biome) = (edge, kind) }
+        }
+        var height = base + lift / total
 
         // A river follows the line where the noise is zero.
         let distance = abs(river.sample(fx / 460, 0.5, fz / 460))
         if height > sea - 4, distance < 0.09 {
             height = sea - 4 + (height - sea + 4) * smooth(0.018, 0.09, distance)
         }
+        return Surface(height: min(max(Int(height), 24), WorldSize.height - 26), biome: biome)
+    }
 
-        let heat = warmth.layered(fx / 540, fz / 540, octaves: 2) - max(0, height - 150) * 0.006
-        let wet = moisture.layered(fx / 470, fz / 470, octaves: 2)
-        let biome: Biome
-        if mountain > 0.4 {
-            biome = .highlands
-        } else if heat < -0.17 {
-            biome = wet > 0.02 ? .needlewood : .snowfield
-        } else if heat > 0.15 && wet < 0.04 {
-            biome = .dunes
-        } else if wet > 0.17 {
-            biome = height < sea + 9 ? .marsh : .silverGrove
-        } else if wet > 0 {
-            biome = .amberForest
-        } else {
-            biome = .meadow
+    /// The blocks that a biome adds to the usual height of the land.
+    private func shape(of biome: Biome, _ x: Float, _ z: Float, base: Float, hill: Float, center: Float) -> Float {
+        let sea = Float(WorldSize.seaLevel)
+        switch biome {
+        case .meadow: return hill * 9
+        case .amberForest: return hill * 19 + 1
+        case .silverGrove: return hill * 15 + 3
+        case .needlewood: return hill * 24 + 5
+        case .snowfield: return hill * 10 + 3
+        case .blossomValley: return hill * 13 + 4
+        case .giantWoods: return hill * 17 + 4
+        case .glowcapHollow: return hill * 9 + 2
+        case .marsh: return (sea + 2 - base) * 0.88 + hill * 5
+        case .dunes:
+            let wave = 1 - abs(peaks.sample(x / 70, 20.5, z / 34))
+            return hill * 6 + wave * wave * 9
+        case .highlands:
+            let ridge = 1 - abs(peaks.sample(x / 150, 50.5, z / 150)), small = 1 - abs(peaks.sample(x / 52, 80.5, z / 52))
+            return 18 + ridge * ridge * 62 + small * 12 + hill * 14
+        case .emberLand:
+            // A volcano with a crater is in the center of the region.
+            let cone = max(0, 1 - center / 92), crater = cone > 0.8 ? (cone - 0.8) * 130 : 0
+            let ridge = 1 - abs(peaks.sample(x / 60, 30.5, z / 60))
+            return hill * 16 + 5 + ridge * ridge * 7 + cone * cone * 78 - crater
+        case .redCanyon:
+            // The land goes up in large steps with steep walls.
+            let value = (peaks.layered(x / 120, z / 120, octaves: 2) + 0.55) * 4.4, level = max(value, 0), floor = level.rounded(.down)
+            return (floor + smooth(0.74, 0.98, level - floor)) * 11 + hill * 4 + 1
         }
-        return Surface(height: min(max(Int(height), 24), WorldSize.height - 24), biome: biome)
     }
 
     /// True where a cave can break through the ground.
@@ -101,7 +184,7 @@ public struct TerrainGenerator: Sendable {
                 default: (-ring, -offset)
                 }
                 let ground = surface(x: x * 16, z: z * 16)
-                if ground.height > WorldSize.seaLevel + 2, ground.biome != .highlands,
+                if ground.height > WorldSize.seaLevel + 2, [.meadow, .amberForest, .silverGrove].contains(ground.biome),
                    !allowsOpening(x: x * 16, z: z * 16) {
                     return BlockPosition(x: x * 16, y: Int32(ground.height), z: z * 16)
                 }
@@ -120,8 +203,11 @@ public struct TerrainGenerator: Sendable {
             for x in 0..<32 {
                 let ground = surfaces[x | (z << 5)]
                 let random = PositionHash.value(baseX + Int32(x), 3, baseZ + Int32(z), seed)
-                let (top, under) = groundBlocks(ground, random: random)
-                let depth = 3 + Int(random & 1)
+                let (top, under) = groundBlocks(ground, x: baseX + Int32(x), z: baseZ + Int32(z), random: random)
+                // Thick layers of rock are below the canyon and below the ember land.
+                let isCanyon = ground.biome == .redCanyon && ground.height > WorldSize.seaLevel + 1
+                let depth = isCanyon ? 0 : ground.biome == .emberLand ? 9 : 3 + Int(random & 1)
+                let shift = isCanyon ? Int(hills.sample(Float(baseX + Int32(x)) / 40, 7.5, Float(baseZ + Int32(z)) / 40) * 2.5) : 0
                 let darkLimit = 36 + Int((random >> 4) & 3)
                 let rootLimit = 1 + Int((random >> 8) & 1)
                 for y in 0..<max(ground.height, WorldSize.seaLevel) {
@@ -130,6 +216,7 @@ public struct TerrainGenerator: Sendable {
                     else if y <= rootLimit { block = root }
                     else if y == ground.height - 1 { block = top }
                     else if y >= ground.height - 1 - depth { block = under }
+                    else if isCanyon, y > 78 { block = Self.layers[(y + shift) & 15] }
                     else { block = y < darkLimit ? dark : stone }
                     buffer[Section.index(x, y, z)] = block
                 }
@@ -141,19 +228,37 @@ public struct TerrainGenerator: Sendable {
         }
     }
 
-    private func groundBlocks(_ ground: Surface, random: UInt32) -> (Block, Block) {
-        let sea = WorldSize.seaLevel
+    /// The rocks of the canyon from the bottom to the top.
+    private static let layers: [Block] = [.redRock, .redRock, .redRock, .orangeRock, .orangeRock, .redRock, .redRock, .paleRock,
+                                          .redRock, .redRock, .orangeRock, .orangeRock, .orangeRock, .paleRock, .paleRock, .orangeRock].map { Block($0) }
+
+    private func groundBlocks(_ ground: Surface, x: Int32, z: Int32, random: UInt32) -> (Block, Block) {
+        let sea = WorldSize.seaLevel, fx = Float(x), fz = Float(z)
         if ground.height < sea - 10 { return (Block(random & 0x300 == 0 ? .clay : .gravel), Block(.gravel)) }
-        if ground.height <= sea + 1, ground.biome != .marsh { return (Block(.sand), Block(.sand)) }
+        if ground.height <= sea + 1, ground.biome != .marsh {
+            let shore = Block(ground.biome == .emberLand ? .ash : ground.biome == .redCanyon ? .redSand : .sand)
+            return (shore, shore)
+        }
         switch ground.biome {
-        case .meadow, .amberForest, .silverGrove: return (Block(.turf), Block(.soil))
+        case .meadow: return (Block(.turf), Block(.soil))
+        case .amberForest: return (Block(.amberTurf), Block(.soil))
+        case .silverGrove: return (Block(.silverTurf), Block(.soil))
+        case .blossomValley: return (Block(.blossomTurf), Block(.soil))
+        case .giantWoods: return (Block(random >> 12 & 15 == 0 ? .peat : .mossTurf), Block(.soil))
+        case .glowcapHollow: return (Block(.glowTurf), Block(.peat))
+        case .redCanyon: return (Block(.redSand), Block(.redRock))
+        case .emberLand:
+            // The bright cracks are thin lines in the black rock.
+            if abs(openings.sample(fx / 26, 31.5, fz / 26)) < 0.035 { return (Block(.emberVein), Block(.emberRock)) }
+            return (Block(openings.sample(fx / 38, 41.5, fz / 38) > 0.22 ? .ash : .emberRock), Block(.emberRock))
         case .needlewood, .snowfield: return (Block(.snowTurf), Block(.soil))
         case .marsh: return (Block(.peat), Block(.clay))
         case .dunes: return (Block(.sand), Block(.sandstone))
         case .highlands:
-            if ground.height > 158 + Int(random & 3) { return (Block(.snow), Block(.stone)) }
-            if ground.height > 134 + Int(random & 3) { return (Block(.stone), Block(.stone)) }
-            return (Block(.turf), Block(.soil))
+            // The mountains are bare. Grass is only in the low valleys.
+            if ground.height > 160 + Int(random & 3) { return (Block(.snow), Block(.stone)) }
+            if ground.height < 116 + Int(random & 3), openings.sample(fx / 30, 51.5, fz / 30) > -0.1 { return (Block(.turf), Block(.soil)) }
+            return (Block(openings.sample(fx / 18, 61.5, fz / 18) > 0.3 ? .gravel : .stone), Block(.stone))
         }
     }
 
@@ -248,7 +353,26 @@ public struct TerrainGenerator: Sendable {
                 case .turf where chance < 0.145: .bluebell
                 case .turf where chance < 0.16: .sunpetal
                 case .turf where chance < 0.167: .berryBush
-                case .peat where chance < 0.2: .reed
+                case .amberTurf where chance < 0.07: .dryGrass
+                case .amberTurf where chance < 0.12: .tallGrass
+                case .amberTurf where chance < 0.135: .berryBush
+                case .silverTurf where chance < 0.09: .tallGrass
+                case .silverTurf where chance < 0.13: .bluebell
+                case .silverTurf where chance < 0.137: .starflower
+                case .blossomTurf where chance < 0.07: .rosepetal
+                case .blossomTurf where chance < 0.12: .starflower
+                case .blossomTurf where chance < 0.15: .sunpetal
+                case .blossomTurf where chance < 0.17: .bluebell
+                case .blossomTurf where chance < 0.27: .tallGrass
+                case .mossTurf where chance < 0.30: .fern
+                case .mossTurf where chance < 0.40: .tallGrass
+                case .mossTurf where chance < 0.415: .berryBush
+                case .glowTurf where chance < 0.05: .smallGlowcap
+                case .glowTurf where chance < 0.10: .fern
+                case .redSand where ground.biome == .redCanyon && chance < 0.02: .dryGrass
+                case .redSand where ground.biome == .redCanyon && chance < 0.028: .thornbush
+                case .emberRock where chance < 0.008, .ash where chance < 0.02: .emberBloom
+                case .peat where ground.biome == .marsh && chance < 0.2: .reed
                 case .sand where ground.biome == .dunes && chance < 0.008: .thornbush
                 default: nil
                 }
@@ -260,7 +384,7 @@ public struct TerrainGenerator: Sendable {
     /// Each square of 6 x 6 blocks can hold one tree. The search includes squares
     /// near the edge, so a tree continues correctly into the next column.
     private func placeTrees(in buffer: Buffer, baseX: Int32, baseZ: Int32, villages: [Village]) {
-        let margin: Int32 = 4, cell: Int32 = 6
+        let margin: Int32 = 7, cell: Int32 = 6
         func floorDivide(_ a: Int32, _ b: Int32) -> Int32 { a >= 0 ? a / b : -((-a + b - 1) / b) }
         let xs = floorDivide(baseX - margin, cell)...floorDivide(baseX + 31 + margin, cell)
         let zs = floorDivide(baseZ - margin, cell)...floorDivide(baseZ + 31 + margin, cell)
@@ -277,8 +401,12 @@ public struct TerrainGenerator: Sendable {
                 case .needlewood: 0.55
                 case .snowfield: 0.03
                 case .marsh: 0.12
-                case .highlands: ground.height < 132 ? 0.1 : 0
-                case .dunes: 0
+                case .highlands: ground.height < 114 ? 0.07 : 0
+                case .dunes, .redCanyon: 0
+                case .emberLand: 0.09
+                case .blossomValley: 0.3
+                case .giantWoods: 0.36
+                case .glowcapHollow: 0.3
                 }
                 guard PositionHash.unit(cx, 31, cz, seed) < density,
                       ground.height > WorldSize.seaLevel + 1, !allowsOpening(x: x, z: z) else { continue }
@@ -299,9 +427,21 @@ public struct TerrainGenerator: Sendable {
                 buffer[index] = Block(kind)
             }
         }
+        if biome == .emberLand {
+            // A spike of black rock. Some spikes have a bright center.
+            let height = 2 + Int(random % 6)
+            for level in -1..<height { put(x, y + level, z, level == height - 2 && random >> 5 & 3 == 0 ? .emberVein : .emberRock, replace: true) }
+            for (index, side) in [(1, 0), (0, 1), (-1, 0), (0, -1)].enumerated() {
+                for level in -1..<(height * Int(random >> UInt32(8 + index * 2) & 3) / 5) { put(x + side.0, y + level, z + side.1, .emberRock, replace: true) }
+            }
+            return
+        }
         let seedling: BlockKind = switch biome {
         case .needlewood, .snowfield, .highlands: .needleSeedling
         case .silverGrove, .marsh: .silverSeedling
+        case .blossomValley: .blossomSeedling
+        case .giantWoods: random >> 9 & 7 < 5 ? .giantSeedling : .needleSeedling
+        case .glowcapHollow: .smallGlowcap
         default: .amberSeedling
         }
         for part in Tree.parts(from: seedling, random: random) {

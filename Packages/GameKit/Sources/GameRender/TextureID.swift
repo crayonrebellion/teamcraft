@@ -20,6 +20,10 @@ enum TextureID: UInt32, CaseIterable {
     case gloomNest, pearlLamp, runeTop, runeSide, kettleTop, kettleSide
     case apple, greenApple
     case hive, hiveFull, hiveTop
+    case amberTurfTop, amberTurfSide, silverTurfTop, silverTurfSide, blossomTurfTop, blossomTurfSide, mossTurfTop, mossTurfSide, glowTurfTop, glowTurfSide
+    case emberRock, emberVein, ash, emberBloom, redSand, redRock, orangeRock, paleRock, dryGrass
+    case blossomLog, blossomRings, blossomLeaves, blossomPlanks, blossomSeedling, rosepetal, starflower
+    case giantLog, giantRings, giantLeaves, giantPlanks, giantSeedling, fern, glowcapStem, glowcapTop, glowcapUnder, smallGlowcap
 
     /// The picture for one box of a block.
     static func faces(of block: Block, _ part: BlockBox.Part) -> (top: TextureID, side: TextureID, bottom: TextureID) {
@@ -127,6 +131,34 @@ enum TextureID: UInt32, CaseIterable {
         case .hangingApple: all(.apple)
         case .beeHive: (.hiveTop, .hiveFull, .hiveTop)
         case .emptyHive: (.hiveTop, .hive, .hiveTop)
+        case .amberTurf: (.amberTurfTop, .amberTurfSide, .soil)
+        case .silverTurf: (.silverTurfTop, .silverTurfSide, .soil)
+        case .blossomTurf: (.blossomTurfTop, .blossomTurfSide, .soil)
+        case .mossTurf: (.mossTurfTop, .mossTurfSide, .soil)
+        case .glowTurf: (.glowTurfTop, .glowTurfSide, .soil)
+        case .emberRock: all(.emberRock)
+        case .emberVein: all(.emberVein)
+        case .ash: all(.ash)
+        case .emberBloom: all(.emberBloom)
+        case .redSand: all(.redSand)
+        case .redRock: all(.redRock)
+        case .orangeRock: all(.orangeRock)
+        case .paleRock: all(.paleRock)
+        case .dryGrass: all(.dryGrass)
+        case .blossomLog: (.blossomRings, .blossomLog, .blossomRings)
+        case .blossomLeaves: all(.blossomLeaves)
+        case .blossomPlanks: all(.blossomPlanks)
+        case .blossomSeedling: all(.blossomSeedling)
+        case .rosepetal: all(.rosepetal)
+        case .starflower: all(.starflower)
+        case .giantLog: (.giantRings, .giantLog, .giantRings)
+        case .giantLeaves: all(.giantLeaves)
+        case .giantPlanks: all(.giantPlanks)
+        case .giantSeedling: all(.giantSeedling)
+        case .fern: all(.fern)
+        case .glowcapStem: all(.glowcapStem)
+        case .glowcapTop: (.glowcapTop, .glowcapTop, .glowcapUnder)
+        case .smallGlowcap: all(.smallGlowcap)
         default: kind.form.map { faces(of: $0.material) } ?? all(.stone)
         }
     }

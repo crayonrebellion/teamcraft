@@ -95,7 +95,7 @@ final class Sounds {
                 let sound: Sound = switch Self.dig(kind) {
                 case .digStone: .stepStone
                 case .digWood: .stepWood
-                default: [.sand, .reefSand, .gravel, .snow, .snowTurf].contains(kind) ? .stepSand : .stepSoft
+                default: [.sand, .redSand, .ash, .reefSand, .gravel, .snow, .snowTurf].contains(kind) ? .stepSand : .stepSoft
                 }
                 play(sound, session, at: number == session.client.number ? nil : place, volume: volume)
             }

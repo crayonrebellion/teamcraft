@@ -29,10 +29,40 @@ A tame animal has a band in your color, and it follows you. No player can hurt i
 | Right-click two tame animals with the food to breed | They have a young animal |
 
 - Only the owner can give these commands.
-- A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 6.
+- A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 7.
 - A young animal has its own coat. The coat is a mix of the coats of its two parents.
 - Each pet has its own place near you. When you stop, your pets stand apart from each other.
 - An animal that follows you comes to you when you are far away.
+
+## Give your pet a name
+
+1. Find a **name tag** in a chest. Ruins and deep rooms have more of them than villages. Some villagers also trade them.
+2. Stand near a workbench and press E.
+3. Drag the name tag to the place **Name tag** below your armor.
+4. Write a name with a maximum of 16 letters, and select **Write Name**.
+5. Hold the new tag, and right-click your pet.
+
+All players see the name above your pet. The tag does not come back. A different tag gives your pet a new name.
+Wild animals, villagers, and the pets of other players cannot get a name tag.
+
+In a creative world, hold a name tag, right-click your pet, and write the name there.
+
+## Lead an animal with a leash
+
+Make a **leash** from 4 cord at a workbench, or find it in a chest.
+
+| Action | Result |
+|---|---|
+| Right-click an animal with the leash | The animal walks behind you |
+| Right-click a fence | All animals on your leashes stay at the fence |
+| Right-click the same fence again | You have the leashes in your hand again |
+| Right-click the animal again | It is free, and you get the leash back |
+
+- A leash also works on wild animals. It does not work on villagers, monsters, and the pets of other players.
+- A wild dragon is too strong. Make it tame first.
+- A leash breaks when the animal is more than 14 blocks away. It falls on the ground, and you can take it again.
+
+## Birds
 
 Birds fly away when you come near. Hold the seeds and approach slowly.
 
@@ -99,7 +129,7 @@ You can ride a horse or a dragon with the cat on your head. Press Shift one time
 
 ## Dragons
 
-Dragons are as common as wolves. They live in the amber forest, the silver grove, the needle forest, and the snowfield.
+Dragons are rare. Each type lives in its own area, and the area decides the breath. See [Where the animals live](#where-the-animals-live).
 
 - Do not hold a blade near a wild dragon. It growls, and then it attacks. It becomes calm when you put the blade away.
 - A tame dragon follows you and fights for you.
@@ -119,6 +149,7 @@ To fly:
 | Lightning Breath | It hits a group of monsters |
 | Healing Breath | It heals players and pets, and it makes plants grow |
 | Stone Breath | It throws monsters far away |
+| Forest Breath | Roots hold monsters at their place, and plants and trees grow in its path |
 
 - Fire does not burn water, stone, or ore. The fire does not spread.
 - A chest that burns drops its items on the ground.
@@ -151,26 +182,39 @@ You can also hunt wild animals for meat. See [Hunt](3-Survival.md#hunt).
 
 ## Where the animals live
 
-| Area | Animals |
-|---|---|
-| Meadow | Sheep, cows, horses, pigs, puddle hens |
-| Amber forest | Pigs, wolves, cows, sheep, horses, dragons |
-| Silver grove | Wolves, horses, woolbacks, sheep, cows, dragons |
-| Needle forest | Wolves, woolbacks, sheep, dragons |
-| Snowfield | Woolbacks, wolves, sheep, dragons |
-| Marsh | Puddle hens, pigs, shell tortoises |
-| Dunes | Shell tortoises, horses |
-| Highlands | Woolbacks, sheep, horses |
+The world has 13 areas. Each area has its own ground, plants, and animals.
+
+| Area | What it looks like | Animals | Wolves | Dragon |
+|---|---|---|---|---|
+| Meadow | Green grass and flowers | Sheep, cows, horses, pigs, puddle hens | Yes | None |
+| Amber forest | Gold grass and orange trees | Pigs, cows, sheep, horses | Yes | None |
+| Silver grove | White trunks and teal leaves | Horses, woolbacks, sheep, cows | Yes | None |
+| Needlewood | Snow and dark needle trees | Woolbacks, sheep, pigs | Yes | Frost |
+| Snowfield | Wide snow and ice | Woolbacks, sheep | Yes | Frost |
+| Highlands | High mountains of bare stone | Woolbacks, sheep | Yes | Storm |
+| Blossom Valley | Pink trees and many flowers | Horses, sheep, cows, puddle hens | Yes | Healing |
+| Red Canyon | Steps of red and orange rock | Horses, shell tortoises | Yes | Stone |
+| Giant Woods | Very high trees and ferns | Pigs, cows | Yes | Forest |
+| Ember Land | Black rock with bright cracks | Shell tortoises, pigs | No | Fire |
+| Glowcap Hollow | Violet ground and large teal glowcaps | Puddle hens, shell tortoises, pigs, woolbacks | No | None |
+| Dunes | Yellow sand | Shell tortoises, horses | No | None |
+| Marsh | Dark peat and reeds | Puddle hens, pigs, shell tortoises | No | None |
+
+- Birds live in all areas.
+- When you explore, a group of wolves comes near you after approximately 5 minutes.
+- A dragon comes after approximately 5 to 10 minutes, but only in an area with dragons.
+- The chat tells you when a dragon is near, and in which direction it is.
+- New animals also come slowly to areas that you know. The world does not become empty.
 
 Villages have cats, and some villages also have animals in a pen.
 
 ## Apples
 
-Red apples hang below the leaves of some trees. Right-click an apple to take it. A green apple then grows, and it becomes red after approximately two minutes.
+Red apples hang below the leaves of some amber, silver, and blossom trees. Right-click an apple to take it. A green apple then grows, and it becomes red after approximately two minutes.
 
 ## Villages
 
-Press J to see the nearest village. Each house can have a chest, and you can take everything in it.
+Press J to see the nearest village. Each house can have a chest, and you can take everything in it. A chest can also have a name tag or a leash.
 
 | House | Items that can be in the chest |
 |---|---|
@@ -183,7 +227,13 @@ The chest of a home always has an apple or a bone. Each chest gets its items onl
 
 ## Villagers
 
-People live in the villages. Each villager has a job, and the clothes show the job. Right-click a villager to trade items for items.
+People live in the villages. Each villager has a job, and the clothes show the job. A village has a mix of all jobs. Right-click a villager to trade items for items.
+
+- Each villager has **four** offers, and two villagers with the same job usually have different offers.
+- The offers of each villager change every three days of the game.
+- Visit more than one villager to find the offer that you want.
+
+This table shows all the offers that a villager can have:
 
 | Villager | You give | You get |
 |---|---|---|
@@ -191,23 +241,74 @@ People live in the villages. Each villager has a job, and the clothes show the j
 | Farmer | 10 grain seeds | 4 apples |
 | Farmer | 8 berries | 10 grain seeds |
 | Farmer | 2 honeycomb | 2 berry tarts |
+| Farmer | 2 wool | 3 loaves |
+| Farmer | 3 eggs | 1 berry tart |
+| Farmer | 6 apples | 1 honeycomb |
+| Farmer | 10 sticks | 8 berries |
+| Farmer | 3 bones | 8 grain |
+| Farmer | 2 loaves | 3 amberwood seedlings |
+| Farmer | 5 grain | 2 blossom seedlings |
+| Farmer | 8 grain | 1 giantwood seedling |
+| Farmer | 1 copper bar | 2 milk |
+| Farmer | 10 fiber | 3 apples |
 | Smith | 10 coal | 3 copper bars |
 | Smith | 8 copper bars | 4 iron bars |
 | Smith | 5 copper bars | 1 copper vest |
 | Smith | 3 iron bars | 1 iron blade |
 | Smith | 5 iron bars | 1 iron vest |
 | Smith | 3 iron bars and 4 coal | 1 iron helmet |
+| Smith | 12 coal | 2 iron bars |
+| Smith | 5 copper lumps | 6 copper bars |
+| Smith | 4 iron lumps | 5 iron bars |
+| Smith | 3 copper bars | 1 copper pick |
+| Smith | 3 copper bars and 2 sticks | 1 copper blade |
+| Smith | 4 iron bars | 1 iron pick |
+| Smith | 3 iron bars and 2 sticks | 1 iron axe |
+| Smith | 5 iron bars and 3 coal | 1 iron leg guards |
+| Smith | 2 iron bars and 2 coal | 1 iron boots |
+| Smith | 4 starglass and 4 iron bars | 1 starglass blade |
+| Smith | 4 coal and 1 copper bar | 4 lanterns |
 | Fisher | 2 cord | 2 glimmerfin |
 | Fisher | 12 sticks | 3 glimmerfin |
 | Fisher | 3 cord and 3 sticks | 1 fishing rod |
+| Fisher | 1 loaf | 3 glimmerfin |
+| Fisher | 6 berries | 2 glimmerfin |
+| Fisher | 3 coal | 3 grilled fins |
+| Fisher | 3 apples | 3 glimmerfin |
+| Fisher | 5 glimmerfin | 3 copper bars |
+| Fisher | 8 glimmerfin | 3 iron bars |
+| Fisher | 6 glimmerfin | 1 tide pearl |
+| Fisher | 8 fiber | 4 cord |
+| Fisher | 3 cord | 1 leash |
+| Fisher | 4 grilled fins | 1 name tag |
 | Animal Keeper | 3 wool | 5 bones |
 | Animal Keeper | 6 grain | 2 honeycomb |
 | Animal Keeper | 6 wool and 2 copper bars | 1 copper pet armor |
 | Animal Keeper | 6 wool and 3 iron bars | 1 iron pet armor |
+| Animal Keeper | 3 raw meat | 5 bones |
+| Animal Keeper | 4 wool | 1 leash |
+| Animal Keeper | 5 wool | 1 name tag |
+| Animal Keeper | 6 bones | 1 name tag |
+| Animal Keeper | 12 grain seeds | 5 apples |
+| Animal Keeper | 6 apples | 4 wool |
+| Animal Keeper | 3 eggs | 3 raw poultry |
+| Animal Keeper | 8 berries | 2 honeycomb |
+| Animal Keeper | 2 copper bars | 1 shears |
+| Animal Keeper | 8 wool and 3 starglass | 1 starglass pet armor |
 | Scholar | 2 dusk dust | 1 mending draught |
 | Scholar | 3 dusk dust | 1 swift draught |
 | Scholar | 3 dusk dust and 2 spark dust | 1 leap draught |
 | Scholar | 8 glass | 1 starglass |
 | Scholar | 2 starglass | 1 shell draught |
+| Scholar | 6 spark dust | 1 night draught |
+| Scholar | 4 dusk dust | 1 starglass |
+| Scholar | 8 coal | 4 spark dust |
+| Scholar | 5 bones | 3 dusk dust |
+| Scholar | 5 starflowers | 1 mending draught |
+| Scholar | 5 rosepetals | 1 swift draught |
+| Scholar | 3 ember blooms | 1 starglass |
+| Scholar | 4 glowcaps | 1 night draught |
+| Scholar | 2 honeycomb | 1 mending draught |
+| Scholar | 1 starglass | 2 name tags |
 
 Nobody can hurt a villager.

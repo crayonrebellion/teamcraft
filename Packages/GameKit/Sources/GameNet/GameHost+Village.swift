@@ -35,11 +35,27 @@ extension GameHost {
         return result
     }
 
+    /// The present offers of a villager. The place of the home gives each villager its own offers.
+    public func offers(of id: UInt32) -> [Trade] {
+        guard let villager = animals[id], villager.kind == .villager, let job = Job(rawValue: villager.breed) else { return [] }
+        let person = villager.home.map { PositionHash.value(Int32($0.x.rounded(.down)), 511, Int32($0.z.rounded(.down)), settings.seed) } ?? id
+        return Trade.offers(of: job, person: person, day: settings.day)
+    }
+
+    func sendOffers(_ id: UInt32, _ number: UInt16) {
+        guard let player = players[number], let villager = animals[id], distance(villager.body.position, player.pose.position) < 8 else { return }
+        send(.offers(villager: id, offers(of: id).map(\.id)), to: player)
+    }
+
     func trade(_ id: UInt32, _ offer: UInt8, _ number: UInt16) {
         guard var player = players[number], player.vitals.isAlive, let villager = animals[id], villager.kind == .villager,
               distance(villager.body.position, player.pose.position) < 6.5, Int(offer) < Trade.all.count else { return }
         let trade = Trade.all[Int(offer)]
-        guard trade.job.rawValue == villager.breed else { return }
+        guard offers(of: id).contains(trade) else {
+            // The offers can change while the player looks at them.
+            sendOffers(id, number)
+            return tell(number, "The villager has new offers now.")
+        }
         guard player.satchel.make(trade.recipe) else { return tell(number, "You do not have the items or the space for this trade.") }
         players[number] = player
         animals[id]!.joyTime = 2
@@ -128,6 +144,7 @@ extension GameHost {
         guard cat.owner == player.profile.id else { return tell(number, "This cat is the friend of a different player.") }
         guard player.headCat == nil else { return tell(number, "You have a cat on your head.") }
         guard !cat.isFallen else { return tell(number, "The cat has no health. Feed it honeycomb.") }
+        guard cat.leash == nil else { return tell(number, "Take the leash off first.") }
         players[number]!.headCat = id
         animals[id]!.isSitting = false
         sendAll(headsMessage)

@@ -339,6 +339,7 @@ extension GameHost {
     private func faint(_ number: UInt16, _ reason: String) {
         letGo(number)
         putDownCat(number)
+        dropLeashes(of: number)
         guard var player = players[number] else { return }
         player.openChest = nil
         player.digging = nil
@@ -410,9 +411,9 @@ extension GameHost {
             changedChests = []
             let open = Set(players.values.compactMap(\.openChest))
             chests = chests.filter { open.contains($0.key) }
-            try store.saveDetail("animals 3", data: animalData)
+            try store.saveDetail("animals 4", data: animalData)
             try store.saveDetail("settled 0", data: settledData)
-            for old in 0...2 { try store.saveDetail("animals \(old)", data: nil) }
+            for old in 0...3 { try store.saveDetail("animals \(old)", data: nil) }
             guard areDropsChanged else { return }
             var writer = ByteWriter()
             writer.write(UInt32(drops.count))

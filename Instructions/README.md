@@ -7,7 +7,7 @@ These pages show all the options of the game.
 | [1. Start and join](1-Start-and-Join.md) | Install the app, make a world, and play together |
 | [2. Controls](2-Controls.md) | Keys, mouse, controller, satchel, and map |
 | [3. Survival](3-Survival.md) | Health, food, tools, armor, farms, bee hives, the hunt, and monsters |
-| [4. Animals and villages](4-Animals-and-Villages.md) | Wolves, cats, dragons, horses, birds, other animals, village chests, and trades |
+| [4. Animals and villages](4-Animals-and-Villages.md) | Areas, wolves, cats, dragons, horses, birds, name tags, leashes, village chests, and trades |
 | [5. Recipes](5-Recipes.md) | All items that you can make |
 | [6. Circuits](6-Circuits.md) | Wires, switches, gates, and pushers |
 | [7. Magic and the Underglow](7-Magic-and-the-Underglow.md) | Runes, drinks, wells, and the Tide Warden |
@@ -30,7 +30,9 @@ Make a **creative** world, and then do these steps:
 10. Right-click a wild bird with grain seeds until it is tame.
 11. Right-click a wild dragon with glimmerfin until it is tame. Right-click it again, and fly. Press the left button to use its breath.
 12. Go to a village, and right-click a cat with glimmerfin until it is tame. Left-click it to put it on your head.
-13. Right-click a villager to see the trades.
+13. Right-click two villagers with the same job. They usually have different offers.
 14. Move the pointer to an item in the satchel or in a chest to see its name.
+15. Press E, and click the name tag and the leash. Right-click your pet with the name tag, and write a name.
+16. Right-click a cow with the leash, and walk. Then right-click a fence to tie the cow there.
 
 Use a **survival** world for the hunt and for fights. Creative worlds have no monsters, and animals leave no meat there.

@@ -4,13 +4,17 @@ import GameCore
 /// The effects of the bites of special wolves.
 struct Ailments {
     var burn = 0.0, freeze = 0.0, stun = 0.0
+    /// The seconds that roots hold the target.
+    var root = 0.0
+    /// True when the target cannot move.
+    var isHeld: Bool { stun > 0 || root > 0 }
     /// The player who gets the points.
     var by: UInt16 = 0
 
     /// Returns the damage from the fire.
     mutating func step(_ time: Double) -> Float {
         let damage = burn > 0 ? Float(time * 1.5) : 0
-        (burn, freeze, stun) = (max(burn - time, 0), max(freeze - time, 0), max(stun - time, 0))
+        (burn, freeze, stun, root) = (max(burn - time, 0), max(freeze - time, 0), max(stun - time, 0), max(root - time, 0))
         return damage
     }
 }
@@ -49,7 +53,7 @@ private func cell(_ p: SIMD3<Double>) -> BlockPosition {
 }
 
 extension GameHost {
-    private static let creaturesPerPlayer = 6
+    private static let creaturesPerPlayer = 4
 
     var isNight: Bool { settings.timeOfDay > 0.79 || settings.timeOfDay < 0.21 }
 
@@ -73,7 +77,7 @@ extension GameHost {
             spores = [:]
             return
         }
-        if stepNumber % (3 * 40) == 0 { for number in players.keys.sorted() { trySpawn(near: number) } }
+        if stepNumber % (3 * 60) == 0 { for number in players.keys.sorted() { trySpawn(near: number) } }
         for id in creatures.keys.sorted() {
             guard var creature = creatures[id] else { continue }
             creature.health -= creature.ailments.step(time)
@@ -121,7 +125,7 @@ extension GameHost {
         }
         switch Int.random(in: 0..<10) {
         case 0..<4: spawn(.gloomcap, at: point)
-        case 4..<8: for step in 0..<3 { spawn(.rattlekin, at: point + [0, Double(step) * 0.01, 0]) }
+        case 4..<8: for step in 0..<min(3, Self.creaturesPerPlayer - near) { spawn(.rattlekin, at: point + [0, Double(step) * 0.01, 0]) }
         default: if isOutside { spawn(.duskwing, at: point + [0, 2, 0]) } else { spawn(.gloomcap, at: point) }
         }
     }
@@ -188,7 +192,7 @@ extension GameHost {
         creature.hurtTime = max(creature.hurtTime - time, 0)
         let toTarget = Float(atan2(offset.x, -offset.z))
         creature.body.speedFactor = creature.ailments.freeze > 0 ? 0.35 : 1
-        if creature.ailments.stun > 0 {
+        if creature.ailments.isHeld {
             creature.input = MoveInput()
             creature.attackDelay = max(creature.attackDelay, 0.3)
             for _ in 0..<3 { creature.body.step(creature.input, yaw: creature.yaw, world: HostBlocks { self.block(at: $0) }, time: time / 3) }
@@ -389,6 +393,7 @@ extension GameHost {
         guard canBuild(at: position, player) || kind?.isDoor == true || [.glowWell, .tideBell, .bedroll].contains(kind) else {
             return tell(number, "The host guards this area.")
         }
+        if kind?.isFence == true { return useFence(at: position, number) }
         switch kind {
         case .dryWell: repairWell(at: position, number)
         case .glowWell: travel(from: position, number)
@@ -444,7 +449,7 @@ extension GameHost {
             return EntityState(id: id, kind: kind, detail: detail, position: creature.body.position,
                                yaw: creature.yaw, condition: Condition(
                                    health: creature.health / (creature.warden?.strength ?? creature.kind.health), isBurning: creature.ailments.burn > 0,
-                                   isFrozen: creature.ailments.freeze > 0, isStunned: creature.ailments.stun > 0).value)
+                                   isFrozen: creature.ailments.freeze > 0, isStunned: creature.ailments.stun > 0, isRooted: creature.ailments.root > 0).value)
         } + spores.map { id, spore in
             let kind: EntityKind = switch spore.kind {
             case .spore: .spore

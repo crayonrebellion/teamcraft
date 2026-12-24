@@ -132,6 +132,15 @@ public struct Satchel: Sendable, Equatable {
         return slots[slot]
     }
 
+    /// Writes a name on one tag. The satchel does not change if there is no place for the new tag.
+    public mutating func writeName(slot: Int, _ text: String) -> Bool {
+        guard slots.indices.contains(slot), slots[slot]?.item == .thing(.nameTag), let tag = ItemStack.nameTag(text) else { return false }
+        var copy = self
+        guard copy.take(1, from: slot) != nil, copy.add(tag) == nil else { return false }
+        self = copy
+        return true
+    }
+
     /// Puts a rune on a tool. The tool does not change if the items for the price are missing.
     public mutating func engrave(slot: Int, rune: Rune) -> Int? {
         guard slots.indices.contains(slot), var stack = slots[slot] else { return nil }
@@ -160,6 +169,7 @@ public struct Satchel: Sendable, Equatable {
             writer.write(slot.count)
             writer.write(slot.wear)
             if slot.item.tool != nil { writer.write(slot.mark) }
+            if slot.item == .thing(.nameTag) { writer.write(slot.label ?? "") }
         }
     }
 
@@ -180,6 +190,13 @@ public struct Satchel: Sendable, Equatable {
                 let mark = try reader.read(UInt8.self)
                 if mark != 0 {
                     guard let rune = Rune(rawValue: mark & 15), stack.setRune(rune, level: mark >> 4) else { throw DataError.incorrect("rune") }
+                }
+            }
+            if item == .thing(.nameTag) {
+                let text = try reader.readString(limit: 256)
+                if !text.isEmpty {
+                    guard let tag = ItemStack.nameTag(text, amount) else { throw DataError.incorrect("name tag") }
+                    stack = tag
                 }
             }
             guard wear < stack.durability else { throw DataError.incorrect("item") }

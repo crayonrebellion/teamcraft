@@ -14,6 +14,8 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | 5 Stick | 2 Any Planks |
 | Cord | 3 Fiber |
 | Workbench | 6 Any Planks, 2 Stick |
+| 3 Blossomwood Planks | 1 Blossomwood Log |
+| 3 Giantwood Planks | 1 Giantwood Log |
 
 ## At a workbench
 
@@ -110,6 +112,7 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Starglass Boots | 3 Starglass, 1 Cord |
 | Starglass Pet Armor | 5 Starglass, 2 Wool, 2 Cord |
 | Bee Hive | 6 Any Planks, 2 Honeycomb |
+| Leash | 4 Cord |
 
 ## At a kiln
 

@@ -68,6 +68,7 @@ struct GameOverlay: View {
             case .runes: RunePanel(session: session)
             case .map: MapPanel(session: session)
             case .trade: TradePanel(session: session)
+            case .petName: PetNamePanel(session: session)
             case .settings: SettingsPanel { session.panel = .pause }
             case .none, .chat: EmptyView()
             }
@@ -86,8 +87,8 @@ struct GameOverlay: View {
         GeometryReader { area in
             ForEach(session.tags) { tag in
                 Text(tag.name)
-                    .font(.system(.callout, weight: .bold))
-                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .font(.system(tag.isPet ? .caption : .callout, weight: .bold))
+                    .padding(.horizontal, tag.isPet ? 7 : 10).padding(.vertical, tag.isPet ? 2 : 3)
                     .foregroundStyle(.white)
                     .background(Color.night.opacity(0.65), in: .rect(cornerRadius: 3))
                     .overlay(Rectangle().strokeBorder(Color.explorer(tag.color), lineWidth: 1.5))
@@ -278,7 +279,7 @@ private struct BlockPanel: View {
 
     /// The items that are useful in a creative world. Most of them are for animals.
     private static let things: [Thing] = [.apple, .bone, .glimmerfin, .honeycomb, .rawPoultry, .grain, .grainSeed, .berries, .stick, .shears, .ironBlade,
-                                           .copperPetArmor, .ironPetArmor, .starglassPetArmor]
+                                           .copperPetArmor, .ironPetArmor, .starglassPetArmor, .nameTag, .leash]
 
     private var items: [Item] {
         let blocks = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map { Item.block($0.kind) }

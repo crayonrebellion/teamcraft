@@ -21,6 +21,7 @@ extension GameHost {
     /// Gives food to a wild animal. The animal is tame after one to three times.
     func tame(_ animal: inout Animal, _ player: Player) {
         animal.trust += 1
+        animal.isKept = true
         let name = animal.kind.word, food = switch animal.kind { case .wolf: "bone"; case .bird: "seeds"; case .cat, .dragon: "fish"; default: "apple" }
         guard animal.trust >= 3 || Int.random(in: 0..<3) == 0 else {
             return tell(player.number, "The \(name) likes the \(food). Give it more.")
@@ -114,6 +115,7 @@ extension GameHost {
             animal.body.isFlying = true
             animal.flightTime = 6
         }
+        if animal.health <= 0 { dropLeash(&animal) }
         animals[id] = animal.health > 0 ? animal : nil
         if animal.health <= 0 { leaveItems(animal, isLucky: isLucky) }
     }
@@ -131,7 +133,7 @@ extension GameHost {
         animal.isHopping = false
         animal.isFighting = false
         animal.attackDelay = max(animal.attackDelay - time, 0)
-        guard animal.ailments.stun == 0 else { return animal.input = MoveInput() }
+        guard !animal.ailments.isHeld else { return animal.input = MoveInput() }
         guard animal.kind != .bird, let foe = players[animal.foe], foe.vitals.isAlive else { return }
         let offset = foe.pose.position - animal.body.position
         // A dragon attacks only a player with a blade in the hand.
@@ -154,7 +156,7 @@ extension GameHost {
     private func owner(of animal: Animal) -> Player? { players.values.first { $0.profile.id == animal.owner } }
 
     /// True when the host must move the animal, also when no player is near it.
-    func followsOwner(_ animal: Animal) -> Bool { animal.owner != nil && !animal.isSitting && !animal.isFallen && owner(of: animal) != nil }
+    func followsOwner(_ animal: Animal) -> Bool { animal.owner != nil && !animal.isSitting && !animal.isFallen && animal.leash == nil && owner(of: animal) != nil }
 
     /// True when a wolf with a light shield is near the player.
     func hasShield(_ number: UInt16) -> Bool {
@@ -284,8 +286,8 @@ extension GameHost {
     /// The target of a pet fights back. Armor stops a part of the damage.
     private func strikeBack(_ foe: Foe, _ animal: inout Animal, _ owner: Player) {
         let strength: Float = switch foe {
-        case .creature(let id): creatures[id].map { $0.ailments.stun > 0 ? 0 : $0.kind.strength } ?? 0
-        case .animal(let id): animals[id].map { $0.ailments.stun > 0 || $0.youth > 0 ? 0 : $0.kind.strength } ?? 0
+        case .creature(let id): creatures[id].map { $0.ailments.isHeld ? 0 : $0.kind.strength } ?? 0
+        case .animal(let id): animals[id].map { $0.ailments.isHeld || $0.youth > 0 ? 0 : $0.kind.strength } ?? 0
         case .player: 0
         }
         guard strength > 0, Float.random(in: 0..<1) < 0.55 else { return }
@@ -309,6 +311,7 @@ extension GameHost {
         case .frost: ailments.freeze = 4
         case .storm: ailments.stun = 0.6
         case .stone: ailments.stun = 1.2
+        case .forest: ailments.root = 3.5
         default: break
         }
     }

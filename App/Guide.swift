@@ -64,7 +64,7 @@ final class Guide {
                      isDone: { Underglow.contains($0.body.position.x) }),
             ]
         }
-        let logs: Set<Item> = [.block(.amberLog), .block(.silverLog), .block(.needleLog)]
+        let logs: Set<Item> = [.block(.amberLog), .block(.silverLog), .block(.needleLog), .block(.blossomLog), .block(.giantLog)]
         return [
             walk,
             map,

@@ -75,9 +75,9 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
     /// The powers that an animal of this kind can have.
     public var powers: [WolfPower] {
         switch self {
-        case .wolf, .cat: WolfPower.allCases
-        // Fire is in the list two times, so it is more usual.
-        case .dragon: [.fire, .fire, .frost, .storm, .healing, .stone]
+        // Only a dragon has the power of the forest.
+        case .wolf, .cat: WolfPower.allCases.filter { $0 != .forest }
+        case .dragon: [.fire, .frost, .storm, .healing, .stone, .forest]
         default: []
         }
     }
@@ -143,23 +143,51 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
         case .horse: 6
         case .wolf: 8
         case .cat: 12
-        case .dragon: 6
+        case .dragon: 7
         case .villager: UInt8(Job.allCases.count)
         }
     }
 
-    /// The animals that live in an area. An animal that is in the list two times is more usual.
+    /// The usual animals. Wolves and dragons are not in this list, because they come at their own time.
     public static func residents(of biome: Biome) -> [AnimalKind] {
         switch biome {
         case .meadow: [.sheep, .sheep, .cow, .cow, .horse, .horse, .pig, .puddleHen]
-        case .amberForest: [.pig, .pig, .wolf, .wolf, .cow, .sheep, .horse, .dragon, .dragon]
-        case .silverGrove: [.wolf, .wolf, .horse, .woolback, .sheep, .cow, .dragon, .dragon]
-        case .needlewood: [.wolf, .wolf, .wolf, .woolback, .sheep, .dragon, .dragon, .dragon]
-        case .snowfield: [.wolf, .woolback, .woolback, .sheep, .dragon]
+        case .amberForest: [.pig, .pig, .cow, .sheep, .horse]
+        case .silverGrove: [.horse, .woolback, .sheep, .cow]
+        case .needlewood: [.woolback, .sheep, .pig]
+        case .snowfield: [.woolback, .woolback, .sheep]
         case .marsh: [.puddleHen, .puddleHen, .pig, .shellTortoise]
         case .dunes: [.shellTortoise, .shellTortoise, .horse]
-        case .highlands: [.woolback, .sheep, .horse]
+        case .highlands: [.woolback, .woolback, .sheep]
+        case .emberLand: [.shellTortoise, .shellTortoise, .pig]
+        case .blossomValley: [.horse, .horse, .sheep, .cow, .puddleHen]
+        case .redCanyon: [.horse, .horse, .shellTortoise]
+        case .giantWoods: [.pig, .pig, .cow]
+        case .glowcapHollow: [.puddleHen, .shellTortoise, .pig, .woolback]
         }
+    }
+
+    public static func hasWolves(_ biome: Biome) -> Bool {
+        ![.marsh, .dunes, .emberLand, .glowcapHollow].contains(biome)
+    }
+
+    /// The looks of the dragons that live in an area. The look decides the breath. Some areas have no dragons.
+    public static func dragons(of biome: Biome) -> [UInt8] {
+        switch biome {
+        case .emberLand: [0, 1]
+        case .snowfield, .needlewood: [2]
+        case .highlands: [3]
+        case .blossomValley: [4]
+        case .redCanyon: [5]
+        case .giantWoods: [6]
+        case .meadow, .amberForest, .silverGrove, .dunes, .marsh, .glowcapHollow: []
+        }
+    }
+
+    /// The breath of a wild dragon with this look.
+    public static func dragonPower(breed: UInt8) -> WolfPower {
+        let powers: [WolfPower] = [.fire, .fire, .frost, .storm, .healing, .stone, .forest]
+        return powers[Int(breed) % powers.count]
     }
 }
 
@@ -238,7 +266,7 @@ public enum Farming {
     public static func isGrowing(_ block: Block) -> Bool {
         switch block.kind {
         case .grainCrop: block.state < ripeStage
-        case .amberSeedling, .silverSeedling, .needleSeedling: true
+        case .amberSeedling, .silverSeedling, .needleSeedling, .blossomSeedling, .giantSeedling: true
         case .hangingApple: block.state != 0
         case .emptyHive: true
         default: false
@@ -249,7 +277,7 @@ public enum Farming {
     public static func burned(_ block: Block) -> Block? {
         let definition = block.definition
         switch block.kind {
-        case .turf, .snowTurf: return Block(.soil)
+        case _ where block.kind.isTurf: return Block(.soil)
         // Two plants of the Underglow grow below water.
         case .glowKelp, .seaFan: return nil
         case .bedroll, .hangingApple: return .air
@@ -262,9 +290,10 @@ public enum Farming {
     public static func canStand(_ plant: BlockKind, on ground: BlockKind) -> Bool {
         switch plant {
         case .grainCrop: ground == .tilledSoil
-        case .thornbush: ground == .sand
+        case .thornbush, .dryGrass: [.sand, .redSand, .soil].contains(ground) || ground.isTurf
+        case .emberBloom: [.emberRock, .ash, .soil].contains(ground) || ground.isTurf
         case .glowKelp, .seaFan: ground == .reefSand || ground == .reefStone || ground == .sand
-        default: [.soil, .turf, .snowTurf, .peat, .tilledSoil].contains(ground)
+        default: ground.canBeTilled || ground == .tilledSoil
         }
     }
 
@@ -273,6 +302,8 @@ public enum Farming {
         case .amberLeaves: .amberSeedling
         case .silverLeaves: .silverSeedling
         case .needleLeaves: .needleSeedling
+        case .blossomLeaves: .blossomSeedling
+        case .giantLeaves: .giantSeedling
         default: nil
         }
     }
@@ -282,7 +313,7 @@ public enum Tree {
     public struct Part: Sendable {
         public let x, y, z: Int
         public let kind: BlockKind
-        public var isLog: Bool { BlockDefinition.of(kind).tool == .axe && kind != .beeHive }
+        public var isLog: Bool { BlockDefinition.of(kind).tool == .axe && kind != .beeHive && kind != .glowcapTop }
     }
 
     /// The apples below a ring of leaves. One tree has two to five apples.
@@ -329,6 +360,48 @@ public enum Tree {
             if random >> 4 & 3 == 0 { parts += apples(below: height - 4, corners: [(1, 1), (-1, 1), (-1, -1), (1, -1)], random: random) }
             parts += hive(at: height - 6, random)
             for level in 0..<height { parts.append(Part(x: 0, y: level, z: 0, kind: .silverLog)) }
+        case .blossomSeedling:
+            // A wide and flat crown on two branches.
+            let height = 5 + extra / 2, side = [(1, 0), (0, 1), (-1, 0), (0, -1)][Int(random >> 12 & 3)]
+            for (cx, cz, cy, wide) in [(0, 0, height + 1, 3), (side.0 * 3, side.1 * 3, height - 1, 2), (-side.0 * 2, -side.1 * 2, height, 2)] {
+                for y in 0...1 {
+                    let radius = wide - y
+                    for z in -radius...radius {
+                        for x in -radius...radius where abs(x) + abs(z) < radius * 2 { parts.append(Part(x: cx + x, y: cy + y, z: cz + z, kind: .blossomLeaves)) }
+                    }
+                }
+            }
+            if random >> 4 & 3 == 0 { parts += apples(below: height + 1, corners: [(1, 1), (-1, 1), (-1, -1), (1, -1)], random: random) }
+            parts += hive(at: height - 3, random)
+            for level in 0...height { parts.append(Part(x: 0, y: level, z: 0, kind: .blossomLog)) }
+            for step in 1...2 { parts.append(Part(x: side.0 * step, y: height - 2 + step / 2, z: side.1 * step, kind: .blossomLog)) }
+        case .giantSeedling:
+            // The trunk is two blocks wide. Rings of leaves are on the upper half, and roots are at the bottom.
+            let height = 19 + Int(random >> 3 & 7)
+            for (level, radius) in [(height / 2, 3), (height / 2 + 4, 4), (height - 5, 3), (height - 1, 5), (height, 4), (height + 1, 2)] {
+                for z in -radius...radius + 1 {
+                    for x in -radius...radius + 1 {
+                        let far = max(abs(Float(x) - 0.5), abs(Float(z) - 0.5)), near = min(abs(Float(x) - 0.5), abs(Float(z) - 0.5))
+                        if far + near * 0.6 <= Float(radius) + 0.8 { parts.append(Part(x: x, y: level, z: z, kind: .giantLeaves)) }
+                    }
+                }
+            }
+            for (x, z, bit) in [(-1, 0, 14), (2, 1, 15), (1, -1, 16), (0, 2, 18)] where random >> UInt32(bit) & 1 == 1 {
+                parts.append(Part(x: x, y: 0, z: z, kind: .giantLog))
+                if random >> UInt32(bit + 6) & 1 == 1 { parts.append(Part(x: x, y: 1, z: z, kind: .giantLog)) }
+            }
+            for level in 0..<height { for z in 0...1 { for x in 0...1 { parts.append(Part(x: x, y: level, z: z, kind: .giantLog)) } } }
+        case .smallGlowcap:
+            // A large mushroom with a square cap. The edge of the cap is one block lower.
+            let height = 4 + Int(random & 7), radius = 2 + Int(random >> 3 & 1)
+            for z in -radius...radius {
+                for x in -radius...radius where abs(x) + abs(z) < radius * 2 {
+                    parts.append(Part(x: x, y: height, z: z, kind: .glowcapTop))
+                    if max(abs(x), abs(z)) == radius { parts.append(Part(x: x, y: height - 1, z: z, kind: .glowcapTop)) }
+                    if max(abs(x), abs(z)) < radius - 1 { parts.append(Part(x: x, y: height + 1, z: z, kind: .glowcapTop)) }
+                }
+            }
+            for level in 0..<height { parts.append(Part(x: 0, y: level, z: 0, kind: .glowcapStem)) }
         default:
             let height = 5 + extra / 2
             for y in -2...2 {

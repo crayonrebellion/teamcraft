@@ -140,12 +140,16 @@ extension GameHost {
             if breath.power == .frost { freezeWater(near: center) }
             return false
         }
-        if [.fire, .healing].contains(breath.power) {
+        if [.fire, .healing, .forest].contains(breath.power) {
             for y in Int32(-1)...1 {
                 for z in Int32(-1)...1 {
                     for x in Int32(-1)...1 where abs(x) + abs(y) + abs(z) < 3 {
                         let place = center + [x, y, z]
-                        if breath.power == .fire { burn(at: place) } else { help(plantAt: place) }
+                        switch breath.power {
+                        case .fire: burn(at: place)
+                        case .forest: plant(at: place)
+                        default: help(plantAt: place)
+                        }
                     }
                 }
             }
@@ -175,6 +179,14 @@ extension GameHost {
                 if block(at: place)?.kind == .water, block(at: place + [0, 1, 0])?.isAir == true, !isGuarded(place) { setBlock(Block(.ice), at: place) }
             }
         }
+    }
+
+    /// The forest breath makes trees grow, and it puts new plants on free turf.
+    private func plant(at place: BlockPosition) {
+        guard let space = block(at: place), !isGuarded(place) else { return }
+        if Farming.isGrowing(space) { return help(plantAt: place) }
+        guard space.isAir, block(at: place + [0, -1, 0])?.kind.isTurf == true, Int.random(in: 0..<9) == 0 else { return }
+        setBlock(Block([.fern, .fern, .starflower, .rosepetal, .tallGrass].randomElement()!), at: place)
     }
 
     private func help(plantAt place: BlockPosition) {

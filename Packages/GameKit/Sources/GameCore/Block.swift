@@ -26,6 +26,18 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case hangingApple
     /// A home of bees with honeycomb, and the same home after the harvest.
     case beeHive, emptyHive
+    // The ground, the plants, and the trees of the biomes of version 1.4.
+    case amberTurf, silverTurf, blossomTurf, mossTurf, glowTurf
+    case emberRock, emberVein, ash, emberBloom
+    case redSand, redRock, orangeRock, paleRock, dryGrass
+    case blossomLog, blossomLeaves, blossomPlanks, blossomSeedling, rosepetal, starflower
+    case giantLog, giantLeaves, giantPlanks, giantSeedling, fern
+    case glowcapStem, glowcapTop, smallGlowcap
+
+    /// Soil with a cover of living plants.
+    public var isTurf: Bool { [.turf, .snowTurf, .amberTurf, .silverTurf, .blossomTurf, .mossTurf, .glowTurf].contains(self) }
+    /// The ground that a shovel changes into tilled soil.
+    public var canBeTilled: Bool { isTurf || self == .soil || self == .peat }
 }
 
 public enum BlockShape: UInt8, Sendable {
@@ -202,6 +214,34 @@ public struct BlockDefinition: Sendable {
         case .hangingApple: part(kind, "Hanging Apple", solid: false, hardness: 0.1)
         case .beeHive: .init(kind, "Full Bee Hive", hardness: 1, tool: .axe)
         case .emptyHive: .init(kind, "Bee Hive", hardness: 1, tool: .axe)
+        case .amberTurf: .init(kind, "Amber Turf", hardness: 0.9, tool: .shovel)
+        case .silverTurf: .init(kind, "Silver Turf", hardness: 0.9, tool: .shovel)
+        case .blossomTurf: .init(kind, "Blossom Turf", hardness: 0.9, tool: .shovel)
+        case .mossTurf: .init(kind, "Mossy Turf", hardness: 0.9, tool: .shovel)
+        case .glowTurf: .init(kind, "Glowcap Turf", hardness: 0.9, tool: .shovel)
+        case .emberRock: .init(kind, "Ember Rock", hardness: 6, tool: .pick, tier: 1)
+        case .emberVein: .init(kind, "Ember Vein", light: [13, 6, 1], hardness: 6, tool: .pick, tier: 1)
+        case .ash: .init(kind, "Ash", hardness: 0.7, tool: .shovel)
+        case .emberBloom: .init(kind, "Ember Bloom", .plant, solid: false, opacity: 0, light: [8, 4, 1], hardness: 0.1)
+        case .redSand: .init(kind, "Red Sand", hardness: 0.7, tool: .shovel)
+        case .redRock: .init(kind, "Red Rock", hardness: 4, tool: .pick, tier: 1)
+        case .orangeRock: .init(kind, "Orange Rock", hardness: 4, tool: .pick, tier: 1)
+        case .paleRock: .init(kind, "Pale Rock", hardness: 4, tool: .pick, tier: 1)
+        case .dryGrass: plant(kind, "Dry Grass")
+        case .blossomLog: .init(kind, "Blossomwood Log", hardness: 3, tool: .axe)
+        case .blossomLeaves: .init(kind, "Blossomwood Leaves", opacity: 1, hardness: 0.3, tool: .shears)
+        case .blossomPlanks: .init(kind, "Blossomwood Planks", hardness: 2.5, tool: .axe)
+        case .blossomSeedling: plant(kind, "Blossomwood Seedling")
+        case .rosepetal: plant(kind, "Rosepetal")
+        case .starflower: plant(kind, "Starflower")
+        case .giantLog: .init(kind, "Giantwood Log", hardness: 3, tool: .axe)
+        case .giantLeaves: .init(kind, "Giantwood Leaves", opacity: 1, hardness: 0.3, tool: .shears)
+        case .giantPlanks: .init(kind, "Giantwood Planks", hardness: 2.5, tool: .axe)
+        case .giantSeedling: plant(kind, "Giantwood Seedling")
+        case .fern: plant(kind, "Fern")
+        case .glowcapStem: .init(kind, "Glowcap Stem", hardness: 1, tool: .axe)
+        case .glowcapTop: .init(kind, "Glowcap", light: [6, 11, 13], hardness: 0.8, tool: .axe)
+        case .smallGlowcap: .init(kind, "Small Glowcap", .plant, solid: false, opacity: 0, light: [3, 7, 8], hardness: 0.1)
         default: shaped(kind)
         }
     }

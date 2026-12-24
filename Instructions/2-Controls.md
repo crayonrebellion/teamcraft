@@ -36,6 +36,9 @@ These keys always stay the same:
 | Right button | Build, eat, drink, open a chest, or use a door |
 | Right button on an animal | Feed it, ride a horse or a dragon, or tell a wolf, a cat, or a bird to stay |
 | Right button with pet armor on your pet | Put the armor on the pet |
+| Right button with a named tag on your pet | Give the name to the pet |
+| Right button with a leash on an animal | Lead the animal, or take the leash off |
+| Right button on a fence when you lead an animal | Tie the animal to the fence |
 | Right button on a villager | Trade |
 | Right button on a full bee hive | Take the honeycomb |
 
@@ -66,6 +69,7 @@ When you look at an animal or a monster, its name and its health are below the c
 - You can also click an item, and then click its new place.
 - Hold Option when you release the button, or for the second click, to move one half of the items.
 - The four places for your armor are below the bar. You see them when no chest is open.
+- The place for a name tag is below the armor. You see it when you stand near a workbench.
 - Select an item, and then select **Drop** to throw it on the ground.
 - Use **Search** to find a recipe. Select **Ready now** to see only the recipes that you can make at this time.
 

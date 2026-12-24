@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 8
+    public static let version: UInt16 = 9
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -135,6 +135,24 @@ public enum ClientMessage: Sendable, Equatable {
     case breathe
     /// Puts the cat from the head on the ground.
     case putDownCat
+    /// Asks for the offers of a villager.
+    case askOffers(villager: UInt32)
+    /// Writes a name on a tag at a workbench.
+    case writeName(slot: UInt8, String)
+    /// Gives a pet a name in a creative world.
+    case namePet(UInt32, String)
+}
+
+/// One leash. A player holds its other end, or it is on a fence.
+public struct Lead: Sendable, Equatable {
+    public var animal: UInt32
+    /// The number of the player, or zero.
+    public var player: UInt16
+    public var fence: BlockPosition
+
+    public init(animal: UInt32, player: UInt16 = 0, fence: BlockPosition = BlockPosition(x: 0, y: 0, z: 0)) {
+        (self.animal, self.player, self.fence) = (animal, player, fence)
+    }
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -175,6 +193,12 @@ public enum HostMessage: Sendable, Equatable {
     case heads([UInt16: UInt32])
     /// Tame birds hold the player, so the player falls slowly.
     case softFall(Bool)
+    /// The present offers of a villager.
+    case offers(villager: UInt32, [UInt8])
+    /// The names of all pets with a name tag.
+    case petNames([UInt32: String])
+    /// All leashes.
+    case leads([Lead])
 }
 
 extension ByteWriter {
@@ -348,6 +372,17 @@ extension ClientMessage {
             w.write(offer)
         case .breathe: w.write(UInt8(27))
         case .putDownCat: w.write(UInt8(28))
+        case .askOffers(let villager):
+            w.write(UInt8(29))
+            w.write(villager)
+        case .writeName(let slot, let text):
+            w.write(UInt8(30))
+            w.write(slot)
+            w.write(text)
+        case .namePet(let id, let text):
+            w.write(UInt8(31))
+            w.write(id)
+            w.write(text)
         }
         return w.bytes
     }
@@ -391,6 +426,9 @@ extension ClientMessage {
         case 26: self = .trade(villager: try r.read(), offer: try r.read())
         case 27: self = .breathe
         case 28: self = .putDownCat
+        case 29: self = .askOffers(villager: try r.read())
+        case 30: self = .writeName(slot: try r.read(), try r.readString(limit: 512))
+        case 31: self = .namePet(try r.read(), try r.readString(limit: 512))
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }
@@ -507,6 +545,26 @@ extension HostMessage {
         case .heads(let heads):
             w.write(UInt8(25))
             w.write(heads)
+        case .offers(let villager, let offers):
+            w.write(UInt8(27))
+            w.write(villager)
+            w.write(UInt8(offers.count))
+            for offer in offers { w.write(offer) }
+        case .petNames(let names):
+            w.write(UInt8(28))
+            w.write(UInt16(names.count))
+            for (id, name) in names {
+                w.write(id)
+                w.write(name)
+            }
+        case .leads(let leads):
+            w.write(UInt8(29))
+            w.write(UInt16(leads.count))
+            for lead in leads {
+                w.write(lead.animal)
+                w.write(lead.player)
+                w.write(lead.fence)
+            }
         }
         return w.bytes
     }
@@ -573,6 +631,18 @@ extension HostMessage {
             self = .worn(worn)
         case 25: self = .heads(try r.readNumbers())
         case 26: self = .softFall(try r.readBool())
+        case 27:
+            let villager = try r.read(UInt32.self)
+            self = .offers(villager: villager, try (0..<(try r.read(UInt8.self))).map { _ in try r.read(UInt8.self) })
+        case 28:
+            var names: [UInt32: String] = [:]
+            for _ in 0..<(try r.read(UInt16.self)) {
+                let id = try r.read(UInt32.self)
+                names[id] = try r.readString(limit: 256)
+            }
+            self = .petNames(names)
+        case 29:
+            self = .leads(try (0..<(try r.read(UInt16.self))).map { _ in Lead(animal: try r.read(), player: try r.read(), fence: try r.readBlockPosition()) })
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

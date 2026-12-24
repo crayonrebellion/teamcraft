@@ -2,6 +2,8 @@
 /// Saved worlds contain these numbers. Add new cases only at the end.
 public enum WolfPower: UInt8, CaseIterable, Sendable, Codable {
     case fire = 1, frost, storm, healing, stone, shadow, luck, shield
+    /// Only dragons of the giant woods have this power.
+    case forest
 
     public var name: String {
         switch self {
@@ -13,6 +15,7 @@ public enum WolfPower: UInt8, CaseIterable, Sendable, Codable {
         case .shadow: "Shadow Jump"
         case .luck: "Lucky Nose"
         case .shield: "Light Shield"
+        case .forest: "Forest Bite"
         }
     }
 
@@ -26,6 +29,7 @@ public enum WolfPower: UInt8, CaseIterable, Sendable, Codable {
         case .shadow: "It jumps to the target at once, and it bites harder."
         case .luck: "It finds items, and its targets leave two times more."
         case .shield: "You get only half of the damage when it is near you."
+        case .forest: "Roots hold the target at its place."
         }
     }
 }
@@ -39,6 +43,7 @@ extension WolfPower {
         case .storm: "Lightning Breath"
         case .healing: "Healing Breath"
         case .stone: "Stone Breath"
+        case .forest: "Forest Breath"
         default: name
         }
     }
@@ -50,6 +55,7 @@ extension WolfPower {
         case .storm: "It hits a group of monsters with lightning."
         case .healing: "It heals players and pets, and it makes plants grow."
         case .stone: "It throws monsters far away."
+        case .forest: "Roots hold monsters at their place, and plants and trees grow in its path."
         default: about
         }
     }
@@ -80,19 +86,20 @@ public enum WolfCharacter: UInt8, CaseIterable, Sendable, Codable {
 public struct Condition: Sendable, Equatable {
     /// The health from 0 to 1.
     public var health: Float = 1
-    public var isBurning = false, isFrozen = false, isStunned = false
+    public var isBurning = false, isFrozen = false, isStunned = false, isRooted = false
     public var power: WolfPower?
     public var character = WolfCharacter.loyal
 
-    public init(health: Float = 1, isBurning: Bool = false, isFrozen: Bool = false, isStunned: Bool = false, power: WolfPower? = nil,
+    public init(health: Float = 1, isBurning: Bool = false, isFrozen: Bool = false, isStunned: Bool = false, isRooted: Bool = false, power: WolfPower? = nil,
                 character: WolfCharacter = .loyal) {
-        (self.health, self.isBurning, self.isFrozen, self.isStunned) = (health, isBurning, isFrozen, isStunned)
+        (self.health, self.isBurning, self.isFrozen, self.isStunned, self.isRooted) = (health, isBurning, isFrozen, isStunned, isRooted)
         (self.power, self.character) = (power, character)
     }
 
     public init(_ value: UInt16) {
         health = Float(value & 15) / 15
         (isBurning, isFrozen, isStunned) = (value >> 4 & 1 == 1, value >> 5 & 1 == 1, value >> 6 & 1 == 1)
+        isRooted = value >> 14 & 1 == 1
         power = WolfPower(rawValue: UInt8(value >> 7 & 15))
         character = WolfCharacter(rawValue: UInt8(value >> 11 & 7)) ?? .loyal
     }
@@ -100,7 +107,7 @@ public struct Condition: Sendable, Equatable {
     public var value: UInt16 {
         // A living object always shows a small part of its health.
         let part = UInt16((min(max(health, 0), 1) * 15).rounded(.up))
-        return part | (isBurning ? 16 : 0) | (isFrozen ? 32 : 0) | (isStunned ? 64 : 0) | UInt16(power?.rawValue ?? 0) << 7 | UInt16(character.rawValue) << 11
+        return part | (isBurning ? 16 : 0) | (isFrozen ? 32 : 0) | (isStunned ? 64 : 0) | (isRooted ? 1 << 14 : 0) | UInt16(power?.rawValue ?? 0) << 7 | UInt16(character.rawValue) << 11
     }
 }
 

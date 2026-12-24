@@ -17,6 +17,8 @@ public struct WorldSettings: Codable, Sendable, Equatable {
     public var keepsItems = true
     /// Zero is midnight, and 0.5 is noon.
     public var timeOfDay = 0.3
+    /// The number of midnights since the start of the world.
+    public var day = 0
     /// True after the players won against the Tide Warden. The nights are brighter then.
     public var isLightBack = false
     public var weather = Weather.clear
@@ -44,6 +46,7 @@ public struct WorldSettings: Codable, Sendable, Equatable {
         isPeaceful = try value(.isPeaceful, false)
         keepsItems = try value(.keepsItems, true)
         timeOfDay = try value(.timeOfDay, 0.3)
+        day = try value(.day, 0)
         isLightBack = try value(.isLightBack, false)
         weather = try value(.weather, .clear)
         weatherLeft = try value(.weatherLeft, 500)

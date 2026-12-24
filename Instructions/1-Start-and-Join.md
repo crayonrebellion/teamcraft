@@ -31,7 +31,11 @@ If Apple did not check the app, macOS can block it. Then do these steps:
 4. Enter a name, and select **Survival** or **Creative**.
 5. Select **Create**.
 
-A **seed** is a word or a number that makes the terrain. The same seed always gives the same terrain. Leave it empty to get a new terrain.
+A **seed** is a word or a number that makes the terrain. The same seed always gives the same terrain in the same version of the game. Leave it empty to get a new terrain.
+
+## Worlds from an older version
+
+Version 1.4 has new areas, so make a **new world** to see them. An older world still opens. Its known parts stay the same, but its new parts do not fit at the edges.
 
 ## Join a world
 

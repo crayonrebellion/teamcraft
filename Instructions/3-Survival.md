@@ -137,7 +137,7 @@ One day in the game is 20 minutes, and the night is approximately 8 of these min
 
 ## Monsters of the night
 
-These four monsters come out only at night. They are harder than the creatures of the dark, and two of them are much stronger.
+No more than four monsters come near each player at one time. These four monsters come out only at night. They are harder than the creatures of the dark, and two of them are much stronger.
 
 | Monster | Health | Damage | What it does | What it leaves |
 |---|---|---|---|---|

@@ -21,6 +21,10 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case ironHelmet, ironVest, ironLegGuards, ironBoots
     case starglassHelmet, starglassVest, starglassLegGuards, starglassBoots
     case copperPetArmor, ironPetArmor, starglassPetArmor
+    /// A tag for the name of a pet. A player writes the name at a workbench.
+    case nameTag
+    /// A cord that pulls an animal.
+    case leash
 }
 
 /// One part of the armor of a player. The level is 1 (copper), 2 (iron), or 3 (starglass).
@@ -188,6 +192,22 @@ public struct ItemStack: Hashable, Sendable {
     public var wear: UInt16
     /// The rune number in the low four bits, and its level in the high four bits.
     public private(set) var mark: UInt8 = 0
+    /// The text on a name tag, or nil when the tag is empty.
+    public private(set) var label: String?
+
+    public static let labelLimit = 16
+
+    /// A name tag with this text. Returns nil when the text has no letters.
+    public static func nameTag(_ text: String, _ count: UInt16 = 1) -> ItemStack? {
+        let letters = text.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint && !$0.properties.isNoncharacterCodePoint && $0.value >= 32 && $0.value != 127 }
+        let words = String(String.UnicodeScalarView(letters)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let name = String(words.prefix(labelLimit))
+        // One letter can hold many marks, so the size also has a limit.
+        guard !name.isEmpty, name.utf8.count <= 128 else { return nil }
+        var stack = ItemStack(.thing(.nameTag), count)
+        stack.label = name
+        return stack
+    }
 
     public init(_ item: Item, _ count: UInt16 = 1, wear: UInt16 = 0) {
         self.item = item
@@ -216,7 +236,7 @@ public struct ItemStack: Hashable, Sendable {
         return true
     }
 
-    public func isSameType(as other: ItemStack) -> Bool { item == other.item && wear == other.wear && mark == other.mark }
+    public func isSameType(as other: ItemStack) -> Bool { item == other.item && wear == other.wear && mark == other.mark && label == other.label }
 }
 
 public enum Mining {
@@ -261,7 +281,7 @@ public enum Mining {
         case .stone: return [ItemStack(.block(.rubble))]
         case .hangingApple: return [ItemStack(.thing(.apple))]
         case .dimLantern: return [ItemStack(.block(.lantern))]
-        case .turf, .snowTurf, .tilledSoil: return [ItemStack(.block(.soil))]
+        case .turf, .snowTurf, .tilledSoil, .amberTurf, .silverTurf, .blossomTurf, .mossTurf, .glowTurf: return [ItemStack(.block(.soil))]
         case .clay: return some(.clayLump, 3, 4)
         case .coalOre: return some(.coal, 1, 3)
         case .copperOre: return some(.copperLump, 1, 2)
@@ -269,6 +289,8 @@ public enum Mining {
         case .sparkOre: return some(.sparkDust, 3, 5)
         case .starglassOre: return some(.starglass, 1, 2)
         case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.78 ? [ItemStack(.thing(.grainSeed))] : []
+        case .dryGrass, .fern: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.7 ? [ItemStack(.thing(.grainSeed))] : []
+        case .emberVein: return some(.coal, 1, 2)
         case .grainCrop: return [ItemStack(.thing(.grainSeed))]
         // Old bones are in the gravel.
         case .gravel: return random < 0.2 ? [ItemStack(.thing(.bone))] : [ItemStack(.block(.gravel))]

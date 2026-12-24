@@ -16,12 +16,13 @@ public enum ConditionFigures {
         case .shadow: Shape.color(0x8A5BE0)
         case .luck: Shape.color(0x66D65C)
         case .shield: Shape.color(0xF4F0C8)
+        case .forest: Shape.color(0x5FAE3C)
         }
     }
 
     /// Fire, ice, and lightning on a target with this height.
     public static func effects(_ condition: Condition, position: SIMD3<Double>, height: Float, seconds: Float, light: SIMD4<Float>) -> [Shape] {
-        guard condition.isBurning || condition.isFrozen || condition.isStunned else { return [] }
+        guard condition.isBurning || condition.isFrozen || condition.isStunned || condition.isRooted else { return [] }
         var figure = ShapeBuilder(origin: position, yaw: 0, light: light)
         let wide = max(height * 0.32, 0.2)
         if condition.isBurning {
@@ -41,6 +42,15 @@ public enum ConditionFigures {
             for index in 0..<4 {
                 let angle = seconds * 0.8 + Float(index) * 1.57
                 figure.add([cos(angle) * wide * 1.4, height * 0.7 + sin(seconds * 2 + angle) * 0.1, sin(angle) * wide * 1.4], [0.035, 0.035, 0.035], Shape.color(0xFFFFFF), glow: 0.6)
+            }
+        }
+        if condition.isRooted {
+            // Square roots come from the ground and hold the target.
+            for index in 0..<6 {
+                let angle = Float(index) * 1.047, tall = height * (index % 2 == 0 ? 0.36 : 0.24)
+                figure.add([cos(angle) * wide * 1.2, tall, sin(angle) * wide * 1.2], [0.05, tall, 0.05], Shape.color(index % 2 == 0 ? 0x6B4A2C : 0x4F7A34), rotation: turn(angle, [0, 1, 0]))
+                figure.add([cos(angle) * wide * 0.85, tall * 2, sin(angle) * wide * 0.85], [wide * 0.45, 0.045, 0.045], Shape.color(0x6B4A2C), rotation: turn(-angle, [0, 1, 0]))
+                figure.add([cos(angle) * wide * 1.3, tall * 1.4, sin(angle) * wide * 1.3], [0.075, 0.03, 0.075], Shape.color(0x7FC24A), rotation: turn(angle + 0.5, [0, 1, 0]), glow: 0.1)
             }
         }
         if condition.isStunned {
