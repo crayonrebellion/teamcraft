@@ -24,6 +24,17 @@ public struct Section: Sendable, Equatable {
 
     public static func index(_ x: Int, _ y: Int, _ z: Int) -> Int { x | (z << 5) | (y << 10) }
 
+    /// Copies a line of blocks in the x direction.
+    func copyRow(x: Int, y: Int, z: Int, count: Int, to target: UnsafeMutablePointer<Block>) {
+        if blocks.isEmpty {
+            target.update(repeating: fill, count: count)
+        } else {
+            blocks.withUnsafeBufferPointer {
+                target.update(from: $0.baseAddress! + Self.index(x, y, z), count: count)
+            }
+        }
+    }
+
     public subscript(x: Int, y: Int, z: Int) -> Block {
         get { blocks.isEmpty ? fill : blocks[Self.index(x, y, z)] }
         set {

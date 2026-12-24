@@ -1,0 +1,58 @@
+import GameCore
+
+/// The painted pictures for the block faces.
+enum TextureID: UInt32, CaseIterable {
+    case stone, darkstone, rootstone, rubble, gravel, soil, turfTop, turfSide, snowTop, snowTurfSide
+    case peat, clay, sand, sandstone, ice, water
+    case amberLog, amberRings, amberLeaves, amberPlanks
+    case silverLog, silverRings, silverLeaves, silverPlanks
+    case needleLog, needleRings, needleLeaves, needlePlanks
+    case coalOre, copperOre, ironOre, sparkOre, starglassOre
+    case stoneBrick, clayBrick, glass, lantern
+    case tallGrass, bluebell, sunpetal, reed, thornbush
+
+    /// The pictures for the top, the sides, and the bottom of a block.
+    static func faces(of kind: BlockKind) -> (top: TextureID, side: TextureID, bottom: TextureID) {
+        func all(_ id: TextureID) -> (TextureID, TextureID, TextureID) { (id, id, id) }
+        return switch kind {
+        case .air, .stone: all(.stone)
+        case .rootstone: all(.rootstone)
+        case .darkstone: all(.darkstone)
+        case .rubble: all(.rubble)
+        case .gravel: all(.gravel)
+        case .soil: all(.soil)
+        case .turf: (.turfTop, .turfSide, .soil)
+        case .snowTurf: (.snowTop, .snowTurfSide, .soil)
+        case .peat: all(.peat)
+        case .clay: all(.clay)
+        case .sand: all(.sand)
+        case .sandstone: all(.sandstone)
+        case .snow: all(.snowTop)
+        case .ice: all(.ice)
+        case .water: all(.water)
+        case .amberLog: (.amberRings, .amberLog, .amberRings)
+        case .amberLeaves: all(.amberLeaves)
+        case .amberPlanks: all(.amberPlanks)
+        case .silverLog: (.silverRings, .silverLog, .silverRings)
+        case .silverLeaves: all(.silverLeaves)
+        case .silverPlanks: all(.silverPlanks)
+        case .needleLog: (.needleRings, .needleLog, .needleRings)
+        case .needleLeaves: all(.needleLeaves)
+        case .needlePlanks: all(.needlePlanks)
+        case .coalOre: all(.coalOre)
+        case .copperOre: all(.copperOre)
+        case .ironOre: all(.ironOre)
+        case .sparkOre: all(.sparkOre)
+        case .starglassOre: all(.starglassOre)
+        case .stoneBrick: all(.stoneBrick)
+        case .clayBrick: all(.clayBrick)
+        case .glass: all(.glass)
+        case .lantern: all(.lantern)
+        case .tallGrass: all(.tallGrass)
+        case .bluebell: all(.bluebell)
+        case .sunpetal: all(.sunpetal)
+        case .reed: all(.reed)
+        case .thornbush: all(.thornbush)
+        }
+    }
+}

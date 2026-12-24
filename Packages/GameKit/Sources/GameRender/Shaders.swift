@@ -1,0 +1,258 @@
+/// The Metal shader code. The renderer compiles this text when the game starts.
+let shaderSource = """
+#include <metal_stdlib>
+using namespace metal;
+
+struct Uniforms {
+    float4x4 viewProjection;
+    float4x4 inverseViewProjection;
+    float4x4 shadowMatrix;
+    float4 sunDirection;   // w: shadow strength
+    float4 sunColor;
+    float4 ambientColor;
+    float4 skyTop;
+    float4 skyHorizon;     // w: quantity of stars
+    float4 camera;         // xyz: position, w: time in seconds
+    float4 fog;            // x: start, y: end, z: 1 when the camera is in water
+};
+
+struct Quad { uint place; uint look; uint corner[4]; };
+
+struct BlockVertex {
+    float4 position [[position]];
+    float3 relative;
+    float3 normal;
+    float3 tangentU;
+    float3 tangentV;
+    float2 uv;
+    float4 light;
+    float open;
+    uint texture [[flat]];
+    uint flags [[flat]];
+};
+
+static float hash21(float2 p) {
+    p = fract(p * float2(0.1031, 0.1030));
+    p += dot(p, p.yx + 33.33);
+    return fract((p.x + p.y) * p.x);
+}
+
+static float softNoise(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * (3 - 2 * f);
+    return mix(mix(hash21(i), hash21(i + float2(1, 0)), f.x),
+               mix(hash21(i + float2(0, 1)), hash21(i + float2(1, 1)), f.x), f.y);
+}
+
+static float cloudNoise(float2 p) {
+    return softNoise(p) * 0.55 + softNoise(p * 2.1 + 7) * 0.28 + softNoise(p * 4.3 + 3) * 0.17;
+}
+
+static BlockVertex placeCorner(uint vid, Quad q, constant Uniforms& u, constant float4& origin) {
+    uint face = (q.place >> 21) & 15;
+    float3 base = float3(q.place & 31, (q.place >> 12) & 511, (q.place >> 6) & 31);
+    float2 size = float2(((q.look >> 10) & 31) + 1, ((q.look >> 15) & 31) + 1);
+
+    uint4 open = uint4(q.corner[0], q.corner[1], q.corner[2], q.corner[3]) >> 24;
+    bool turn = open.x + open.w > open.y + open.z;
+    bool reverse = face == 0 || face == 2 || face == 5 || face >= 8;
+    const uint orders[4][4] = {{0, 1, 2, 3}, {1, 3, 0, 2}, {0, 2, 1, 3}, {1, 0, 3, 2}};
+    uint c = orders[(turn ? 1 : 0) + (reverse ? 2 : 0)][vid];
+    float2 corner = float2(c & 1, c >> 1);
+
+    BlockVertex out;
+    float3 p;
+    if (face >= 6) {
+        bool first = (face & 1) == 0;
+        float along = 0.12 + corner.x * 0.76;
+        p = base + float3(along, corner.y, first ? along : 1 - along);
+        out.normal = float3(0, 1, 0);
+        out.tangentU = float3(0);
+        out.tangentV = float3(0);
+        out.uv = float2(corner.x, 1 - corner.y);
+    } else {
+        uint axis = face >> 1;
+        float side = (face & 1) == 0 ? 1 : 0;
+        float3 n = float3(axis == 0, axis == 1, axis == 2);
+        out.tangentU = axis == 0 ? float3(0, 0, 1) : float3(1, 0, 0);
+        out.tangentV = axis == 1 ? float3(0, 0, 1) : float3(0, 1, 0);
+        p = base + n * side + out.tangentU * corner.x * size.x + out.tangentV * corner.y * size.y;
+        out.normal = n * (side * 2 - 1);
+        out.uv = corner * size;
+        if (axis != 1) out.uv.y = -out.uv.y;
+        if ((q.place & (1u << 25)) != 0 && (face == 2 || (axis != 1 && corner.y > 0.5))) p.y -= 0.12;
+    }
+    if ((q.place & (1u << 28)) != 0 && corner.y > 0.5) {
+        float3 w = base + origin.xyz + u.camera.xyz;
+        p.x += sin(u.camera.w * 1.7 + w.x * 0.7 + w.z * 0.4) * 0.06;
+        p.z += cos(u.camera.w * 1.3 + w.z * 0.6) * 0.05;
+    }
+    uint l = q.corner[c];
+    out.light = float4(l & 63, (l >> 6) & 63, (l >> 12) & 63, (l >> 18) & 63) / 60.0;
+    out.open = float((l >> 24) & 3) / 3.0;
+    out.relative = p + origin.xyz;
+    out.position = u.viewProjection * float4(out.relative, 1);
+    out.texture = q.look & 1023;
+    out.flags = q.place >> 25;
+    return out;
+}
+
+vertex BlockVertex blockVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                               const device Quad* quads [[buffer(0)]],
+                               constant Uniforms& u [[buffer(1)]],
+                               constant float4& origin [[buffer(2)]]) {
+    return placeCorner(vid, quads[iid], u, origin);
+}
+
+struct ShadowVertex {
+    float4 position [[position]];
+    float2 uv;
+    uint texture [[flat]];
+    uint flags [[flat]];
+};
+
+vertex ShadowVertex shadowVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                                 const device Quad* quads [[buffer(0)]],
+                                 constant Uniforms& u [[buffer(1)]],
+                                 constant float4& origin [[buffer(2)]]) {
+    BlockVertex v = placeCorner(vid, quads[iid], u, origin);
+    ShadowVertex out;
+    out.position = u.shadowMatrix * float4(v.relative, 1);
+    out.uv = v.uv;
+    out.texture = v.texture;
+    out.flags = v.flags;
+    return out;
+}
+
+fragment void shadowFragment(ShadowVertex in [[stage_in]],
+                             texture2d_array<float> textures [[texture(0)]],
+                             sampler smp [[sampler(0)]]) {
+    if ((in.flags & 2) != 0 && textures.sample(smp, in.uv, in.texture).a < 0.5) discard_fragment();
+}
+
+static float shadowAt(float3 relative, float3 normal, constant Uniforms& u, depth2d<float> map) {
+    constexpr sampler compare(filter::linear, address::clamp_to_edge, compare_func::less_equal);
+    float4 s = u.shadowMatrix * float4(relative + normal * 0.09, 1);
+    float2 uv = float2(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5);
+    float edge = max(abs(s.x), abs(s.y));
+    if (edge > 1 || s.z > 1) return 1;
+    float texel = 1.0 / map.get_width(), total = 0;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+            total += map.sample_compare(compare, uv + float2(x, y) * texel * 1.2, s.z - 0.0007);
+    return mix(total / 9, 1, smoothstep(0.82, 1.0, edge));
+}
+
+static float3 skyColor(float3 direction, constant Uniforms& u) {
+    float up = saturate(direction.y);
+    float3 color = mix(u.skyHorizon.rgb, u.skyTop.rgb, pow(up, 0.55));
+    float sun = saturate(dot(direction, u.sunDirection.xyz));
+    return color + u.sunColor.rgb * (pow(sun, 24.0) * 0.10 + pow(sun, 5.0) * 0.05);
+}
+
+static float3 addFog(float3 color, float3 relative, constant Uniforms& u) {
+    float distance = length(relative);
+    if (u.fog.z > 0.5) {
+        float amount = 1 - exp(-distance * 0.07);
+        return mix(color * float3(0.45, 0.85, 0.9), float3(0.02, 0.13, 0.16) * (0.2 + u.ambientColor.g), amount);
+    }
+    float amount = smoothstep(u.fog.x, u.fog.y, distance);
+    float3 direction = relative / max(distance, 0.001);
+    return mix(color, skyColor(float3(direction.x, max(direction.y, 0.0), direction.z), u), amount);
+}
+
+fragment float4 blockFragment(BlockVertex in [[stage_in]],
+                              constant Uniforms& u [[buffer(1)]],
+                              texture2d_array<float> textures [[texture(0)]],
+                              depth2d<float> shadowMap [[texture(1)]],
+                              sampler smp [[sampler(0)]]) {
+    float4 paint = textures.sample(smp, in.uv, in.texture);
+    if ((in.flags & 2) != 0 && paint.a < 0.5) discard_fragment();
+    float3 world = in.relative + u.camera.xyz;
+    float3 color = paint.rgb * (0.9 + 0.2 * softNoise(world.xz * 0.09 + world.y * 0.05));
+
+    // The normal turns a little near the edges, so each block looks round and soft.
+    float2 inside = fract(in.uv) - 0.5;
+    float2 bend = smoothstep(0.40, 0.5, abs(inside)) * sign(inside) * 0.38;
+    float3 normal = normalize(in.normal + in.tangentU * bend.x
+                              + in.tangentV * (abs(in.normal.y) > 0.5 ? bend.y : -bend.y));
+
+    float3 light = in.light.yzw;
+    float sky = in.light.x;
+    float facing = saturate(dot(normal, u.sunDirection.xyz));
+    float shadow = facing > 0 && sky > 0.05 ? shadowAt(in.relative, in.normal, u, shadowMap) : 1;
+    float3 sun = u.sunColor.rgb * facing * mix(1.0, shadow, u.sunDirection.w) * smoothstep(0.25, 0.8, sky);
+    float3 ambient = u.ambientColor.rgb * (0.62 + 0.38 * normal.y) * pow(sky, 1.7);
+    float3 lamp = light * light * float3(1.9, 1.7, 1.6);
+    float corner = mix(0.42, 1.0, in.open);
+    float3 total = (ambient + lamp + float3(0.012, 0.016, 0.022)) * corner + sun * mix(0.75, 1.0, in.open);
+    float3 result = color * total;
+    if ((in.flags & 4) != 0) result += paint.rgb * (1 - paint.a) * 2.2;
+    return float4(addFog(result, in.relative, u), 1);
+}
+
+fragment float4 waterFragment(BlockVertex in [[stage_in]],
+                              constant Uniforms& u [[buffer(1)]],
+                              texture2d_array<float> textures [[texture(0)]],
+                              depth2d<float> shadowMap [[texture(1)]],
+                              sampler smp [[sampler(0)]]) {
+    float3 world = in.relative + u.camera.xyz;
+    float t = u.camera.w;
+    float2 p = world.xz * 0.55;
+    float a = softNoise(p + float2(t * 0.35, t * 0.2)), b = softNoise(p * 1.9 - float2(t * 0.3, t * 0.45));
+    float3 normal = in.normal;
+    if (abs(normal.y) > 0.5) normal = normalize(normal + float3(a - 0.5, 0, b - 0.5) * 0.30);
+    float3 toEye = -normalize(in.relative);
+    float edge = 0.04 + 0.96 * pow(1 - saturate(abs(dot(normal, toEye))), 5.0);
+    float3 paint = textures.sample(smp, in.uv * 0.5 + (a - 0.5) * 0.2, in.texture).rgb;
+    float sky = in.light.x;
+    float shadow = shadowAt(in.relative, in.normal, u, shadowMap);
+    float3 base = paint * (u.ambientColor.rgb * sky * 0.8 + u.sunColor.rgb * 0.25 * shadow * sky
+                           + in.light.yzw * in.light.yzw * 1.6 + 0.01);
+    float3 mirror = reflect(-toEye, normal);
+    mirror.y = abs(mirror.y);
+    float3 color = mix(base, skyColor(mirror, u) * sky, edge);
+    float spark = pow(saturate(dot(mirror, u.sunDirection.xyz)), 220.0);
+    color += u.sunColor.rgb * spark * 2.5 * shadow * sky;
+    return float4(addFog(color, in.relative, u), mix(0.70, 0.96, edge));
+}
+
+struct ScreenVertex { float4 position [[position]]; float2 uv; };
+
+vertex ScreenVertex screenVertex(uint vid [[vertex_id]]) {
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    ScreenVertex out;
+    out.position = float4(p * 2 - 1, 0, 1);
+    out.uv = float2(p.x, 1 - p.y);
+    return out;
+}
+
+fragment float4 skyFragment(ScreenVertex in [[stage_in]], constant Uniforms& u [[buffer(1)]]) {
+    float4 far = u.inverseViewProjection * float4(in.uv.x * 2 - 1, 1 - in.uv.y * 2, 1, 1);
+    float3 d = normalize(far.xyz / far.w);
+    if (u.fog.z > 0.5) return float4(addFog(float3(0), d * 60, u), 1);
+    float3 color = skyColor(d, u);
+    float sun = dot(d, u.sunDirection.xyz);
+    color += u.sunColor.rgb * smoothstep(0.9990, 0.9994, sun) * 5;
+    if (d.y > 0.02) {
+        float2 grid = d.xz / (d.y + 0.35) * 90;
+        float star = step(0.9955, hash21(floor(grid))) * smoothstep(0.45, 0.1, length(fract(grid) - 0.5));
+        color += star * u.skyHorizon.w * float3(0.85, 0.93, 1.0) * smoothstep(0.02, 0.3, d.y);
+        float2 p = d.xz / (d.y + 0.08) * 1.6 + u.camera.xz * 0.0015 + u.camera.w * 0.006;
+        float cloud = smoothstep(0.52, 0.80, cloudNoise(p)) * smoothstep(0.02, 0.22, d.y);
+        float3 cloudColor = u.ambientColor.rgb * 0.75 + u.sunColor.rgb * 0.30;
+        color = mix(color, cloudColor, cloud * 0.75);
+    }
+    return float4(color, 1);
+}
+
+fragment float4 finishFragment(ScreenVertex in [[stage_in]], texture2d<float> scene [[texture(0)]]) {
+    constexpr sampler smp(filter::linear, address::clamp_to_edge);
+    float3 c = scene.sample(smp, in.uv).rgb;
+    c = saturate((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));
+    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = mix(float3(grey), c, 1.08);
+    float2 d = in.uv - 0.5;
+    return float4(c * (1 - dot(d, d) * 0.28), 1);
+}
+"""

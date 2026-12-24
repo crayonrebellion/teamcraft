@@ -1,0 +1,311 @@
+import Foundation
+
+/// Paints all block pictures with soft brush marks. The game does not load picture files.
+struct TexturePainter {
+    static let size = 64
+    typealias Color = SIMD4<Float>
+
+    private(set) var pixels = [Color](repeating: .zero, count: size * size)
+    private var random: UInt64
+
+    private init(seed: UInt64) { random = seed &* 0x9E37_79B9_7F4A_7C15 }
+
+    /// The red, green, blue, and alpha bytes of one picture.
+    /// In a picture that gives light, a low alpha value shows a bright part.
+    static func paint(_ id: TextureID) -> [UInt8] {
+        var painter = TexturePainter(seed: UInt64(id.rawValue) + 11)
+        painter.draw(id)
+        return painter.pixels.flatMap { color in
+            (0..<4).map { UInt8(min(max(color[$0], 0), 1) * 255) }
+        }
+    }
+
+    // MARK: Brushes
+
+    private mutating func next() -> Float {
+        random &+= 0x9E37_79B9_7F4A_7C15
+        var z = random
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Float((z ^ (z >> 31)) >> 40) / Float(1 << 24)
+    }
+
+    private mutating func between(_ low: Float, _ high: Float) -> Float { low + (high - low) * next() }
+
+    private static func hex(_ value: UInt32) -> Color {
+        Color(Float((value >> 16) & 255), Float((value >> 8) & 255), Float(value & 255), 255) / 255
+    }
+
+    private mutating func fill(_ value: UInt32) {
+        pixels = Array(repeating: Self.hex(value), count: pixels.count)
+    }
+
+    /// Paints one soft oval. The oval continues at the opposite edge, so the picture can repeat.
+    private mutating func dab(_ x: Float, _ y: Float, _ rx: Float, _ ry: Float, angle: Float = 0,
+                              _ color: Color, strength: Float = 1, soft: Float = 0.35) {
+        let reach = Int(max(rx, ry)) + 2, c = cos(angle), s = sin(angle)
+        for py in (Int(y) - reach)...(Int(y) + reach) {
+            for px in (Int(x) - reach)...(Int(x) + reach) {
+                let dx = Float(px) + 0.5 - x, dy = Float(py) + 0.5 - y
+                let u = (dx * c + dy * s) / rx, v = (dy * c - dx * s) / ry
+                let distance = (u * u + v * v).squareRoot()
+                guard distance < 1 else { continue }
+                let cover = min((1 - distance) / soft, 1) * strength
+                let i = (px & 63) + (py & 63) * Self.size
+                let old = pixels[i]
+                var mixed = old + (color - old) * cover
+                if old.w == 0 { mixed = Color(color.x, color.y, color.z, 0) }
+                mixed.w = max(old.w, cover * color.w)
+                pixels[i] = mixed
+            }
+        }
+    }
+
+    private mutating func dabs(_ count: Int, _ colors: [UInt32], width: ClosedRange<Float>, shape: Float = 0.6,
+                               angle: ClosedRange<Float> = 0...3.14, strength: Float = 0.55) {
+        for _ in 0..<count {
+            let r = between(width.lowerBound, width.upperBound)
+            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+            dab(next() * 64, next() * 64, r, r * shape, angle: between(angle.lowerBound, angle.upperBound),
+                color, strength: strength * between(0.6, 1))
+        }
+    }
+
+    private mutating func line(_ x0: Float, _ y0: Float, _ x1: Float, _ y1: Float, width: Float, _ color: UInt32,
+                               strength: Float = 1) {
+        let steps = Int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+        for step in 0...steps {
+            let t = Float(step) / Float(steps)
+            dab(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, width, width, Self.hex(color), strength: strength)
+        }
+    }
+
+    // MARK: Pictures
+
+    private mutating func stone(_ base: UInt32, _ colors: [UInt32]) {
+        fill(base)
+        dabs(90, colors, width: 5...13, shape: 0.55, angle: -0.5...0.5)
+        dabs(60, colors, width: 1.5...4, shape: 0.7)
+    }
+
+    private mutating func log(_ base: UInt32, _ colors: [UInt32], _ dark: UInt32) {
+        fill(base)
+        dabs(110, colors, width: 5...14, shape: 0.22, angle: 1.45...1.7, strength: 0.7)
+        dabs(16, [dark], width: 4...10, shape: 0.12, angle: 1.45...1.7, strength: 0.8)
+    }
+
+    private mutating func rings(_ bark: UInt32, _ light: UInt32, _ dark: UInt32) {
+        fill(bark)
+        dab(32, 32, 29, 29, Self.hex(light), soft: 0.1)
+        for ring in 1...5 {
+            let radius = Float(ring) * 5
+            for step in 0..<80 {
+                let a = Float(step) / 80 * 2 * .pi
+                let wave = radius + sin(a * 3 + Float(ring)) * 0.8
+                dab(32 + cos(a) * wave, 32 + sin(a) * wave, 1.4, 1.4, Self.hex(dark), strength: 0.45)
+            }
+        }
+    }
+
+    private mutating func planks(_ base: UInt32, _ colors: [UInt32], _ gap: UInt32) {
+        fill(base)
+        dabs(130, colors, width: 5...16, shape: 0.14, angle: -0.06...0.06, strength: 0.65)
+        for row in 0..<3 {
+            let y = Float(row) * 21.33
+            line(0, y, 63, y, width: 1.3, gap, strength: 0.75)
+            let x = Float((row * 27 + 12) % 64)
+            line(x, y, x, y + 21, width: 1.2, gap, strength: 0.65)
+        }
+    }
+
+    private mutating func leaves(_ shadow: UInt32, _ colors: [UInt32], shape: Float) {
+        for _ in 0..<44 {
+            dab(next() * 64, next() * 64, between(5, 9), between(4, 7), angle: next() * 3, Self.hex(shadow), soft: 0.2)
+        }
+        for _ in 0..<150 {
+            let r = between(2.5, 5.5)
+            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+            dab(next() * 64, next() * 64, r, r * shape, angle: next() * 3.14, color, strength: 0.9, soft: 0.25)
+        }
+    }
+
+    private mutating func seam(_ colors: [UInt32], glow: Bool) {
+        stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
+        for _ in 0..<8 {
+            let x = between(8, 56), y = between(8, 56), r = between(3.5, 6.5), a = next() * 3
+            dab(x + 1, y + 1.4, r + 1.6, r * 0.62 + 1.6, angle: a, Self.hex(0x4B5359), strength: 0.8)
+            dab(x, y, r, r * 0.6, angle: a, Self.hex(colors[0]), soft: 0.2)
+            dab(x - r * 0.25, y - r * 0.2, r * 0.55, r * 0.3, angle: a, Self.hex(colors[1]), soft: 0.5)
+            guard glow else { continue }
+            for py in max(0, Int(y - r))...min(63, Int(y + r)) {
+                for px in max(0, Int(x - r))...min(63, Int(x + r)) {
+                    let dx = Float(px) - x, dy = Float(py) - y
+                    if dx * dx + dy * dy < r * r * 0.5 { pixels[px + py * 64].w = 0.25 }
+                }
+            }
+        }
+    }
+
+    private mutating func bricks(_ gap: UInt32, _ colors: [UInt32]) {
+        fill(gap)
+        for row in 0..<4 {
+            for part in 0..<2 {
+                let x0 = part * 32 + (row % 2) * 16
+                let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+                for y in (row * 16 + 1)..<(row * 16 + 15) {
+                    for x in (x0 + 1)..<(x0 + 31) {
+                        let edge = min(min(x - x0, x0 + 31 - x), min(y - row * 16, row * 16 + 15 - y))
+                        let shade: Float = edge < 3 ? 0.9 : 1
+                        pixels[(x & 63) + y * 64] = color * Color(shade, shade, shade, 1)
+                    }
+                }
+            }
+        }
+        dabs(90, colors, width: 2...6, strength: 0.25)
+    }
+
+    private mutating func hangingEdge(_ colors: [UInt32]) {
+        for x in stride(from: Float(0), to: 64, by: 2.2) {
+            let depth = between(9, 21)
+            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+            for y in stride(from: Float(0), to: depth, by: 1.5) {
+                dab(x, min(y, 60), 2.6, 2.6, color, strength: 0.85)
+            }
+        }
+        // The lower edge must not get color from the marks that continue past the top.
+        for y in 58..<64 {
+            for x in 0..<64 { pixels[x + y * 64] = pixels[x + (y - 8) * 64] }
+        }
+    }
+
+    private mutating func blades(_ count: Int, _ colors: [UInt32], height: ClosedRange<Float>, width: Float,
+                                 lean: Float) {
+        for _ in 0..<count {
+            let x = between(12, 52), h = between(height.lowerBound, height.upperBound), tilt = between(-lean, lean)
+            let color = Self.hex(colors[min(Int(next() * Float(colors.count)), colors.count - 1)])
+            for step in 0..<Int(h) {
+                let t = Float(step) / h
+                let px = min(max(x + tilt * t * t, 3), 60)
+                dab(px, 61 - Float(step), width * (1.15 - t), 1.6, color, soft: 0.25)
+            }
+        }
+    }
+
+    private mutating func draw(_ id: TextureID) {
+        let greens: [UInt32] = [0x5C9A5B, 0x4B8A58, 0x78AD5E, 0x3F7C58, 0x90B866]
+        let browns: [UInt32] = [0x7B5B45, 0x6B4D3D, 0x8C6A50, 0x5E4438]
+        let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
+        switch id {
+        case .stone: stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
+        case .darkstone: stone(0x454B5C, [0x525869, 0x3A4051, 0x5B5E72, 0x3F4A58])
+        case .rootstone: stone(0x2B2A33, [0x3B3642, 0x1F2029, 0x4A3F3E, 0x292F38])
+        case .rubble:
+            fill(0x565D62)
+            for _ in 0..<34 {
+                let shade = [0x8D9490, 0x7A8285, 0x9CA29B, 0x6C757B][min(Int(next() * 4), 3)]
+                dab(next() * 64, next() * 64, between(5, 9), between(4, 7), angle: next() * 3,
+                    Self.hex(UInt32(shade)), soft: 0.18)
+            }
+        case .gravel:
+            fill(0x7A746E)
+            dabs(210, [0x968F86, 0x645F5E, 0xA9A093, 0x57585C, 0x877B70], width: 1.8...4.5, shape: 0.75, strength: 0.9)
+        case .soil:
+            fill(0x74553F)
+            dabs(120, browns, width: 3...8)
+            dabs(20, [0xA88765], width: 1...2.2, strength: 0.7)
+        case .turfTop:
+            fill(0x5F9C5C)
+            dabs(210, greens, width: 2.5...7, shape: 0.35, strength: 0.6)
+        case .turfSide:
+            fill(0x74553F)
+            dabs(120, browns, width: 3...8)
+            hangingEdge(greens)
+        case .snowTop:
+            fill(0xE9F1F4)
+            dabs(70, snows, width: 5...12, strength: 0.5)
+        case .snowTurfSide:
+            fill(0x74553F)
+            dabs(120, browns, width: 3...8)
+            hangingEdge(snows)
+        case .peat:
+            fill(0x4B4A3B)
+            dabs(130, [0x575A41, 0x3E3D34, 0x65653F, 0x46503E], width: 3...8)
+        case .clay: stone(0xA68F8A, [0xB39C95, 0x99827F, 0xBDA79C])
+        case .sand:
+            fill(0xE3C78E)
+            dabs(80, [0xEBD39D, 0xD9BA80, 0xF0DBAA], width: 4...13, shape: 0.25, angle: -0.3...0.3, strength: 0.5)
+        case .sandstone:
+            fill(0xD3AF76)
+            dabs(110, [0xDDBD87, 0xC49E68, 0xE4C892, 0xB98F60], width: 7...18, shape: 0.16, angle: -0.08...0.08)
+        case .ice:
+            fill(0xA9D6E4)
+            dabs(60, [0xC4E6EE, 0x90C5DA, 0xDDF3F6], width: 5...14, shape: 0.3, strength: 0.5)
+        case .water:
+            fill(0x2F8C9C)
+            dabs(60, [0x3A9DAA, 0x277D90, 0x49ABB2], width: 6...14, shape: 0.3, angle: -0.3...0.3, strength: 0.4)
+        case .amberLog: log(0x7E573C, [0x8E6545, 0x6C4934, 0x9C7450], 0x4B3329)
+        case .amberRings: rings(0x6C4934, 0xD9A766, 0xAC7B45)
+        case .amberLeaves: leaves(0x9A4F2A, [0xD98A35, 0xE8A744, 0xC46A30, 0xF0BC5A, 0xB55A2E], shape: 0.6)
+        case .amberPlanks: planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
+        case .silverLog: log(0xC3CBC8, [0xD6DCD7, 0xAFB9B9, 0xE3E6DF], 0x68757A)
+        case .silverRings: rings(0xAFB9B9, 0xE8E0CC, 0xBFB49B)
+        case .silverLeaves: leaves(0x3C7D7D, [0x66B2A6, 0x84C7B4, 0x4F9C97, 0xA4D8C2], shape: 0.5)
+        case .silverPlanks: planks(0xDAD5C3, [0xE6E2D2, 0xC9C4B2, 0xEFEBDD], 0x8E8B80)
+        case .needleLog: log(0x5B4540, [0x6B524A, 0x4C3936, 0x776056], 0x33282A)
+        case .needleRings: rings(0x4C3936, 0xB58A6A, 0x89624B)
+        case .needleLeaves: leaves(0x1F4B4C, [0x2F6C62, 0x3B7E6C, 0x285C5A, 0x4D9179], shape: 0.25)
+        case .needlePlanks: planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
+        case .coalOre: seam([0x25262E, 0x565A68], glow: false)
+        case .copperOre: seam([0xD07A48, 0xF3B27C], glow: false)
+        case .ironOre: seam([0xC9B3A0, 0xF1E4D4], glow: false)
+        case .sparkOre: seam([0x35C6CF, 0xB4F7F0], glow: true)
+        case .starglassOre: seam([0x9A7BE8, 0xE5D8FF], glow: true)
+        case .stoneBrick: bricks(0x596167, [0x8A918F, 0x7D8588, 0x969C97])
+        case .clayBrick: bricks(0xCDB9A4, [0xB5654B, 0xA65842, 0xC4775A])
+        case .glass:
+            for i in 0..<64 {
+                for edge in 0..<3 {
+                    let color = Self.hex(edge == 1 ? 0xE6F5F2 : 0xA9CFCD)
+                    for p in [i + edge * 64, i + (63 - edge) * 64, edge + i * 64, 63 - edge + i * 64] { pixels[p] = color }
+                }
+            }
+            line(16, 28, 28, 16, width: 1.5, 0xF2FBFA)
+            line(20, 34, 34, 20, width: 1.1, 0xF2FBFA)
+        case .lantern:
+            fill(0xFFD27A)
+            dab(32, 32, 24, 24, Self.hex(0xFFF2C4), soft: 0.9)
+            for i in 0..<pixels.count { pixels[i].w = 0 }
+            for i in 0..<64 {
+                for edge in 0..<7 {
+                    let color = Self.hex(edge > 4 ? 0x8C5F38 : 0x3F4A50)
+                    for p in [i + edge * 64, i + (63 - edge) * 64, edge + i * 64, 63 - edge + i * 64] { pixels[p] = color }
+                }
+            }
+        case .tallGrass: blades(26, greens, height: 20...44, width: 2.2, lean: 12)
+        case .bluebell:
+            blades(9, greens, height: 14...26, width: 2, lean: 8)
+            for stem in 0..<3 {
+                let x = Float(20 + stem * 12), top = between(20, 30)
+                line(x, 61, x, top, width: 1.3, 0x4B8A58)
+                for bell in 0..<3 {
+                    dab(x + Float(bell % 2) * 5 - 2.5, top + Float(bell) * 6, 3.6, 4.6, Self.hex(0x5B7BE0), soft: 0.2)
+                    dab(x + Float(bell % 2) * 5 - 3.2, top - 1 + Float(bell) * 6, 1.4, 2, Self.hex(0xA8BEFF))
+                }
+            }
+        case .sunpetal:
+            blades(8, greens, height: 12...22, width: 2.2, lean: 9)
+            line(32, 61, 32, 26, width: 1.6, 0x4B8A58)
+            for petal in 0..<8 {
+                let a = Float(petal) / 8 * 2 * .pi
+                dab(32 + cos(a) * 7.5, 20 + sin(a) * 7.5, 5.5, 3, angle: a, Self.hex(0xF4C04A), soft: 0.2)
+            }
+            dab(32, 20, 4.5, 4.5, Self.hex(0xB5602F), soft: 0.3)
+        case .reed:
+            blades(14, [0x7F9A58, 0x97AC62, 0x698A55], height: 34...56, width: 1.9, lean: 6)
+            for x in [Float(22), 34, 44] { line(x, 20, x, 10, width: 2.6, 0x7A4F36) }
+        case .thornbush:
+            for _ in 0..<16 { line(32, 60, between(8, 56), between(16, 44), width: 1.4, 0x8A6A48) }
+            for _ in 0..<30 { dab(between(10, 54), between(16, 46), 2.4, 1.8, Self.hex(0xA7A860), soft: 0.2) }
+        }
+    }
+}
