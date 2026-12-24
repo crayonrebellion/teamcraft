@@ -13,12 +13,14 @@ struct Creature {
     var timeInSunlight = 0.0
     var input = MoveInput()
     var goal: BlockPosition?
+    var warden: WardenState?
 }
 
 struct Spore {
     var position: SIMD3<Double>
     var velocity: SIMD3<Double>
     var age = 0.0
+    var isRock = false
 }
 
 private func length(_ v: SIMD3<Double>) -> Double { (v * v).sum().squareRoot() }
@@ -63,16 +65,22 @@ extension GameHost {
     private func trySpawn(near number: UInt16) {
         guard let player = players[number], player.vitals.isAlive else { return }
         let near = creatures.values.count { length($0.body.position - player.pose.position) < 64 }
-        guard near < Self.creaturesPerPlayer else { return }
+        let isReef = Underglow.contains(player.pose.position.x)
+        guard near < (isReef ? 4 : Self.creaturesPerPlayer), !isReef || !isWardenAwake else { return }
         let angle = Double.random(in: 0..<(2 * .pi)), distance = Double.random(in: 18...38)
         let x = player.pose.position.x + cos(angle) * distance, z = player.pose.position.z + sin(angle) * distance
         let start = Int32(player.pose.position.y) + .random(in: -8...10)
         guard let place = openPlace(x: Int32(x.rounded(.down)), y: start, z: Int32(z.rounded(.down))) else { return }
         let isOutside = isOpenToSky(place)
-        guard !isOutside || isNight, !hasLight(near: place) else { return }
+        guard isReef || !isOutside || isNight, !hasLight(near: place) else { return }
         // No creature starts next to a player.
         let point = SIMD3(Double(place.x) + 0.5, Double(place.y), Double(place.z) + 0.5)
         guard !players.values.contains(where: { length($0.pose.position - point) < 14 }) else { return }
+        if isReef {
+            // The area near the well is safe.
+            if length(point - Underglow.arrival) > 40 { for step in 0..<2 { spawn(.tideling, at: point + [0, Double(step) * 0.01, 0]) } }
+            return
+        }
         switch Int.random(in: 0..<10) {
         case 0..<4: spawn(.gloomcap, at: point)
         case 4..<8: for step in 0..<3 { spawn(.rattlekin, at: point + [0, Double(step) * 0.01, 0]) }
@@ -121,12 +129,18 @@ extension GameHost {
     /// Returns false when the creature goes away.
     private func step(_ creature: inout Creature, _ time: Double) -> Bool {
         let position = creature.body.position
+        if creature.kind == .tideWarden {
+            creature.hurtTime = max(creature.hurtTime - time, 0)
+            let isAwake = stepWarden(&creature, time), blocks = HostBlocks { self.block(at: $0) }
+            for _ in 0..<3 { creature.body.step(creature.input, yaw: creature.yaw, world: blocks, time: time / 3) }
+            return isAwake
+        }
         let target = players.values.filter { $0.vitals.isAlive }
             .min { length($0.pose.position - position) < length($1.pose.position - position) }
         guard let target, creature.health > 0, position.y > 0 else { return false }
         let offset = target.pose.position - position, distance = length(offset)
         if distance > 72 { return false }
-        if !isNight, isOpenToSky(cell(position)) {
+        if !isNight, !Underglow.contains(position.x), isOpenToSky(cell(position)) {
             creature.timeInSunlight += time
             if creature.timeInSunlight > 5 { return false }
         }
@@ -158,7 +172,23 @@ extension GameHost {
             } else {
                 walkAround(&creature)
             }
+        case .tideling:
+            if distance < 18 {
+                // A tideling walks to the side, as a crab does.
+                let way = sin(Double(stepNumber) / 50 + position.z) > 0 ? 1.0 : -1
+                creature.yaw = toTarget
+                creature.input.forward = distance > 1 ? 0.55 : 0
+                creature.input.side = distance > 2.5 ? Float(way) * 0.45 : 0
+                if distance < 1.6, creature.attackDelay <= 0 {
+                    creature.attackDelay = 1.2
+                    hurt(target.number, 2, "The tidelings were too many.")
+                }
+            } else {
+                creature.input.side = 0
+                walkAround(&creature)
+            }
         case .duskwing: fly(&creature)
+        case .tideWarden: break
         }
 
         let blocks = HostBlocks { self.block(at: $0) }
@@ -209,9 +239,9 @@ extension GameHost {
 
     // MARK: Attack
 
-    private func throwSpore(from start: SIMD3<Double>, to end: SIMD3<Double>) {
+    func throwSpore(from start: SIMD3<Double>, to end: SIMD3<Double>, isRock: Bool = false) {
         let offset = end - start, time = max(length(offset) / 9, 0.1)
-        spores[nextEntity] = Spore(position: start, velocity: offset / time + [0, 3 * time, 0])
+        spores[nextEntity] = Spore(position: start, velocity: offset / time + [0, 3 * time, 0], isRock: isRock)
         nextEntity &+= 1
     }
 
@@ -223,7 +253,7 @@ extension GameHost {
             let hitPlayer = players.values.first {
                 $0.vitals.isAlive && length($0.pose.position + [0, 0.9, 0] - spore.position) < 0.85
             }
-            if let hitPlayer { hurt(hitPlayer.number, 2, "The spores made you sleepy.") }
+            if let hitPlayer { hurt(hitPlayer.number, spore.isRock ? 4 : 2, spore.isRock ? "The rocks were too heavy." : "The spores made you sleepy.") }
             let isStopped = block(at: cell(spore.position))?.definition.isSolid ?? true
             spores[id] = hitPlayer != nil || isStopped || spore.age > 5 ? nil : spore
         }
@@ -233,27 +263,68 @@ extension GameHost {
         guard let player = players[number], player.vitals.isAlive, var creature = creatures[id],
               stepNumber - player.lastAttack >= 18 else { return }
         let offset = creature.body.position - player.pose.position, distance = length(offset)
-        guard distance < 5 else { return }
+        let isWarden = creature.kind == .tideWarden
+        guard distance < (isWarden ? 6.5 : 5) else { return }
         players[number]!.lastAttack = stepNumber
-        creature.health -= player.heldItem?.item.tool?.damage ?? 1.5
+        let damage = player.heldItem?.tool?.damage ?? 1.5
+        if isWarden { damageWarden(&creature, damage, by: number) } else { creature.health -= damage }
         creature.hurtTime = 0.3
-        creature.body.velocity += offset / max(distance, 0.5) * [9, 0, 9] + [0, 4.5, 0]
-        if player.heldItem?.item.tool != nil {
+        if !isWarden { creature.body.velocity += offset / max(distance, 0.5) * [9, 0, 9] + [0, 4.5, 0] }
+        if player.heldItem?.tool != nil {
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
             sendSatchel(number)
         }
         creatures[id] = creature.health > 0 ? creature : nil
         if creature.health <= 0 {
+            if isWarden { finishWarden(creature) } else { addGlimmer(creature.kind.glimmer, to: number) }
             for stack in creature.kind.drops(random: .random(in: 0..<1)) {
                 addDrop(stack, at: creature.body.position + [0, 0.5, 0])
             }
         }
     }
 
+    /// Hits a player when the family permits this.
+    func hitPlayer(_ other: UInt16, _ number: UInt16) {
+        guard settings.hurtsPlayers, other != number, let player = players[number], let target = players[other],
+              player.vitals.isAlive, stepNumber - player.lastAttack >= 24,
+              length(target.pose.position - player.pose.position) < 4.5 else { return }
+        players[number]!.lastAttack = stepNumber
+        hurt(other, (player.heldItem?.tool?.damage ?? 1.5) * 0.6, "\(player.name) won the match.")
+    }
+
+    // MARK: Guarded areas
+
+    /// In a guarded area, only the host can change blocks and open chests.
+    func canBuild(at position: BlockPosition, _ player: Player) -> Bool {
+        player.isOwner || !settings.guardedAreas.contains { Self.isInside(position, $0) }
+    }
+
+    private static func isInside(_ p: BlockPosition, _ center: BlockPosition) -> Bool {
+        abs(p.x - center.x) <= WorldSettings.guardDistance && abs(p.z - center.z) <= WorldSettings.guardDistance
+    }
+
+    public func isGuarded(_ position: BlockPosition) -> Bool { settings.guardedAreas.contains { Self.isInside(position, $0) } }
+
+    /// Guards the area around a position, or removes the guard that is there.
+    public func toggleGuard(at position: BlockPosition) {
+        if isGuarded(position) { settings.guardedAreas.removeAll { Self.isInside(position, $0) } }
+        else { settings.guardedAreas.append(position) }
+    }
+
+    public func setHurtsPlayers(_ isOn: Bool) { settings.hurtsPlayers = isOn }
+
     /// Uses a block that the player looks at.
     func use(_ position: BlockPosition, _ number: UInt16) {
         guard let player = players[number], player.vitals.isAlive, canReach(position, player) else { return }
-        switch block(at: position)?.kind {
+        // Doors and wells work for all players. Other blocks in a guarded area do not.
+        let kind = block(at: position)?.kind
+        guard canBuild(at: position, player) || kind?.isDoor == true || [.glowWell, .tideBell, .bedroll].contains(kind) else {
+            return tell(number, "The host guards this area.")
+        }
+        switch kind {
+        case .dryWell: repairWell(at: position, number)
+        case .glowWell: travel(from: position, number)
+        case .tideBell: ringBell(number)
         case .chest: openChest(position, number)
         case .dimLantern: setBlock(Block(.lantern), at: position)
         case .bedroll: rest(at: position, number)
@@ -288,9 +359,15 @@ extension GameHost {
             case .gloomcap: .gloomcap
             case .rattlekin: .rattlekin
             case .duskwing: .duskwing
+            case .tideling: .tideling
+            case .tideWarden: .tideWarden
             }
-            return EntityState(id: id, kind: kind, detail: creature.hurtTime > 0 ? 1 : 0, position: creature.body.position,
+            var detail: UInt16 = creature.hurtTime > 0 ? 1 : 0
+            if let warden = creature.warden {
+                detail |= warden.action.rawValue << 1 | UInt16(min(max(creature.health / warden.strength, 0), 1) * 200) << 8
+            }
+            return EntityState(id: id, kind: kind, detail: detail, position: creature.body.position,
                                yaw: creature.yaw)
-        } + spores.map { EntityState(id: $0.key, kind: .spore, detail: 0, position: $0.value.position, yaw: 0) }
+        } + spores.map { EntityState(id: $0.key, kind: $0.value.isRock ? .tideRock : .spore, detail: 0, position: $0.value.position, yaw: 0) }
     }
 }

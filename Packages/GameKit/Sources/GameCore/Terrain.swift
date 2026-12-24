@@ -12,10 +12,10 @@ public struct Surface: Sendable, Equatable {
 /// Makes the terrain. The same seed always gives the same world.
 public struct TerrainGenerator: Sendable {
     /// Increase this number when a change gives different terrain.
-    public static let version = 1
+    public static let version = 2
 
     public let seed: UInt32
-    private let land, hills, peaks, river, warmth, moisture, openings, caveA, caveB, cavern: Noise
+    let land, hills, peaks, river, warmth, moisture, openings, caveA, caveB, cavern: Noise
 
     public init(seed: UInt32) {
         self.seed = seed
@@ -69,6 +69,7 @@ public struct TerrainGenerator: Sendable {
     }
 
     public func makeColumn(at position: ColumnPosition) -> Column {
+        if Underglow.contains(position) { return makeReef(at: position) }
         var blocks = [Block](repeating: .air, count: Section.volume * WorldSize.sectionsPerColumn)
         let baseX = position.x * 32, baseZ = position.z * 32
         var surfaces: [Surface] = []
@@ -82,6 +83,7 @@ public struct TerrainGenerator: Sendable {
             carveCaves(in: buffer, surfaces: surfaces, baseX: baseX, baseZ: baseZ)
             placePlants(in: buffer, surfaces: surfaces, baseX: baseX, baseZ: baseZ)
             placeTrees(in: buffer, baseX: baseX, baseZ: baseZ)
+            placeBuildings(in: buffer, position: position)
         }
         return Column(position: position, blocks: blocks)
     }
@@ -109,7 +111,7 @@ public struct TerrainGenerator: Sendable {
 
     // MARK: Layers
 
-    private typealias Buffer = UnsafeMutableBufferPointer<Block>
+    typealias Buffer = UnsafeMutableBufferPointer<Block>
 
     private func placeGround(in buffer: Buffer, surfaces: [Surface], baseX: Int32, baseZ: Int32) {
         let stone = Block(.stone), dark = Block(.darkstone), root = Block(.rootstone), water = Block(.water)
@@ -225,7 +227,8 @@ public struct TerrainGenerator: Sendable {
                     }
                     let value = low + (high - low) * (Float(y & 3) / 4)
                     let isTunnel = value.x * value.x + value.y * value.y < 0.0075
-                    let isCavern = y < 72 && value.z > 0.44
+                    // The large caves are deep, and they become larger near the bottom.
+                    let isCavern = y < 72 && value.z > (y < 44 ? 0.36 : 0.43)
                     if isTunnel || isCavern { buffer[Section.index(x, y, z)] = .air }
                 }
             }

@@ -10,7 +10,7 @@ struct Drop {
 }
 
 extension GameHost.Player {
-    private static let dataVersion: UInt8 = 2
+    private static let dataVersion: UInt8 = 3
 
     var saveData: [UInt8] {
         var writer = ByteWriter()
@@ -20,6 +20,9 @@ extension GameHost.Player {
         vitals.write(to: &writer)
         writer.write(home != nil)
         if let home { writer.write(home) }
+        writer.write(UInt32(glimmer))
+        writer.write(lastWell != nil)
+        if let lastWell { writer.write(lastWell) }
         return writer.bytes
     }
 
@@ -31,6 +34,9 @@ extension GameHost.Player {
         satchel = try Satchel(from: &reader, count: Satchel.playerCount)
         vitals = try Vitals(from: &reader)
         if version >= 2, try reader.readBool() { home = try reader.readBlockPosition() }
+        guard version >= 3 else { return }
+        glimmer = min(Int(try reader.read(UInt32.self)), Glimmer.largest)
+        if try reader.readBool() { lastWell = try reader.readBlockPosition() }
     }
 }
 
@@ -74,7 +80,7 @@ extension GameHost {
 
     /// The host permits a small difference, because messages do not always need the same time.
     func canDig(_ kind: BlockKind, at position: BlockPosition, _ player: Player) -> Bool {
-        guard let time = Mining.time(for: kind, with: player.heldItem?.item.tool) else { return false }
+        guard let time = Mining.time(for: kind, with: player.heldItem?.tool) else { return false }
         if time < 0.15 { return true }
         guard let digging = player.digging, digging.position == position else { return false }
         let passed = Float(stepNumber - digging.step) / Float(Self.stepsPerSecond)
@@ -84,10 +90,15 @@ extension GameHost {
     func collect(_ broken: Block, from position: BlockPosition, _ number: UInt16) {
         let kind = broken.kind
         players[number]?.digging = nil
-        if kind == .chest { emptyChest(at: position) }
+        if kind == .chest { emptyChest(at: position, isTreasure: broken.state == Treasure.state) }
         guard settings.mode == .survival, let player = players[number] else { return }
-        let tool = player.heldItem?.item.tool
-        for stack in Mining.drops(from: broken, with: tool, random: .random(in: 0..<1)) { give(stack, to: number) }
+        let tool = player.heldItem?.tool, isOre = Glimmer.points(for: kind, state: 0) > 0
+        for var stack in Mining.drops(from: broken, with: tool, random: .random(in: 0..<1)) {
+            if isOre, tool?.rune == .bounty, Float.random(in: 0..<1) < Float(tool!.runeLevel) * 0.3 { stack.count += 1 }
+            give(stack, to: number)
+            if isOre || broken.kind == .grainCrop { addGlimmer(Glimmer.points(for: kind, state: broken.state), to: number) }
+        }
+        if kind == .gloomNest { addGlimmer(Glimmer.points(for: kind, state: 0), to: number) }
         if tool != nil, BlockDefinition.of(kind).hardness > 0.2 {
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
         }
@@ -111,6 +122,7 @@ extension GameHost {
     }
 
     func eat(_ number: UInt16) {
+        if players[number]?.vitals.isAlive == true, drink(number) { return }
         guard var player = players[number], player.vitals.isAlive, let food = player.heldItem?.item.food,
               player.vitals.eat(food) else { return }
         _ = player.satchel.take(1, from: player.selectedSlot)
@@ -166,6 +178,11 @@ extension GameHost {
                 var reader = ByteReader(data)
                 chest = try Satchel(from: &reader, count: Satchel.chestCount)
             }
+            if block(at: position)?.state == Treasure.state {
+                for stack in Treasure.items(at: position, seed: settings.seed) { _ = chest.add(stack) }
+                changedChests.insert(position)
+                setBlock(Block(.chest), at: position)
+            }
             chests[position] = chest
             return chest
         } catch {
@@ -175,7 +192,7 @@ extension GameHost {
     }
 
     func openChest(_ position: BlockPosition, _ number: UInt16) {
-        guard let player = players[number], player.vitals.isAlive, isChestAvailable(position, player),
+        guard let player = players[number], player.vitals.isAlive, isChestAvailable(position, player), canBuild(at: position, player),
               let chest = chest(at: position) else { return }
         players[number]!.openChest = position
         send(.chest(position, chest), to: player)
@@ -187,7 +204,8 @@ extension GameHost {
         send(.chestClosed, to: player)
     }
 
-    private func emptyChest(at position: BlockPosition) {
+    private func emptyChest(at position: BlockPosition, isTreasure: Bool) {
+        if isTreasure { return Treasure.items(at: position, seed: settings.seed).forEach { addDrop($0, at: position) } }
         for player in players.values where player.openChest == position { closeChest(player.number) }
         guard var chest = chest(at: position) else { return }
         for stack in chest.removeAll() { addDrop(stack, at: position) }
@@ -277,7 +295,8 @@ extension GameHost {
         if player.pose.isOnGround || player.pose.isFlying || isWater(at: player.pose.position + [0, 0.4, 0]) || isOnLadder(player) {
             players[number]!.highestPoint = height
             if player.pose.isOnGround, !isWater(at: player.pose.position + [0, 0.4, 0]) {
-                hurt(number, Vitals.fallDamage(distance: player.highestPoint - height), "You fell from a high place.")
+                hurt(number, Vitals.fallDamage(distance: (player.highestPoint - height) * (Underglow.contains(player.pose.position.x) ? 0.3 : 1)
+                    - (player.effects[.leap] != nil ? 3 : 0)), "You fell from a high place.")
             }
         } else {
             players[number]!.highestPoint = max(player.highestPoint, height)
@@ -286,7 +305,7 @@ extension GameHost {
 
     func hurt(_ number: UInt16, _ amount: Float, _ reason: String) {
         guard amount > 0, settings.mode == .survival, players[number]?.vitals.isAlive == true else { return }
-        players[number]!.vitals.damage(amount)
+        players[number]!.vitals.damage(players[number]!.effects[.shell] != nil ? amount / 2 : amount)
         if !players[number]!.vitals.isAlive { faint(number, reason) }
     }
 
@@ -294,13 +313,17 @@ extension GameHost {
         guard var player = players[number] else { return }
         player.openChest = nil
         player.digging = nil
+        player.effects = [:]
         if !settings.keepsItems {
+            player.glimmer /= 2
+            send(.glimmer(UInt32(player.glimmer)), to: player)
             for stack in player.satchel.removeAll() {
                 addDrop(stack, at: player.pose.position + [.random(in: -0.6...0.6), 0.5, .random(in: -0.6...0.6)])
             }
         }
         players[number] = player
         sendSatchel(number)
+        sendEffects(number)
         send(.fainted(reason), to: player)
         sendAll(.chat(player: 0, "\(player.name) needs a rest."))
     }
@@ -323,7 +346,9 @@ extension GameHost {
             guard var player = players[number] else { continue }
             if settings.mode == .survival, player.vitals.isAlive {
                 let isUnderwater = isWater(at: player.pose.position + [0, PlayerBody.eyeHeight, 0])
-                player.vitals.step(time: Float(time), isRunning: player.pose.isRunning, isUnderwater: isUnderwater)
+                player.vitals.step(time: Float(time), isRunning: player.pose.isRunning, isUnderwater: isUnderwater,
+                                   canBreathe: player.effects[.tide] != nil)
+                stepEffects(&player, Float(time))
                 players[number] = player
                 if !player.vitals.isAlive { faint(number, "You had no more air.") }
             }

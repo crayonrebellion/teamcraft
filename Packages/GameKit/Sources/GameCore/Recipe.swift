@@ -1,12 +1,13 @@
 /// The place where a player can make a recipe.
 public enum Station: UInt8, Sendable, CaseIterable {
-    case hands, workbench, kiln
+    case hands, workbench, kiln, kettle
 
     public var block: BlockKind? {
         switch self {
         case .hands: nil
         case .workbench: .workbench
         case .kiln: .kiln
+        case .kettle: .kettle
         }
     }
 }
@@ -107,6 +108,19 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.block(.timer), at: .workbench, block(.stone, 1), thing(.sparkDust, 2), thing(.copperBar, 1))
         add(.block(.pusher), at: .workbench, planks(3), block(.rubble, 4), thing(.ironBar, 1), thing(.sparkDust, 1))
         add(.block(.puller), at: .workbench, block(.pusher, 1), thing(.cord, 2))
+
+        add(.thing(.wellHeart), at: .workbench, thing(.starglass, 3), thing(.copperBar, 4), thing(.sparkDust, 2))
+        add(.block(.pearlLamp), 4, at: .workbench, thing(.tidePearl, 1), block(.glass, 2))
+        add(.block(.mossBrick), 2, at: .workbench, block(.stoneBrick, 2), thing(.fiber, 1))
+        add(.block(.runeTable), at: .workbench, block(.stoneBrick, 4), thing(.starglass, 2), thing(.copperBar, 2))
+        add(.block(.kettle), at: .workbench, thing(.copperBar, 5), thing(.coal, 2))
+        add(.thing(.vial), 3, at: .workbench, block(.glass, 1))
+        add(.thing(.mendingDraught), at: .kettle, thing(.vial, 1), thing(.berries, 3), block(.sunpetal, 1))
+        add(.thing(.swiftDraught), at: .kettle, thing(.vial, 1), thing(.sparkDust, 1), block(.bluebell, 1))
+        add(.thing(.nightDraught), at: .kettle, thing(.vial, 1), thing(.duskDust, 1), block(.sunpetal, 1))
+        add(.thing(.leapDraught), at: .kettle, thing(.vial, 1), block(.seaFan, 2), thing(.sparkDust, 1))
+        add(.thing(.tideDraught), at: .kettle, thing(.vial, 1), block(.glowKelp, 2))
+        add(.thing(.shellDraught), at: .kettle, thing(.vial, 1), thing(.tideScale, 1), block(.roseCoral, 1))
         return list
     }
 }

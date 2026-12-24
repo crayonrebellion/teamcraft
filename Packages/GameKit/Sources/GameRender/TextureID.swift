@@ -16,6 +16,8 @@ enum TextureID: UInt32, CaseIterable {
     case amberSeedling, silverSeedling, needleSeedling, bedroll
     case amberDoorLow, amberDoorHigh, silverDoorLow, silverDoorHigh, needleDoorLow, needleDoorHigh, ironDoorLow, ironDoorHigh
     case sparkDark, sparkLit, metal, lampDark, lampLit, notGate, andGate, timer, pusherSide, pusherFront, pullerFront
+    case reefStone, reefSand, roseCoral, goldCoral, tealCoral, glowKelp, seaFan, mossBrick, wellDry, wellGlow, bell, bellTop
+    case gloomNest, pearlLamp, runeTop, runeSide, kettleTop, kettleSide
 
     /// The picture for one box of a block.
     static func faces(of block: Block, _ part: BlockBox.Part) -> (top: TextureID, side: TextureID, bottom: TextureID) {
@@ -101,6 +103,21 @@ enum TextureID: UInt32, CaseIterable {
         case .silverDoor: all(.silverDoorLow)
         case .needleDoor: all(.needleDoorLow)
         case .ironDoor: all(.ironDoorLow)
+        case .reefStone: all(.reefStone)
+        case .reefSand: all(.reefSand)
+        case .roseCoral: all(.roseCoral)
+        case .goldCoral: all(.goldCoral)
+        case .tealCoral: all(.tealCoral)
+        case .glowKelp: all(.glowKelp)
+        case .seaFan: all(.seaFan)
+        case .mossBrick: all(.mossBrick)
+        case .dryWell: (.wellDry, .mossBrick, .mossBrick)
+        case .glowWell: (.wellGlow, .mossBrick, .mossBrick)
+        case .tideBell: (.bellTop, .bell, .bellTop)
+        case .gloomNest: all(.gloomNest)
+        case .pearlLamp: all(.pearlLamp)
+        case .runeTable: (.runeTop, .runeSide, .stoneBrick)
+        case .kettle: (.kettleTop, .kettleSide, .kettleSide)
         default: kind.form.map { faces(of: $0.material) } ?? all(.stone)
         }
     }

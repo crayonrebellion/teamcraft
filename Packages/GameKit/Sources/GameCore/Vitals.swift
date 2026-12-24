@@ -14,6 +14,8 @@ public struct Vitals: Sendable, Equatable {
 
     public mutating func damage(_ amount: Float) { health = max(health - max(amount, 0), 0) }
 
+    public mutating func heal(_ amount: Float) { if isAlive { health = min(health + amount, Self.limit) } }
+
     /// Returns false when the player is not hungry.
     public mutating func eat(_ food: Float) -> Bool {
         guard energy < Self.limit else { return false }
@@ -24,7 +26,7 @@ public struct Vitals: Sendable, Equatable {
     /// A fall of three blocks or less causes no damage.
     public static func fallDamage(distance: Double) -> Float { max(0, Float(distance - 3).rounded(.down)) }
 
-    public mutating func step(time: Float, isRunning: Bool, isUnderwater: Bool) {
+    public mutating func step(time: Float, isRunning: Bool, isUnderwater: Bool, canBreathe: Bool = false) {
         guard isAlive else { return }
         energy = max(energy - time * (isRunning ? 0.07 : 0.02), 0)
         if energy >= 13, health < Self.limit {
@@ -34,7 +36,7 @@ public struct Vitals: Sendable, Equatable {
             // Hunger makes a player weak, but it does not end the game for the player.
             health = max(health - time * 0.25, 4)
         }
-        if isUnderwater {
+        if isUnderwater, !canBreathe {
             air = max(air - time, 0)
             if air <= 0 { damage(time * 2) }
         } else {

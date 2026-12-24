@@ -45,6 +45,15 @@ public struct Camera: Sendable {
 public struct Daylight: Sendable {
     /// Zero is midnight, and 0.5 is noon.
     public var time: Float
+    /// The quantity of clouds, from 0 to 1. Rain and storms use a high value.
+    public var clouds: Float = 0
+    public var isUnderglow = false
+    /// True after the players won the light back.
+    public var hasGlimmer = false
+    /// Adds light in dark places.
+    public var nightSight: Float = 0
+    /// The light of a lightning, from 0 to 1.
+    public var flash: Float = 0
 
     public init(time: Float) { self.time = time }
 
@@ -55,6 +64,33 @@ public struct Daylight: Sendable {
     }
 
     var colors: Colors {
+        var colors = isUnderglow ? Self.reef : skyColors
+        if !isUnderglow {
+            func grey(_ color: SIMD3<Float>) -> SIMD3<Float> {
+                let value = (color * [0.3, 0.6, 0.1]).sum()
+                return color + (SIMD3(value * 0.80, value * 0.88, value * 0.95) - color) * clouds * 0.85
+            }
+            colors.top = grey(colors.top) * (1 - clouds * 0.3)
+            colors.horizon = grey(colors.horizon) * (1 - clouds * 0.3)
+            colors.sun *= 1 - clouds * 0.85
+            colors.stars *= 1 - clouds
+            colors.ambient *= 1 - clouds * 0.25
+            if hasGlimmer {
+                let night = min(max(colors.stars, 0), 1)
+                colors.ambient += SIMD3(0.03, 0.09, 0.10) * night
+                colors.horizon += SIMD3(0.01, 0.09, 0.09) * night
+            }
+            colors.ambient += SIMD3(0.7, 0.8, 0.9) * flash
+            colors.top += SIMD3(0.4, 0.45, 0.6) * flash
+        }
+        return colors
+    }
+
+    /// The light in the Underglow is always the same. A star value of -1 selects the crystal roof.
+    private static let reef = Colors(direction: normalize([0.28, 0.93, 0.22]), sun: [0.50, 0.84, 0.82], ambient: [0.34, 0.42, 0.56],
+                                     top: [0.10, 0.08, 0.26], horizon: [0.10, 0.44, 0.50], stars: -1)
+
+    private var skyColors: Colors {
         let angle = (time - 0.25) * 2 * .pi
         let sun = normalize(SIMD3<Float>(cos(angle), sin(angle), 0.38))
         func smooth(_ a: Float, _ b: Float) -> Float {

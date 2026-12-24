@@ -20,14 +20,15 @@ public struct Satchel: Sendable, Equatable {
         var left = stack
         let limit = stack.item.largestCount
         for i in slots.indices where left.count > 0 {
-            guard let slot = slots[i], slot.item == left.item, slot.wear == left.wear, slot.count < limit else { continue }
+            guard let slot = slots[i], slot.isSameType(as: left), slot.count < limit else { continue }
             let moved = min(limit - slot.count, left.count)
             slots[i]!.count += moved
             left.count -= moved
         }
         for i in slots.indices where left.count > 0 && slots[i] == nil {
             let moved = min(limit, left.count)
-            slots[i] = ItemStack(left.item, moved, wear: left.wear)
+            slots[i] = left
+            slots[i]!.count = moved
             left.count -= moved
         }
         return left.count > 0 ? left : nil
@@ -38,7 +39,8 @@ public struct Satchel: Sendable, Equatable {
         guard slots.indices.contains(slot), count > 0, var stack = slots[slot], stack.count >= count else { return nil }
         stack.count -= count
         slots[slot] = stack.count > 0 ? stack : nil
-        return ItemStack(stack.item, count, wear: stack.wear)
+        stack.count = count
+        return stack
     }
 
     private mutating func remove(_ ingredient: Ingredient) -> Bool {
@@ -75,7 +77,7 @@ public struct Satchel: Sendable, Equatable {
             target.slots[to] = source.take(count, from: from)
             return
         }
-        if present.item == old.item, present.wear == old.wear {
+        if present.isSameType(as: old) {
             let moved = min(count, old.item.largestCount - min(present.count, old.item.largestCount))
             guard moved > 0, source.take(moved, from: from) != nil else { return }
             target.slots[to]!.count += moved
@@ -98,13 +100,25 @@ public struct Satchel: Sendable, Equatable {
 
     /// Uses a tool one time. Returns true when the tool breaks.
     public mutating func useTool(at slot: Int) -> Bool {
-        guard slots.indices.contains(slot), let stack = slots[slot], let tool = stack.item.tool else { return false }
+        guard slots.indices.contains(slot), let stack = slots[slot], let tool = stack.tool else { return false }
         if stack.wear + 1 >= tool.durability {
             slots[slot] = nil
             return true
         }
         slots[slot]!.wear += 1
         return false
+    }
+
+    /// Puts a rune on a tool. The tool does not change if the items for the price are missing.
+    public mutating func engrave(slot: Int, rune: Rune) -> Int? {
+        guard slots.indices.contains(slot), var stack = slots[slot] else { return nil }
+        let level = stack.rune == rune ? stack.runeLevel + 1 : 1, price = Rune.price(level: level)
+        guard stack.setRune(rune, level: level) else { return nil }
+        var copy = self
+        guard copy.remove(price.items) else { return nil }
+        copy.slots[slot] = stack
+        self = copy
+        return price.glimmer
     }
 
     public mutating func removeAll() -> [ItemStack] {
@@ -115,17 +129,20 @@ public struct Satchel: Sendable, Equatable {
     // MARK: Data
 
     public func write(to writer: inout ByteWriter) {
-        writer.write(UInt8(slots.count))
+        // The high bit shows that each tool has a rune number.
+        writer.write(UInt8(slots.count) | 0x80)
         for slot in slots {
             writer.write(slot?.item.rawValue ?? 0)
             guard let slot else { continue }
             writer.write(slot.count)
             writer.write(slot.wear)
+            if slot.item.tool != nil { writer.write(slot.mark) }
         }
     }
 
     public init(from reader: inout ByteReader, count: Int) throws {
-        guard try reader.read(UInt8.self) == UInt8(count) else { throw DataError.incorrect("satchel size") }
+        let size = try reader.read(UInt8.self)
+        guard size & 0x7F == UInt8(count) else { throw DataError.incorrect("satchel size") }
         slots = []
         for _ in 0..<count {
             let number = try reader.read(UInt16.self)
@@ -134,9 +151,17 @@ public struct Satchel: Sendable, Equatable {
                 continue
             }
             let amount = try reader.read(UInt16.self), wear = try reader.read(UInt16.self)
-            guard let item = Item(rawValue: number), amount > 0, amount <= item.largestCount,
-                  wear < item.tool?.durability ?? 1 else { throw DataError.incorrect("item") }
-            slots.append(ItemStack(item, amount, wear: wear))
+            guard let item = Item(rawValue: number), amount > 0, amount <= item.largestCount else { throw DataError.incorrect("item") }
+            var stack = ItemStack(item, amount)
+            if size & 0x80 != 0, item.tool != nil {
+                let mark = try reader.read(UInt8.self)
+                if mark != 0 {
+                    guard let rune = Rune(rawValue: mark & 15), stack.setRune(rune, level: mark >> 4) else { throw DataError.incorrect("rune") }
+                }
+            }
+            guard wear < stack.tool?.durability ?? 1 else { throw DataError.incorrect("item") }
+            stack.wear = wear
+            slots.append(stack)
         }
     }
 }

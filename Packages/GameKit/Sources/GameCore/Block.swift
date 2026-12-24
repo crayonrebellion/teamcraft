@@ -20,6 +20,8 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case stoneSlope, rubbleSlope, stoneBrickSlope, clayBrickSlope, sandstoneSlope, amberSlope, silverSlope, needleSlope
     case amberDoor, silverDoor, needleDoor, ironDoor, amberFence, silverFence, needleFence, ladder
     case sparkWire, sparkSwitch, stepPlate, sparkLamp, sparkLampLit, notGate, andGate, timer, pusher, puller, pusherHead
+    case reefStone, reefSand, roseCoral, goldCoral, tealCoral, glowKelp, seaFan, mossBrick
+    case dryWell, glowWell, tideBell, gloomNest, pearlLamp, runeTable, kettle
 }
 
 public enum BlockShape: UInt8, Sendable {
@@ -178,6 +180,21 @@ public struct BlockDefinition: Sendable {
         case .pusher: part(kind, "Pusher", hardness: 2.5, tool: .pick)
         case .puller: part(kind, "Puller", hardness: 2.5, tool: .pick)
         case .pusherHead: part(kind, "Pusher Head", hardness: 2.5, tool: .pick)
+        case .reefStone: .init(kind, "Reef Stone", hardness: 5, tool: .pick, tier: 1)
+        case .reefSand: .init(kind, "Reef Sand", hardness: 0.7, tool: .shovel)
+        case .roseCoral: .init(kind, "Rose Coral", light: [7, 2, 4], hardness: 1.5, tool: .pick)
+        case .goldCoral: .init(kind, "Gold Coral", light: [7, 5, 1], hardness: 1.5, tool: .pick)
+        case .tealCoral: .init(kind, "Teal Coral", light: [1, 7, 6], hardness: 1.5, tool: .pick)
+        case .glowKelp: .init(kind, "Glow Kelp", .plant, solid: false, opacity: 0, light: [2, 9, 7], hardness: 0.1)
+        case .seaFan: plant(kind, "Sea Fan")
+        case .mossBrick: .init(kind, "Mossy Brick", hardness: 6, tool: .pick, tier: 1)
+        case .dryWell: .init(kind, "Dry Well", hardness: .infinity)
+        case .glowWell: .init(kind, "Glowing Well", light: [5, 14, 13], hardness: .infinity)
+        case .tideBell: .init(kind, "Tide Bell", light: [6, 9, 12], hardness: .infinity)
+        case .gloomNest: .init(kind, "Gloom Nest", light: [4, 1, 6], hardness: 10, tool: .pick, tier: 1)
+        case .pearlLamp: .init(kind, "Pearl Lamp", light: [14, 15, 15], hardness: 0.8)
+        case .runeTable: .init(kind, "Rune Table", light: [3, 4, 9], hardness: 6, tool: .pick, tier: 1)
+        case .kettle: .init(kind, "Kettle", light: [6, 3, 1], hardness: 4, tool: .pick, tier: 1)
         default: shaped(kind)
         }
     }

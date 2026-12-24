@@ -28,10 +28,12 @@ import GameCore
             for y in 0..<WorldSize.height { for i in 0..<1024 { natural.insert(column[i & 31, y, i >> 5].kind) } }
         }
     }
-    #expect(natural.contains(.berryBush))
+    let reef = generator.makeColumn(at: .init(x: Underglow.well.column.x + 2, z: 2))
+    for y in 0..<WorldSize.height { for i in 0..<1024 { natural.insert(reef[i & 31, y, i >> 5].kind) } }
+    #expect(natural.contains(.berryBush) && natural.contains(.glowKelp))
     var items = Set(CreatureKind.allCases.flatMap { $0.drops(random: 0) + $0.drops(random: 0.99) }.map(\.item))
     // The host tests confirm the gifts of the animals, the crops, and the fish.
-    items.formUnion(AnimalKind.allCases.map(\.gift.item) + [.thing(.grain), .thing(.glimmerfin)])
+    items.formUnion(AnimalKind.allCases.map(\.gift.item) + [.thing(.grain), .thing(.glimmerfin), .thing(.tidePearl)])
     var last = -1
     while items.count != last {
         last = items.count

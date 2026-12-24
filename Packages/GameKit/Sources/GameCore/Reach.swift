@@ -9,6 +9,7 @@ extension BlockSource {
                     switch block(x: x + dx, y: y + dy, z: z + dz)?.kind {
                     case .workbench: found.insert(.workbench)
                     case .kiln: found.insert(.kiln)
+                    case .kettle: found.insert(.kettle)
                     default: break
                     }
                 }

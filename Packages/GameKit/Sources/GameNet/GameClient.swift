@@ -95,6 +95,13 @@ public final class GameClient: BlockSource {
     public private(set) var satchel = Satchel()
     public private(set) var vitals = Vitals()
     public private(set) var selectedSlot = 0
+    public private(set) var glimmer = 0
+    /// The time at which each effect ends.
+    public private(set) var effects: [Effect: Double] = [:]
+    public private(set) var weather = Weather.clear
+    public private(set) var isLightBack = false
+    /// The items in the hands of the players.
+    public private(set) var held: [UInt16: Item] = [:]
     public private(set) var chest: (position: BlockPosition, satchel: Satchel)?
     public private(set) var entities: [UInt32: RemoteEntity] = [:]
     /// The reason why the player has no health, or nil.
@@ -192,6 +199,10 @@ public final class GameClient: BlockSource {
                 next[state.id] = entity
             }
             entities = next
+        case .glimmer(let points): glimmer = Int(points)
+        case .effects(let new): effects = new.mapValues { time + Double($0) }
+        case .world(let weather, let isLightBack): (self.weather, self.isLightBack) = (weather, isLightBack)
+        case .held(let items): held = items
         case .fainted(let reason):
             faintReason = reason
             chest = nil
@@ -260,7 +271,7 @@ public final class GameClient: BlockSource {
 
     /// The seconds that the player must dig, or nil when the block cannot break.
     public func digTime(for kind: BlockKind) -> Float? {
-        isCreative ? 0 : Mining.time(for: kind, with: satchel.slots[selectedSlot]?.item.tool)
+        isCreative ? 0 : Mining.time(for: kind, with: satchel.slots[selectedSlot]?.tool)
     }
 
     public func startBreak(at position: BlockPosition) { send(.startBreak(position)) }
@@ -291,6 +302,8 @@ public final class GameClient: BlockSource {
     public func touch(_ id: UInt32) { send(.touch(id)) }
     public func fish(at position: BlockPosition) { send(.fish(position)) }
     public func use(_ position: BlockPosition) { send(.use(position)) }
+    public func engrave(slot: Int, rune: Rune) { send(.engrave(slot: UInt8(clamping: slot), rune: rune)) }
+    public func hitPlayer(_ number: UInt16) { send(.hitPlayer(number)) }
     public func wakeUp() { send(.wakeUp) }
 
     public func closeChest() {

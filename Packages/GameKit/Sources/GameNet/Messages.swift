@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 4
+    public static let version: UInt16 = 5
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -62,6 +62,8 @@ public enum EntityKind: UInt8, Sendable, CaseIterable {
     case drop
     case gloomcap, rattlekin, duskwing, spore
     case woolback, puddleHen, shellTortoise, fishingFloat
+    /// The high eight bits of the detail show the strength of the Tide Warden. The bits 1 and 2 show its action.
+    case tideling, tideWarden, tideRock
 }
 
 /// The visible data of one moving object.
@@ -100,6 +102,10 @@ public enum ClientMessage: Sendable, Equatable {
     case touch(UInt32)
     /// Throws the fishing line, or pulls it from the water.
     case fish(BlockPosition)
+    /// Puts a rune on a tool in the satchel.
+    case engrave(slot: UInt8, rune: Rune)
+    /// Hits a different player.
+    case hitPlayer(UInt16)
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -124,6 +130,12 @@ public enum HostMessage: Sendable, Equatable {
     case entities([EntityState])
     /// The player has no more health. The text gives the reason.
     case fainted(String)
+    case glimmer(UInt32)
+    /// The effects of drinks, and the seconds that each effect continues.
+    case effects([Effect: Float])
+    case world(Weather, isLightBack: Bool)
+    /// The items in the hands of the other players.
+    case held([UInt16: Item])
 }
 
 extension ByteWriter {
@@ -255,6 +267,13 @@ extension ClientMessage {
         case .fish(let position):
             w.write(UInt8(20))
             w.write(position)
+        case .engrave(let slot, let rune):
+            w.write(UInt8(21))
+            w.write(slot)
+            w.write(rune.rawValue)
+        case .hitPlayer(let number):
+            w.write(UInt8(22))
+            w.write(number)
         }
         return w.bytes
     }
@@ -287,6 +306,11 @@ extension ClientMessage {
         case 18: self = .use(try r.readBlockPosition())
         case 19: self = .touch(try r.read())
         case 20: self = .fish(try r.readBlockPosition())
+        case 21:
+            let slot = try r.read(UInt8.self)
+            guard let rune = Rune(rawValue: try r.read()) else { throw DataError.incorrect("rune") }
+            self = .engrave(slot: slot, rune: rune)
+        case 22: self = .hitPlayer(try r.read())
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }
@@ -362,6 +386,27 @@ extension HostMessage {
         case .fainted(let reason):
             w.write(UInt8(17))
             w.write(reason)
+        case .glimmer(let points):
+            w.write(UInt8(18))
+            w.write(points)
+        case .effects(let effects):
+            w.write(UInt8(19))
+            w.write(UInt8(effects.count))
+            for (effect, seconds) in effects {
+                w.write(effect.rawValue)
+                w.write(seconds)
+            }
+        case .world(let weather, let isLightBack):
+            w.write(UInt8(20))
+            w.write(weather.rawValue)
+            w.write(isLightBack)
+        case .held(let items):
+            w.write(UInt8(21))
+            w.write(UInt8(items.count))
+            for (player, item) in items {
+                w.write(player)
+                w.write(item.rawValue)
+            }
         }
         return w.bytes
     }
@@ -398,6 +443,25 @@ extension HostMessage {
             for _ in 0..<(try r.read(UInt16.self)) { entities.append(try r.readEntity()) }
             self = .entities(entities)
         case 17: self = .fainted(try r.readString(limit: 512))
+        case 18: self = .glimmer(try r.read())
+        case 19:
+            var effects: [Effect: Float] = [:]
+            for _ in 0..<(try r.read(UInt8.self)) {
+                guard let effect = Effect(rawValue: try r.read()) else { throw DataError.incorrect("effect") }
+                effects[effect] = try r.readFloat()
+            }
+            self = .effects(effects)
+        case 20:
+            guard let weather = Weather(rawValue: try r.read()) else { throw DataError.incorrect("weather") }
+            self = .world(weather, isLightBack: try r.readBool())
+        case 21:
+            var items: [UInt16: Item] = [:]
+            for _ in 0..<(try r.read(UInt8.self)) {
+                let player = try r.read(UInt16.self)
+                guard let item = Item(rawValue: try r.read()) else { throw DataError.incorrect("item") }
+                items[player] = item
+            }
+            self = .held(items)
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

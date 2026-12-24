@@ -41,6 +41,7 @@ public enum Farming {
         switch plant {
         case .grainCrop: ground == .tilledSoil
         case .thornbush: ground == .sand
+        case .glowKelp, .seaFan: ground == .reefSand || ground == .reefStone || ground == .sand
         default: [.soil, .turf, .snowTurf, .peat, .tilledSoil].contains(ground)
         }
     }

@@ -70,12 +70,16 @@ func snapshot() throws {
             }
         }
     }
+    if option("place") == "reef" { (x, z) = (Double(Underglow.center.x), 0) }
+    if option("place") == "arena" { (x, z) = (Double(Underglow.bell.x), Double(Underglow.bell.z) + 14) }
+    if option("place") == "well", let well = generator.nearestWell(x: 0, z: 0) { (x, z) = (Double(well.x), Double(well.z) + 9) }
     if x.isNaN || z.isNaN {
         let spawn = generator.spawnPoint()
         (x, z) = (Double(spawn.x), Double(spawn.z))
     }
     let ground = generator.surface(x: Int32(x), z: Int32(z))
-    let y = number("y", Double(max(ground.height, WorldSize.seaLevel)) + number("up", 9))
+    let isReef = Underglow.contains(x)
+    let y = number("y", (isReef ? 62 : Double(max(ground.height, WorldSize.seaLevel))) + number("up", 9))
     let radius = Int32(number("radius", 6))
     let center = BlockPosition(x: Int32(x), y: 0, z: Int32(z)).column
 
@@ -117,7 +121,10 @@ func snapshot() throws {
     let camera = Camera(position: [x + 0.5, y, z + 0.5], yaw: Float(number("yaw", 30) * .pi / 180),
                         pitch: Float(number("pitch", -12) * .pi / 180))
     let url = URL(fileURLWithPath: option("out") ?? "snapshot.png")
-    let light = Daylight(time: Float(number("time", 0.42)))
+    var light = Daylight(time: Float(number("time", 0.42)))
+    light.isUnderglow = isReef
+    light.clouds = Float(number("clouds", 0))
+    light.hasGlimmer = option("glimmer") == "yes"
     let width = Int(number("width", 1280)), height = Int(number("height", 720))
     let isUnderwater = option("underwater") == "yes"
     var shapes: [Shape] = []
@@ -153,6 +160,15 @@ func snapshot() throws {
             }
         }
     }
+    if option("place") == "arena" {
+        let bell = SIMD3(Double(Underglow.bell.x) + 0.5, 60, Double(Underglow.bell.z)), light = SIMD4<Float>(1, 0, 0, 0)
+        for i in 0..<4 { shapes += ReefFigures.warden(position: bell + [Double(i) * 5 - 7.5, 0, -2], yaw: .pi, seconds: 1, speed: 1, action: i, isHurt: false, light: light) }
+        for i in 0..<3 { shapes += ReefFigures.tideling(position: bell + [Double(i) * 2 - 2, 0, 7], yaw: .pi + 0.4, seconds: 1 + Float(i), isHurt: false, light: light) }
+        shapes += ReefFigures.rock(position: bell + [3.5, 2, 7], seconds: 1, light: light)
+        shapes += Explorer.shapes(position: bell + [-4, 0, 7], yaw: 0.4, pitch: 0, color: 2, walk: 1, speed: 3, isSneaking: false, seconds: 1, held: .thing(.ironBlade), light: light)
+    }
+    if option("hand") != nil { shapes += HeldItem.firstPerson(.thing(.copperPick), color: 1, camera: camera, swing: 0, bob: .zero, light: [1, 0, 0, 0]) }
+    if light.clouds > 0 { shapes += Rain.shapes(camera: camera, seconds: 5, count: 420) { x, z in (generator.surface(x: x, z: z).height, false) } }
     try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater, shapes: shapes,
                               width: width, height: height, to: url)
     let gpu = try renderer.saveSnapshot(camera: camera, daylight: light, isUnderwater: isUnderwater, shapes: shapes,

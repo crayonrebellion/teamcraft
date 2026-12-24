@@ -160,6 +160,27 @@ struct TexturePainter {
         }
     }
 
+    /// Makes a rectangle give light. The value is from 0 to 1.
+    mutating func glow(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, _ strength: Float) {
+        for y in y0..<y1 { for x in x0..<x1 { pixels[x + y * Self.size].w = 1 - strength } }
+    }
+
+    /// Paints small squares in the grid of the large pixels.
+    mutating func cells(_ count: Int, _ colors: [UInt32], strength: Float = 0.8, glow: Float = 0) {
+        for _ in 0..<count {
+            let x = Int(next() * 15.99) * 4, y = Int(next() * 15.99) * 4
+            square(Float(x), Float(y), Float(x + 4), Float(y + 4), colors[min(Int(next() * Float(colors.count)), colors.count - 1)], strength: strength)
+            if glow > 0 { self.glow(x, y, x + 4, y + 4, glow) }
+        }
+    }
+
+    mutating func coral(_ base: UInt32, _ light: UInt32, _ dark: UInt32) {
+        fill(base)
+        cells(70, [dark, base, light], strength: 0.55)
+        cells(26, [light], glow: 0.45)
+        cells(14, [dark])
+    }
+
     mutating func planks(_ base: UInt32, _ colors: [UInt32], _ gap: UInt32) {
         fill(base)
         dabs(130, colors, width: 5...16, shape: 0.14, angle: -0.06...0.06, strength: 0.65)
@@ -412,6 +433,88 @@ struct TexturePainter {
             if id == .pullerFront {
                 square(16, 16, 48, 48, 0x4B8F86)
                 square(20, 20, 32, 28, 0x9ADCCB)
+            }
+        case .reefStone: stone(0x57708A, [0x647F99, 0x4A6079, 0x72899F, 0x516C7C])
+        case .reefSand:
+            fill(0xD9C9C4)
+            dabs(80, [0xE6D8CF, 0xC9B6B8, 0xEFE5DA], width: 4...12, shape: 0.3, angle: -0.3...0.3, strength: 0.5)
+            cells(10, [0xE59AAE, 0x8FCFC8], strength: 0.6)
+        case .roseCoral: coral(0xD9708F, 0xF7B0BE, 0xA84B70)
+        case .goldCoral: coral(0xE2A94A, 0xFBE096, 0xB57A33)
+        case .tealCoral: coral(0x3BA69F, 0x9BEBDA, 0x2A7480)
+        case .glowKelp:
+            blades(9, [0x2F9C8C, 0x3FBFA6], height: 30...52, width: 2.6, lean: 7)
+            for _ in 0..<9 {
+                let x = Float(Int(between(4, 12)) * 4), y = Float(Int(between(2, 10)) * 4)
+                square(x, y, x + 4, y + 4, 0xC8FFE6)
+            }
+        case .seaFan:
+            line(32, 62, 32, 40, width: 2.4, 0x7B4A8C)
+            for i in -3...3 { line(32, 44, 32 + Float(i) * 8, 14 + Float(abs(i)) * 5, width: 2.2, i % 2 == 0 ? 0xB57AD0 : 0xD9A3E8) }
+            for y in [Float(24), 32] { line(14, y + 4, 50, y + 4, width: 1.6, 0x9A62B8) }
+        case .mossBrick:
+            bricks(0x4C5A55, [0x7F8A84, 0x727E7C, 0x8C958D])
+            cells(46, [0x6E8F5A, 0x587A50, 0x83A268], strength: 0.75)
+        case .wellDry:
+            bricks(0x596167, [0x8A918F, 0x7D8588, 0x969C97])
+            square(12, 12, 52, 52, 0x2B3238)
+            square(20, 20, 44, 44, 0x181D22)
+        case .wellGlow:
+            bricks(0x596167, [0x8A918F, 0x7D8588, 0x969C97])
+            square(12, 12, 52, 52, 0x3FC9C4)
+            square(20, 20, 44, 44, 0xB9FFF1)
+            glow(12, 12, 52, 52, 0.6)
+        case .bell, .bellTop:
+            fill(0x3E5F78)
+            cells(60, [0x4B7090, 0x34516A], strength: 0.6)
+            frame(0xE0B057, width: 6)
+            if id == .bell {
+                square(20, 16, 44, 40, 0xE0B057)
+                square(16, 40, 48, 48, 0xF7D88C)
+                square(28, 48, 36, 54, 0x8CF5E6)
+                glow(28, 48, 36, 54, 0.6)
+            } else {
+                square(20, 20, 44, 44, 0x8CF5E6)
+                glow(20, 20, 44, 44, 0.5)
+            }
+        case .gloomNest:
+            fill(0x3A3050)
+            cells(90, [0x4C3F69, 0x2B243D, 0x5B4A78], strength: 0.8)
+            for (x, y) in [(12, 12), (40, 16), (20, 40), (44, 44)] {
+                square(Float(x), Float(y), Float(x + 8), Float(y + 8), 0xC99BFF)
+                glow(x, y, x + 8, y + 8, 0.6)
+            }
+        case .pearlLamp:
+            fill(0xEAF6F4)
+            cells(60, [0xFFFFFF, 0xD3ECEC, 0xF7E6EE], strength: 0.7)
+            for i in pixels.indices { pixels[i].w = 0.45 }
+            frame(0x5C7F8C, width: 4)
+        case .runeTop:
+            bricks(0x3F4A66, [0x59678A, 0x4E5B7C, 0x66759A])
+            for (x0, y0, x1, y1) in [(28, 8, 36, 56), (16, 16, 28, 24), (36, 28, 48, 36), (16, 40, 28, 48)] {
+                square(Float(x0), Float(y0), Float(x1), Float(y1), 0x9FC4FF)
+                glow(x0, y0, x1, y1, 0.5)
+            }
+        case .runeSide:
+            bricks(0x3F4A66, [0x59678A, 0x4E5B7C, 0x66759A])
+            for x in [12, 28, 44] {
+                square(Float(x), 20, Float(x + 8), 28, 0x9FC4FF)
+                glow(x, 20, x + 8, 28, 0.4)
+            }
+        case .kettleTop:
+            fill(0x8C5A3C)
+            frame(0xC98B5E, width: 8)
+            square(12, 12, 52, 52, 0x7A5BC4)
+            cells(12, [0xB79CF0], strength: 0.5)
+            frame(0xC98B5E, width: 8)
+        case .kettleSide:
+            fill(0xB4774E)
+            cells(60, [0xC98B5E, 0x9C6341], strength: 0.6)
+            square(0, 0, 64, 8, 0xDBA277)
+            square(0, 48, 64, 64, 0x2B2229)
+            for x in [8, 24, 40, 52] {
+                square(Float(x), 52, Float(x + 8), 64, 0xF2803A)
+                glow(x, 52, x + 8, 64, 0.5)
             }
         case .tallGrass: blades(26, greens, height: 20...44, width: 2.2, lean: 12)
         case .bluebell:

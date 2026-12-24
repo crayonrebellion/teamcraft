@@ -17,11 +17,38 @@ public struct WorldSettings: Codable, Sendable, Equatable {
     public var keepsItems = true
     /// Zero is midnight, and 0.5 is noon.
     public var timeOfDay = 0.3
+    /// True after the players won against the Tide Warden. The nights are brighter then.
+    public var isLightBack = false
+    public var weather = Weather.clear
+    public var weatherLeft = 500.0
+    /// When this is true, players can hurt each other.
+    public var hurtsPlayers = false
+    /// The centers of the areas in which only the host can build.
+    public var guardedAreas: [BlockPosition] = []
+    public static let guardDistance: Int32 = 24
 
     public init(name: String, seed: UInt32, mode: Mode) {
         self.name = name
         self.seed = seed
         self.mode = mode
+    }
+
+    /// A save file from an older version does not have all the values.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys, _ standard: T) throws -> T { try values.decodeIfPresent(T.self, forKey: key) ?? standard }
+        name = try values.decode(String.self, forKey: .name)
+        seed = try values.decode(UInt32.self, forKey: .seed)
+        mode = try values.decode(Mode.self, forKey: .mode)
+        terrainVersion = try value(.terrainVersion, 1)
+        isPeaceful = try value(.isPeaceful, false)
+        keepsItems = try value(.keepsItems, true)
+        timeOfDay = try value(.timeOfDay, 0.3)
+        isLightBack = try value(.isLightBack, false)
+        weather = try value(.weather, .clear)
+        weatherLeft = try value(.weatherLeft, 500)
+        hurtsPlayers = try value(.hurtsPlayers, false)
+        guardedAreas = try value(.guardedAreas, [])
     }
 }
 

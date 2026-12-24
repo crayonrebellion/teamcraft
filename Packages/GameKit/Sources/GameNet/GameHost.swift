@@ -28,6 +28,12 @@ public actor GameHost {
         var lastAttack = -1000
         var home: BlockPosition?
         var isResting = false
+        var glimmer = 0
+        var effects: [Effect: Float] = [:]
+        /// The last well that the player used in the usual world.
+        var lastWell: BlockPosition?
+        /// The person who hosts the game can build in all areas.
+        var isOwner = false
         var line: (position: SIMD3<Double>, biteStep: Int)?
 
         var heldItem: ItemStack? { satchel.slots[selectedSlot] }
@@ -35,6 +41,7 @@ public actor GameHost {
 
     private struct Visitor {
         let link: any Link
+        let isOwner: Bool
         var age = 0.0
     }
 
@@ -73,6 +80,8 @@ public actor GameHost {
     var waitingGates: [BlockPosition: (step: Int, isOn: Bool)] = [:]
     /// The last step in which something was on each plate.
     var pressedPlates: [BlockPosition: Int] = [:]
+    var nests: Set<BlockPosition> = []
+    private var sentHeld: [UInt16: Item] = [:]
     var nextEntity: UInt32 = 1
     /// The chests that are in memory. The host saves a chest when it changes.
     var chests: [BlockPosition: Satchel] = [:]
@@ -102,9 +111,9 @@ public actor GameHost {
 
     // MARK: Control
 
-    public func attach(_ link: any Link) {
+    public func attach(_ link: any Link, isOwner: Bool = false) {
         guard visitors.count < 16 else { return link.close() }
-        visitors.append(Visitor(link: link))
+        visitors.append(Visitor(link: link, isOwner: isOwner))
     }
 
     /// Starts the clock of the world.
@@ -157,7 +166,12 @@ public actor GameHost {
         }
         settings.timeOfDay += 1 / (Self.dayLength * Double(Self.stepsPerSecond))
         if settings.timeOfDay >= 1 { settings.timeOfDay -= 1 }
-        if stepNumber % Self.stepsPerSecond == 0 { growPlants() }
+        if stepNumber % Self.stepsPerSecond == 0 {
+            growPlants()
+            sendHeld()
+            changeWeather()
+        }
+        if stepNumber % (3 * Self.stepsPerSecond) == 0 { stepNests() }
         if stepNumber % (5 * Self.stepsPerSecond) == 0 {
             sendAll(.time(Float(settings.timeOfDay)))
             removeFarColumns()
@@ -176,7 +190,7 @@ public actor GameHost {
             visitor.age += 1 / Double(Self.stepsPerSecond)
             let messages = visitor.link.receive()
             if let first = messages.first {
-                welcome(visitor.link, first)
+                welcome(visitor, first)
                 if let player = players.values.first(where: { $0.link === visitor.link }) {
                     for message in messages.dropFirst() { handle(message, from: player.number) }
                 }
@@ -189,7 +203,8 @@ public actor GameHost {
         visitors = waiting
     }
 
-    private func welcome(_ link: any Link, _ message: [UInt8]) {
+    private func welcome(_ visitor: Visitor, _ message: [UInt8]) {
+        let link = visitor.link
         func refuse(_ reason: String) {
             link.send(HostMessage.refused(reason).encoded)
             link.close()
@@ -214,6 +229,7 @@ public actor GameHost {
             // New data must not replace the saved items, so the player cannot continue.
             return refuse("The saved data of this player is damaged.")
         }
+        player.isOwner = visitor.isOwner
         player.highestPoint = player.pose.position.y
         send(.welcome(player: number, world: settings.name, isCreative: settings.mode == .creative,
                       pose: player.pose, time: Float(settings.timeOfDay)), to: player)
@@ -224,6 +240,9 @@ public actor GameHost {
         sendAll(.chat(player: 0, "\(player.name) joined the game."))
         players[number] = player
         send(.satchel(player.satchel), to: player)
+        send(.glimmer(UInt32(player.glimmer)), to: player)
+        send(worldMessage, to: player)
+        sentHeld = [:]
         if !player.vitals.isAlive { send(.fainted("You rested for a long time."), to: player) }
     }
 
@@ -307,6 +326,8 @@ public actor GameHost {
         case .use(let position): use(position, number)
         case .touch(let id): touch(id, number)
         case .fish(let position): fish(position, number)
+        case .engrave(let slot, let rune): engrave(Int(slot), rune, number)
+        case .hitPlayer(let other): hitPlayer(other, number)
         }
     }
 
@@ -317,7 +338,7 @@ public actor GameHost {
         // The two halves of a door, or the two parts of a pusher, break together.
         let place = position, position = mainPlace(of: selected, at: position), isSecond = place != position
         let old = block(at: position) ?? .air
-        guard player.vitals.isAlive, canReach(position, player), old.definition.isBreakable,
+        guard player.vitals.isAlive, canReach(position, player), old.definition.isBreakable, canBuild(at: position, player),
               settings.mode == .creative || canDig(old.kind, at: place, player) else {
             send(.blockChanged(position, old), to: player)
             if isSecond { send(.blockChanged(place, selected), to: player) }
@@ -369,7 +390,8 @@ public actor GameHost {
         let hasGround = new.shape == .plant ? Farming.canStand(block.kind, on: below?.kind ?? .air)
             : Placement.isSupported(block, at: position, in: HostBlocks { self.block(at: $0) })
         let hasItem = settings.mode == .creative || player.heldItem?.item.block == block.kind
-        guard player.vitals.isAlive, hasItem, hasGround, canReach(position, player), isFree, !isBlocked, new.isBreakable else {
+        guard player.vitals.isAlive, hasItem, hasGround, canReach(position, player), isFree, !isBlocked, new.isBreakable,
+              canBuild(at: position, player) else {
             return send(.blockChanged(position, old), to: player)
         }
         setBlock(block, at: position)
@@ -397,6 +419,7 @@ public actor GameHost {
         columns[position.column]!.bytes = nil
         columns[position.column]!.isChanged = true
         if Farming.isGrowing(block) { growing.insert(position) }
+        if block.kind == .gloomNest { nests.insert(position) }
         circuitPlaces.insert(position)
         let message = HostMessage.blockChanged(position, block).encoded
         for player in players.values where player.sent.contains(position.column) { player.link.send(message) }
@@ -470,18 +493,19 @@ public actor GameHost {
                 let column: Column
                 if let saved { column = try Column(position: position, encoded: saved) }
                 else { column = generator.makeColumn(at: position) }
-                await self?.finishLoad(column, try saved ?? column.encoded(), isNew: saved == nil)
+                await self?.finishLoad(column, try saved ?? column.encoded(), Self.findParts(in: column), isNew: saved == nil)
             } catch {
                 await self?.failLoad(position, error)
             }
         }
     }
 
-    private func finishLoad(_ column: Column, _ bytes: [UInt8], isNew: Bool) {
+    private func finishLoad(_ column: Column, _ bytes: [UInt8], _ parts: [(BlockPosition, Block)], isNew: Bool) {
         loading.remove(column.position)
         guard columns[column.position] == nil else { return }
         columns[column.position] = LoadedColumn(column: column, bytes: bytes)
-        if isNew { columns[column.position]!.isChanged = addFirstAnimals(to: column) } else { findParts(in: column) }
+        addParts(parts)
+        if isNew, !Underglow.contains(column.position) { columns[column.position]!.isChanged = addFirstAnimals(to: column) }
     }
 
     private func failLoad(_ position: ColumnPosition, _ error: any Error) {
@@ -533,6 +557,28 @@ public actor GameHost {
     func sendAll(_ message: HostMessage) {
         let bytes = message.encoded
         for player in players.values { player.link.send(bytes) }
+    }
+
+    var worldMessage: HostMessage { .world(settings.weather, isLightBack: settings.isLightBack) }
+
+    private func changeWeather() {
+        settings.weatherLeft -= 1
+        guard settings.weatherLeft <= 0 else { return }
+        (settings.weather, settings.weatherLeft) = Weather.next(after: settings.weather, random: .random(in: 0..<1), length: .random(in: 0..<1))
+        sendAll(worldMessage)
+    }
+
+    public func setWeather(_ weather: Weather) {
+        (settings.weather, settings.weatherLeft) = (weather, 200)
+        sendAll(worldMessage)
+    }
+
+    /// Tells all players about the items in the hands.
+    private func sendHeld() {
+        let held = settings.mode == .creative ? [:] : players.compactMapValues { $0.heldItem?.item }
+        guard held != sentHeld else { return }
+        sentHeld = held
+        sendAll(.held(held))
     }
 
     private func sendPoses() {

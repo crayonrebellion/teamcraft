@@ -9,11 +9,11 @@ struct Uniforms {
     float4x4 shadowMatrix;
     float4 sunDirection;   // w: shadow strength
     float4 sunColor;
-    float4 ambientColor;
+    float4 ambientColor;   // w: night sight
     float4 skyTop;
     float4 skyHorizon;     // w: quantity of stars
     float4 camera;         // xyz: position, w: time in seconds
-    float4 fog;            // x: start, y: end, z: 1 when the camera is in water
+    float4 fog;            // x: start, y: end, z: 1 when the camera is in water, w: quantity of clouds
     float4 selected;       // xyz: relative corner of the selected block, w: 1 when there is one
 };
 
@@ -198,7 +198,7 @@ fragment float4 blockFragment(BlockVertex in [[stage_in]],
     float3 ambient = u.ambientColor.rgb * (0.62 + 0.38 * normal.y) * pow(sky, 1.7);
     float3 lamp = light * light * float3(1.9, 1.7, 1.6);
     float corner = mix(0.42, 1.0, in.open);
-    float3 total = (ambient + lamp + float3(0.012, 0.016, 0.022)) * corner + sun * mix(0.75, 1.0, in.open);
+    float3 total = (ambient + lamp + float3(0.012, 0.016, 0.022) + u.ambientColor.w * float3(0.30, 0.34, 0.42)) * corner + sun * mix(0.75, 1.0, in.open);
     float3 result = color * total;
     if ((in.flags & 4) != 0) result += paint.rgb * (1 - paint.a) * 2.2;
     if (u.selected.w > 0.5) {
@@ -257,7 +257,7 @@ fragment float4 shapeFragment(ShapeVertex in [[stage_in]], constant Uniforms& u 
     float shadow = shadowAt(in.relative, n, u, shadowMap);
     float3 light = u.sunColor.rgb * facing * mix(1.0, shadow, u.sunDirection.w) * smoothstep(0.25, 0.8, in.light.x);
     light += u.ambientColor.rgb * (0.65 + 0.35 * n.y) * pow(in.light.x, 1.7);
-    light += in.light.yzw * in.light.yzw * float3(1.9, 1.7, 1.6) + float3(0.012, 0.016, 0.022);
+    light += in.light.yzw * in.light.yzw * float3(1.9, 1.7, 1.6) + float3(0.012, 0.016, 0.022) + u.ambientColor.w * float3(0.30, 0.34, 0.42);
     float rim = pow(1 - saturate(dot(n, -normalize(in.relative))), 3.0);
     float3 color = in.color * light * (1 + rim * 0.5) + in.color * in.glow;
     return float4(addFog(color, in.relative, u), 1);
@@ -304,16 +304,27 @@ fragment float4 skyFragment(ScreenVertex in [[stage_in]], constant Uniforms& u [
     float3 d = normalize(far.xyz / far.w);
     if (u.fog.z > 0.5) return float4(addFog(float3(0), d * 60, u), 1);
     float3 color = skyColor(d, u);
+    if (u.skyHorizon.w < 0) {
+        // Square crystals are in the roof of the Underglow.
+        if (d.y > 0.05) {
+            float2 grid = d.xz / (d.y + 0.25) * 26;
+            float value = hash21(floor(grid));
+            float shape = step(max(abs(fract(grid.x) - 0.5), abs(fract(grid.y) - 0.5)), 0.12 + 0.30 * fract(value * 37));
+            float3 crystal = mix(float3(0.25, 0.95, 0.88), float3(0.95, 0.45, 0.75), step(0.5, fract(value * 91)));
+            color += step(0.93, value) * shape * crystal * (0.5 + 0.25 * sin(u.camera.w + value * 60)) * smoothstep(0.05, 0.4, d.y);
+        }
+        return float4(color, 1);
+    }
     // The sun is a square.
     float3 s = u.sunDirection.xyz, right = normalize(cross(float3(0, 0, 1), s)), above = cross(s, right);
     float2 place = float2(dot(d, right), dot(d, above)) / max(dot(d, s), 0.001);
-    if (dot(d, s) > 0 && max(abs(place.x), abs(place.y)) < 0.045) color += u.sunColor.rgb * 5;
+    if (dot(d, s) > 0 && max(abs(place.x), abs(place.y)) < 0.045) color += u.sunColor.rgb * 5 * (1 - u.fog.w);
     if (d.y > 0.02) {
         float2 grid = d.xz / (d.y + 0.35) * 90;
         float star = step(0.9955, hash21(floor(grid))) * step(max(abs(fract(grid.x) - 0.5), abs(fract(grid.y) - 0.5)), 0.22);
         color += star * u.skyHorizon.w * float3(0.85, 0.93, 1.0) * smoothstep(0.02, 0.3, d.y);
         float2 p = d.xz / (d.y + 0.08) * 1.6 + u.camera.xz * 0.0015 + u.camera.w * 0.006;
-        float cloud = step(0.56, cloudNoise(floor(p * 9) / 9)) * smoothstep(0.02, 0.22, d.y);
+        float cloud = step(0.56 - 0.30 * u.fog.w, cloudNoise(floor(p * 9) / 9)) * smoothstep(0.02, 0.22, d.y);
         float3 cloudColor = u.ambientColor.rgb * 0.75 + u.sunColor.rgb * 0.30;
         color = mix(color, cloudColor, cloud * 0.75);
     }

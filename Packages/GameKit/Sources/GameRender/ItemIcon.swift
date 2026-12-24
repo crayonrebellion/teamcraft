@@ -67,6 +67,16 @@ extension TexturePainter {
         case .fishingRod: 0x9C7450
         case .glimmerfin: 0x5FC4CF
         case .grilledFin: 0xB98A5A
+        case .wellHeart: 0x56E0CF
+        case .tidePearl: 0xF3DDEB
+        case .tideScale: 0xE0705F
+        case .vial: 0xB9DCDD
+        case .mendingDraught: 0xE0566F
+        case .swiftDraught: 0x4C9FE0
+        case .leapDraught: 0x7DC85A
+        case .nightDraught: 0x6A5BC8
+        case .shellDraught: 0xE08A4A
+        case .tideDraught: 0x35B8A6
         default: 0xFFFFFF
         }
     }
@@ -182,6 +192,29 @@ extension TexturePainter {
             dab(29, 31, 20, 10, color, soft: 0.1)
             dab(28, 27, 13, 3, light, strength: 0.8)
             dab(15, 30, 2, 2, Self.hex(0x20262C), soft: 0.2)
+        case .wellHeart:
+            square(12, 20, 52, 40, main)
+            square(16, 12, 28, 20, main)
+            square(36, 12, 48, 20, main)
+            square(20, 40, 44, 48, main)
+            square(28, 48, 36, 56, main)
+            square(24, 24, 40, 36, 0xE9FFFA)
+        case .tidePearl:
+            square(20, 12, 44, 52, main)
+            square(12, 20, 52, 44, main)
+            square(20, 40, 44, 48, 0xC7A9C4)
+            square(24, 20, 32, 28, 0xFFFFFF)
+        case .tideScale:
+            square(16, 12, 48, 36, main)
+            square(20, 36, 44, 48, main)
+            square(28, 48, 36, 56, 0xA84B40)
+            for y in [Float(20), 32] { square(20, y, 44, y + 4, 0xF4C9A8) }
+        case .vial, .mendingDraught, .swiftDraught, .leapDraught, .nightDraught, .shellDraught, .tideDraught:
+            square(24, 8, 40, 16, 0x9C7450)
+            square(24, 16, 40, 28, 0xD6EEEE)
+            square(16, 28, 48, 56, 0xD6EEEE)
+            square(20, thing == .vial ? 48 : 32, 44, 52, main)
+            square(20, 32, 24, 44, 0xFFFFFF)
         case .shears:
             line(18, 50, 44, 14, width: 3.2, main)
             line(46, 50, 20, 14, width: 3.2, 0xB9AFA4)

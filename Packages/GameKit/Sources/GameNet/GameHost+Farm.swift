@@ -23,21 +23,30 @@ extension GameHost {
 
     // MARK: Plants
 
-    /// Finds the plants and the circuit parts in a column from the save file.
-    func findParts(in column: Column) {
+    /// Finds the blocks in a new column that change with time.
+    static func findParts(in column: Column) -> [(BlockPosition, Block)] {
+        var result: [(BlockPosition, Block)] = []
         for (index, section) in column.sections.enumerated() where !section.isUniform {
             for y in 0..<32 {
                 for z in 0..<32 {
                     for x in 0..<32 {
                         let block = section[x, y, z]
-                        guard Farming.isGrowing(block) || block.isCircuitPart else { continue }
-                        let place = BlockPosition(x: column.position.x * 32 + Int32(x), y: Int32(index * 32 + y),
-                                                  z: column.position.z * 32 + Int32(z))
-                        if !block.isCircuitPart { growing.insert(place) } else { circuitPlaces.insert(place) }
-                        if block.kind == .stepPlate, block.state != 0 { pressedPlates[place] = stepNumber }
+                        guard Farming.isGrowing(block) || block.isCircuitPart || block.kind == .gloomNest else { continue }
+                        result.append((BlockPosition(x: column.position.x * 32 + Int32(x), y: Int32(index * 32 + y),
+                                                     z: column.position.z * 32 + Int32(z)), block))
                     }
                 }
             }
+        }
+        return result
+    }
+
+    func addParts(_ parts: [(BlockPosition, Block)]) {
+        for (place, block) in parts {
+            if block.kind == .gloomNest { nests.insert(place) }
+            else if block.isCircuitPart { circuitPlaces.insert(place) }
+            else { growing.insert(place) }
+            if block.kind == .stepPlate, block.state != 0 { pressedPlates[place] = stepNumber }
         }
     }
 
@@ -49,7 +58,7 @@ extension GameHost {
                 continue
             }
             if plant.kind == .grainCrop {
-                guard Double.random(in: 0..<1) < (hasWater(near: position) ? 1.0 / 35 : 1.0 / 80) else { continue }
+                guard Double.random(in: 0..<1) < (hasWater(near: position) || settings.weather != .clear ? 1.0 / 35 : 1.0 / 80) else { continue }
                 setBlock(Block(.grainCrop, state: plant.state + 1), at: position)
             } else if Double.random(in: 0..<1) < 1.0 / 150 {
                 growTree(plant.kind, at: position)
@@ -243,7 +252,7 @@ extension GameHost {
         }
         setTime(0.25)
         for key in players.keys { players[key]!.isResting = false }
-        creatures = [:]
+        creatures = creatures.filter { Underglow.contains($0.value.body.position.x) }
         sendAll(.chat(player: 0, "Good morning."))
     }
 

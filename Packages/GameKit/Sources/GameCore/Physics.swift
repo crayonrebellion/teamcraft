@@ -28,6 +28,9 @@ public struct PlayerBody: Sendable, Equatable {
     public var isFlying = false
     /// When this is true, the player climbs a step of one block without a jump.
     public var climbsSteps = true
+    /// Drinks change these values.
+    public var speedFactor = 1.0
+    public var jumpFactor = 1.0
     public private(set) var isOnGround = false
     public private(set) var isInWater = false
     public private(set) var isOnLadder = false
@@ -67,6 +70,7 @@ public struct PlayerBody: Sendable, Equatable {
         if isFlying { speed = input.sprint ? 20 : 10 }
         else if isInWater { speed = input.sprint ? 4.2 : 3 }
         else if input.sneak { speed = 1.7 }
+        if !isFlying { speed *= speedFactor }
         let control = isFlying ? 9.0 : isInWater ? 6 : isOnGround ? 16 : 3.5
         let blend = min(control * time, 1)
         velocity.x += (wish.x * speed - velocity.x) * blend
@@ -81,8 +85,8 @@ public struct PlayerBody: Sendable, Equatable {
         } else if isOnLadder {
             velocity.y = input.jump || input.forward > 0.1 ? 2.8 : input.sneak ? 0 : -2.4
         } else {
-            velocity.y = max(velocity.y - Self.gravity * time, -48)
-            if input.jump, isOnGround { velocity.y = Self.jumpSpeed }
+            velocity.y = max(velocity.y - Self.gravity * (Underglow.contains(position.x) ? Underglow.gravity : 1) * time, -48)
+            if input.jump, isOnGround { velocity.y = Self.jumpSpeed * jumpFactor }
         }
 
         let wasOnGround = isOnGround

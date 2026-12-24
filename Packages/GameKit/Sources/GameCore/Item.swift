@@ -11,6 +11,8 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case shears
     case capSlice, roastedCap, duskDust
     case grainSeed, grain, loaf, wool, egg, omelet, berryTart, fishingRod, glimmerfin, grilledFin
+    case wellHeart, tidePearl, tideScale, vial
+    case mendingDraught, swiftDraught, leapDraught, nightDraught, shellDraught, tideDraught
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -18,11 +20,21 @@ public struct ToolInfo: Sendable, Equatable {
     public let kind: ToolKind
     public let tier: UInt8
     public let isWeapon: Bool
+    public var rune: Rune?
+    public var runeLevel: UInt8 = 0
+
+    init(kind: ToolKind, tier: UInt8, isWeapon: Bool) {
+        self.kind = kind
+        self.tier = tier
+        self.isWeapon = isWeapon
+    }
+
+    private func bonus(_ rune: Rune) -> Float { self.rune == rune ? Float(runeLevel) : 0 }
 
     /// The number of times that a player can use the tool.
-    public var durability: UInt16 { [0, 60, 140, 240, 420, 1200][Int(tier)] }
-    public var speed: Float { [1, 2.2, 3.6, 5.5, 8, 11][Int(tier)] }
-    public var damage: Float { (isWeapon ? 3 : 2) + Float(tier) * (isWeapon ? 1.3 : 0.5) }
+    public var durability: UInt16 { UInt16([0, 60, 140, 240, 420, 1200][Int(tier)] * (1 + 0.6 * bonus(.lasting))) }
+    public var speed: Float { [1, 2.2, 3.6, 5.5, 8, 11][Int(tier)] * (1 + 0.3 * bonus(.haste)) }
+    public var damage: Float { (isWeapon ? 3 : 2) + Float(tier) * (isWeapon ? 1.3 : 0.5) + 1.6 * bonus(.keen) }
 }
 
 /// Anything that a player can carry.
@@ -62,6 +74,21 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         return ToolInfo(kind: kind, tier: UInt8(offset % 5 + 1), isWeapon: kind == .none)
     }
 
+    /// The effect of a drink, or nil.
+    public var effect: Effect? {
+        switch thing {
+        case .swiftDraught: .swift
+        case .leapDraught: .leap
+        case .nightDraught: .night
+        case .shellDraught: .shell
+        case .tideDraught: .tide
+        default: nil
+        }
+    }
+
+    /// True for food and drinks.
+    public var isForMouth: Bool { food != nil || effect != nil || thing == .mendingDraught }
+
     /// The energy that a player gets from this food, or nil.
     public var food: Float? {
         switch thing {
@@ -98,12 +125,34 @@ public struct ItemStack: Hashable, Sendable {
     public var count: UInt16
     /// The number of times that a player used the tool.
     public var wear: UInt16
+    /// The rune number in the low four bits, and its level in the high four bits.
+    public private(set) var mark: UInt8 = 0
 
     public init(_ item: Item, _ count: UInt16 = 1, wear: UInt16 = 0) {
         self.item = item
         self.count = count
         self.wear = wear
     }
+
+    public var rune: Rune? { Rune(rawValue: mark & 15) }
+    public var runeLevel: UInt8 { mark >> 4 }
+
+    /// The tool with the effect of its rune.
+    public var tool: ToolInfo? {
+        guard var tool = item.tool else { return nil }
+        (tool.rune, tool.runeLevel) = (rune, runeLevel)
+        return tool
+    }
+
+    /// Returns false when the rune is not correct for this item.
+    public mutating func setRune(_ rune: Rune, level: UInt8) -> Bool {
+        guard let tool = item.tool, rune.fits(tool), (1...3).contains(level) else { return false }
+        mark = rune.rawValue | level << 4
+        wear = min(wear, self.tool!.durability - 1)
+        return true
+    }
+
+    public func isSameType(as other: ItemStack) -> Bool { item == other.item && wear == other.wear && mark == other.mark }
 }
 
 public enum Mining {
@@ -140,7 +189,7 @@ public enum Mining {
             [ItemStack(.thing(thing), UInt16(low + Int(random * Float(high - low + 1))))]
         }
         switch kind {
-        case .air, .water, .rootstone, .glass, .ice, .thornbush, .pusherHead: return []
+        case .air, .water, .rootstone, .glass, .ice, .thornbush, .pusherHead, .gloomNest: return []
         case .sparkLampLit: return [ItemStack(.block(.sparkLamp))]
         case .stone: return [ItemStack(.block(.rubble))]
         case .dimLantern: return [ItemStack(.block(.lantern))]

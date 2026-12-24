@@ -132,7 +132,9 @@ extension TestGame {
     var count = 0
     do {
         let game = try TestGame(file: file)
-        _ = try await game.join("Mia")
+        let mia = try await game.join("Mia")
+        // All near columns must be in memory, because a new column can bring animals.
+        try await game.wait(15) { mia.columns.count == 29 }
         await game.host.addAnimal(.shellTortoise, at: game.place + [1, 0, 0])
         await game.step(60)
         count = await game.host.animalCount

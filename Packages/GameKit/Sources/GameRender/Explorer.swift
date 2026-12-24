@@ -1,4 +1,5 @@
 import Foundation
+import GameCore
 import simd
 
 /// The figure of a player: a small explorer with a wide hat, a scarf, a pack, and a lantern.
@@ -10,7 +11,7 @@ public enum Explorer {
 
     /// The walk value increases with the distance that the player moves.
     public static func shapes(position: SIMD3<Double>, yaw: Float, pitch: Float, color: Int, walk: Float,
-                              speed: Float, isSneaking: Bool, seconds: Float, light: SIMD4<Float>) -> [Shape] {
+                              speed: Float, isSneaking: Bool, seconds: Float, held: Item? = nil, light: SIMD4<Float>) -> [Shape] {
         var figure = ShapeBuilder(origin: position, yaw: yaw, light: light)
         let bright = Shape.color(colors[((color % colors.count) + colors.count) % colors.count])
         let coat = Shape.color(0x3E5660), skin = Shape.color(0xE9C6A0), dark = Shape.color(0x232A33)
@@ -58,6 +59,12 @@ public enum Explorer {
         head([0, 0.21, 0], [0.34, 0.03, 0.34], leaf)
         head([0, 0.31, 0.01], [0.215, 0.08, 0.215], crown)
         head([0, 0.25, 0.01], [0.222, 0.025, 0.222], bright)
+
+        // The left hand holds the item.
+        if let held {
+            let hand = SIMD3<Float>(-0.32, 0.84 + low, 0) + turn(swing).act([0, -0.38, -0.03]), way = turn(swing - 0.9)
+            for box in HeldItem.boxes(held) { figure.add(hand + way.act(box.center), box.half, box.color, rotation: way, glow: box.glow) }
+        }
 
         // The right arm holds the lantern in front of the body.
         let raise: Float = 1.15 + swing * 0.25, shoulder = SIMD3<Float>(0.32, 0.84 + low, 0)

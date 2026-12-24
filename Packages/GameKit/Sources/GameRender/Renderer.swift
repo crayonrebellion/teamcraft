@@ -172,10 +172,11 @@ public final class Renderer {
         var uniforms = Uniforms(
             viewProjection: matrix, inverseViewProjection: matrix.inverse, shadowMatrix: shadowMatrix,
             sunDirection: SIMD4(colors.direction, 0.94), sunColor: SIMD4(colors.sun, 0),
-            ambientColor: SIMD4(colors.ambient, 0), skyTop: SIMD4(colors.top, 0),
+            ambientColor: SIMD4(colors.ambient, daylight.nightSight), skyTop: SIMD4(colors.top, 0),
             skyHorizon: SIMD4(colors.horizon, colors.stars),
-            camera: SIMD4(SIMD3<Float>(camera.position), seconds),
-            fog: SIMD4(viewDistance * 0.62, viewDistance * 0.97, isUnderwater ? 1 : 0, 0),
+            // The numbers in the Underglow are large, so the shader gets a smaller position.
+            camera: SIMD4(SIMD3<Float>(camera.position - [Underglow.contains(camera.position.x) ? Double(Underglow.center.x) : 0, 0, 0]), seconds),
+            fog: SIMD4(viewDistance * (daylight.isUnderglow ? 0.35 : 0.62 - daylight.clouds * 0.25), viewDistance * 0.97, isUnderwater ? 1 : 0, daylight.clouds),
             selected: selected.map {
                 SIMD4(SIMD3<Float>(SIMD3(Double($0.x), Double($0.y), Double($0.z)) - camera.position), 1 + progress)
             } ?? .zero)
