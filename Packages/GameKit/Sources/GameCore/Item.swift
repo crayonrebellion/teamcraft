@@ -1,0 +1,138 @@
+/// An object that is not a block. Saved worlds contain these numbers.
+/// Add new cases only at the end, and do not change the order.
+public enum Thing: UInt16, CaseIterable, Sendable, Codable {
+    case stick, fiber, cord, coal, clayLump, brick
+    case copperLump, copperBar, ironLump, ironBar, sparkDust, starglass
+    case berries
+    case woodPick, stonePick, copperPick, ironPick, starglassPick
+    case woodAxe, stoneAxe, copperAxe, ironAxe, starglassAxe
+    case woodShovel, stoneShovel, copperShovel, ironShovel, starglassShovel
+    case woodBlade, stoneBlade, copperBlade, ironBlade, starglassBlade
+    case shears
+}
+
+/// The use of a tool. The level is from 1 (wood) to 5 (starglass).
+public struct ToolInfo: Sendable, Equatable {
+    public let kind: ToolKind
+    public let tier: UInt8
+    public let isWeapon: Bool
+
+    /// The number of times that a player can use the tool.
+    public var durability: UInt16 { [0, 60, 140, 240, 420, 1200][Int(tier)] }
+    public var speed: Float { [1, 2.2, 3.6, 5.5, 8, 11][Int(tier)] }
+    public var damage: Float { (isWeapon ? 3 : 2) + Float(tier) * (isWeapon ? 1.3 : 0.5) }
+}
+
+/// Anything that a player can carry.
+public struct Item: RawRepresentable, Hashable, Sendable, Codable {
+    private static let firstThing: UInt16 = 1024
+    public let rawValue: UInt16
+
+    /// Returns nil when the number does not belong to an item.
+    public init?(rawValue: UInt16) {
+        if rawValue < Self.firstThing {
+            guard rawValue != 0, BlockKind(rawValue: rawValue) != nil else { return nil }
+        } else {
+            guard Thing(rawValue: rawValue - Self.firstThing) != nil else { return nil }
+        }
+        self.rawValue = rawValue
+    }
+
+    private init(number: UInt16) { rawValue = number }
+
+    public static func block(_ kind: BlockKind) -> Item {
+        precondition(kind != .air)
+        return Item(number: kind.rawValue)
+    }
+
+    public static func thing(_ thing: Thing) -> Item { Item(number: firstThing + thing.rawValue) }
+
+    public var block: BlockKind? { rawValue < Self.firstThing ? BlockKind(rawValue: rawValue) : nil }
+    public var thing: Thing? { rawValue < Self.firstThing ? nil : Thing(rawValue: rawValue - Self.firstThing) }
+    public var largestCount: UInt16 { tool == nil ? 50 : 1 }
+
+    public var tool: ToolInfo? {
+        guard let thing else { return nil }
+        if thing == .shears { return ToolInfo(kind: .shears, tier: 3, isWeapon: false) }
+        let first = Thing.woodPick.rawValue, offset = Int(thing.rawValue) - Int(first)
+        guard offset >= 0, offset < 20 else { return nil }
+        let kind: ToolKind = [.pick, .axe, .shovel, .none][offset / 5]
+        return ToolInfo(kind: kind, tier: UInt8(offset % 5 + 1), isWeapon: kind == .none)
+    }
+
+    /// The energy that a player gets from this food, or nil.
+    public var food: Float? {
+        switch thing {
+        case .berries: 3
+        default: nil
+        }
+    }
+
+    public var name: String {
+        if let block { return BlockDefinition.of(block).name }
+        guard let thing else { return "" }
+        if tool != nil, thing != .shears {
+            let offset = Int(thing.rawValue - Thing.woodPick.rawValue)
+            return ["Wood", "Stone", "Copper", "Iron", "Starglass"][offset % 5] + " "
+                + ["Pick", "Axe", "Shovel", "Blade"][offset / 5]
+        }
+        switch thing {
+        case .clayLump: return "Clay Lump"
+        case .copperLump: return "Copper Lump"
+        case .copperBar: return "Copper Bar"
+        case .ironLump: return "Iron Lump"
+        case .ironBar: return "Iron Bar"
+        case .sparkDust: return "Spark Dust"
+        default: return "\(thing)".prefix(1).uppercased() + "\(thing)".dropFirst()
+        }
+    }
+}
+
+public struct ItemStack: Hashable, Sendable {
+    public var item: Item
+    public var count: UInt16
+    /// The number of times that a player used the tool.
+    public var wear: UInt16
+
+    public init(_ item: Item, _ count: UInt16 = 1, wear: UInt16 = 0) {
+        self.item = item
+        self.count = count
+        self.wear = wear
+    }
+}
+
+public enum Mining {
+    /// The seconds that are necessary to break a block, or nil when this is not possible.
+    public static func time(for kind: BlockKind, with tool: ToolInfo?) -> Float? {
+        let block = BlockDefinition.of(kind)
+        guard block.isBreakable else { return nil }
+        guard let tool, tool.kind == block.tool, tool.kind != .none else { return block.hardness }
+        return block.hardness / tool.speed
+    }
+
+    /// The items from a block. The random value is from 0 to less than 1.
+    public static func drops(from kind: BlockKind, with tool: ToolInfo?, random: Float) -> [ItemStack] {
+        let block = BlockDefinition.of(kind)
+        if block.minimumTier > 0 {
+            guard let tool, tool.kind == block.tool, tool.tier >= block.minimumTier else { return [] }
+        }
+        if block.tool == .shears, tool?.kind != .shears { return [] }
+        func some(_ thing: Thing, _ low: Int, _ high: Int) -> [ItemStack] {
+            [ItemStack(.thing(thing), UInt16(low + Int(random * Float(high - low + 1))))]
+        }
+        switch kind {
+        case .air, .water, .rootstone, .glass, .ice, .thornbush: return []
+        case .stone: return [ItemStack(.block(.rubble))]
+        case .turf, .snowTurf: return [ItemStack(.block(.soil))]
+        case .clay: return some(.clayLump, 3, 4)
+        case .coalOre: return some(.coal, 1, 3)
+        case .copperOre: return some(.copperLump, 1, 2)
+        case .ironOre: return some(.ironLump, 1, 2)
+        case .sparkOre: return some(.sparkDust, 3, 5)
+        case .starglassOre: return some(.starglass, 1, 2)
+        case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : []
+        case .berryBush: return some(.berries, 2, 4)
+        default: return [ItemStack(.block(kind))]
+        }
+    }
+}

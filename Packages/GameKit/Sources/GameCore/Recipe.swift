@@ -1,0 +1,79 @@
+/// The place where a player can make a recipe.
+public enum Station: UInt8, Sendable, CaseIterable {
+    case hands, workbench, kiln
+
+    public var block: BlockKind? {
+        switch self {
+        case .hands: nil
+        case .workbench: .workbench
+        case .kiln: .kiln
+        }
+    }
+}
+
+public struct Ingredient: Sendable, Equatable {
+    /// Any one of these items is correct.
+    public let options: [Item]
+    public let count: UInt16
+    public let name: String
+}
+
+public struct Recipe: Sendable, Equatable, Identifiable {
+    /// The position in the recipe list. The network uses this number.
+    public let id: UInt16
+    public let result: ItemStack
+    public let station: Station
+    public let ingredients: [Ingredient]
+
+    public static let all: [Recipe] = makeAll()
+
+    private static func makeAll() -> [Recipe] {
+        var list: [Recipe] = []
+        func add(_ item: Item, _ count: UInt16 = 1, at station: Station, _ ingredients: Ingredient...) {
+            list.append(Recipe(id: UInt16(list.count), result: ItemStack(item, count), station: station,
+                               ingredients: ingredients))
+        }
+        func block(_ kind: BlockKind, _ count: UInt16) -> Ingredient {
+            Ingredient(options: [.block(kind)], count: count, name: Item.block(kind).name)
+        }
+        func thing(_ thing: Thing, _ count: UInt16) -> Ingredient {
+            Ingredient(options: [.thing(thing)], count: count, name: Item.thing(thing).name)
+        }
+        func planks(_ count: UInt16) -> Ingredient {
+            Ingredient(options: [.block(.amberPlanks), .block(.silverPlanks), .block(.needlePlanks)],
+                       count: count, name: "Any Planks")
+        }
+
+        add(.block(.amberPlanks), 3, at: .hands, block(.amberLog, 1))
+        add(.block(.silverPlanks), 3, at: .hands, block(.silverLog, 1))
+        add(.block(.needlePlanks), 3, at: .hands, block(.needleLog, 1))
+        add(.thing(.stick), 5, at: .hands, planks(2))
+        add(.thing(.cord), at: .hands, thing(.fiber, 3))
+        add(.block(.workbench), at: .hands, planks(6), thing(.stick, 2))
+
+        add(.block(.chest), at: .workbench, planks(8), thing(.cord, 2))
+        add(.block(.kiln), at: .workbench, block(.rubble, 10), thing(.clayLump, 2))
+        add(.block(.stoneBrick), 4, at: .workbench, block(.stone, 4))
+        add(.block(.clayBrick), at: .workbench, thing(.brick, 4))
+        add(.block(.lantern), 2, at: .workbench, block(.glass, 1), thing(.copperBar, 1), thing(.coal, 1))
+        add(.thing(.shears), at: .workbench, thing(.copperBar, 2), thing(.cord, 1))
+
+        // Each row gives the first tool of the group, the quantity of material, and the quantity of sticks.
+        let tools: [(Thing, UInt16, UInt16)] = [(.woodPick, 3, 2), (.woodAxe, 3, 2), (.woodShovel, 1, 2), (.woodBlade, 2, 1)]
+        for (first, count, sticks) in tools {
+            let materials = [planks(count), block(.rubble, count), thing(.copperBar, count), thing(.ironBar, count),
+                             thing(.starglass, count)]
+            for (level, material) in materials.enumerated() {
+                let tool = Thing(rawValue: first.rawValue + UInt16(level))!
+                add(.thing(tool), at: .workbench, material, thing(.stick, sticks), thing(.cord, 1))
+            }
+        }
+
+        add(.block(.stone), 6, at: .kiln, block(.rubble, 6), thing(.coal, 1))
+        add(.block(.glass), 4, at: .kiln, block(.sand, 4), thing(.coal, 1))
+        add(.thing(.brick), 6, at: .kiln, thing(.clayLump, 6), thing(.coal, 1))
+        add(.thing(.copperBar), 2, at: .kiln, thing(.copperLump, 2), thing(.coal, 1))
+        add(.thing(.ironBar), 2, at: .kiln, thing(.ironLump, 2), thing(.coal, 1))
+        return list
+    }
+}

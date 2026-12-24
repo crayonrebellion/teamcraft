@@ -194,6 +194,16 @@ struct TexturePainter {
         dabs(90, colors, width: 2...6, strength: 0.25)
     }
 
+    private mutating func frame(_ color: UInt32, width: Int) {
+        for i in 0..<64 {
+            for edge in 0..<width {
+                let shade: Float = edge == width - 1 ? 0.75 : 1
+                let value = Self.hex(color) * Color(shade, shade, shade, 1)
+                for p in [i + edge * 64, i + (63 - edge) * 64, edge + i * 64, 63 - edge + i * 64] { pixels[p] = value }
+            }
+        }
+    }
+
     private mutating func blades(_ count: Int, _ colors: [UInt32], height: ClosedRange<Float>, width: Float,
                                  lean: Float) {
         for _ in 0..<count {
@@ -318,6 +328,43 @@ struct TexturePainter {
         case .reed:
             blades(14, [0x7F9A58, 0x97AC62, 0x698A55], height: 34...56, width: 1.9, lean: 6)
             for x in [Float(22), 34, 44] { line(x, 20, x, 10, width: 2.6, 0x7A4F36) }
+        case .workbenchTop:
+            planks(0xCF9A5B, [0xDBA969, 0xBF8A4E, 0xE3B679], 0x7E5735)
+            frame(0x5C6F6B, width: 5)
+            line(16, 44, 42, 18, width: 2, 0x8C5F38)
+            dab(44, 17, 7, 4, angle: 0.8, Self.hex(0x8E9A9C), soft: 0.2)
+        case .workbenchSide:
+            planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
+            frame(0x5C6F6B, width: 5)
+        case .kiln:
+            bricks(0x6E5A55, [0xA9705C, 0x966251, 0xB97F68])
+            dab(32, 40, 18, 15, Self.hex(0x2B2229), soft: 0.12)
+            for _ in 0..<26 {
+                let color = Self.hex([0xF2803A, 0xFFC45C, 0xE25A32][min(Int(next() * 3), 2)])
+                dab(between(22, 42), between(40, 49), between(2, 5), between(2, 4), color, soft: 0.4)
+            }
+            for y in 36..<53 {
+                for x in 19..<45 where pixels[x + y * 64].x > 0.7 { pixels[x + y * 64].w = 0.3 }
+            }
+        case .kilnTop: bricks(0x6E5A55, [0xA9705C, 0x966251, 0xB97F68])
+        case .chest:
+            planks(0xB98A62, [0xC59870, 0xA97A54, 0xD0A67E], 0x6D4B36)
+            frame(0x3E6F70, width: 5)
+            line(0, 26, 63, 26, width: 2, 0x3E6F70)
+            dab(32, 28, 6, 7, Self.hex(0xF2B04A), soft: 0.15)
+        case .chestTop:
+            planks(0xB98A62, [0xC59870, 0xA97A54, 0xD0A67E], 0x6D4B36)
+            frame(0x3E6F70, width: 5)
+        case .berryBush:
+            for _ in 0..<60 {
+                dab(between(12, 52), between(26, 58), between(4, 7), between(3, 5), angle: next() * 3,
+                    Self.hex([0x5E8558, 0x739A63, 0x4C7050][min(Int(next() * 3), 2)]), soft: 0.2)
+            }
+            for _ in 0..<13 {
+                let x = between(15, 49), y = between(29, 54)
+                dab(x, y, 3, 3, Self.hex(0xC9436B), soft: 0.2)
+                dab(x - 0.8, y - 0.8, 1, 1, Self.hex(0xF7B3C4))
+            }
         case .thornbush:
             for _ in 0..<16 { line(32, 60, between(8, 56), between(16, 44), width: 1.4, 0x8A6A48) }
             for _ in 0..<30 { dab(between(10, 54), between(16, 46), 2.4, 1.8, Self.hex(0xA7A860), soft: 0.2) }

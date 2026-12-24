@@ -243,6 +243,7 @@ public struct TerrainGenerator: Sendable {
                 case .turf where chance < 0.13: .tallGrass
                 case .turf where chance < 0.145: .bluebell
                 case .turf where chance < 0.16: .sunpetal
+                case .turf where chance < 0.167: .berryBush
                 case .peat where chance < 0.2: .reed
                 case .sand where ground.biome == .dunes && chance < 0.008: .thornbush
                 default: nil
