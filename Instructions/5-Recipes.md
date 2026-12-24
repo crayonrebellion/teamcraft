@@ -1,0 +1,122 @@
+# Recipes
+
+The command `scripts/make-recipes.sh` writes this page from the recipe list of the game.
+
+Press E to open the satchel. The list on the right shows all recipes. Stand near the correct block to use its recipes.
+
+## By hand
+
+| You get | You need |
+|---|---|
+| 3 Amberwood Planks | 1 Amberwood Log |
+| 3 Silverwood Planks | 1 Silverwood Log |
+| 3 Needlewood Planks | 1 Needlewood Log |
+| 5 Stick | 2 Any Planks |
+| Cord | 3 Fiber |
+| Workbench | 6 Any Planks, 2 Stick |
+
+## At a workbench
+
+| You get | You need |
+|---|---|
+| Chest | 8 Any Planks, 2 Cord |
+| Kiln | 10 Rubble, 2 Clay Lump |
+| 4 Stone Brick | 4 Stone |
+| Clay Brick | 4 Brick |
+| 2 Lantern | 1 Glass, 1 Copper Bar, 1 Coal |
+| Shears | 2 Copper Bar, 1 Cord |
+| Wood Pick | 3 Any Planks, 2 Stick, 1 Cord |
+| Stone Pick | 3 Rubble, 2 Stick, 1 Cord |
+| Copper Pick | 3 Copper Bar, 2 Stick, 1 Cord |
+| Iron Pick | 3 Iron Bar, 2 Stick, 1 Cord |
+| Starglass Pick | 3 Starglass, 2 Stick, 1 Cord |
+| Wood Axe | 3 Any Planks, 2 Stick, 1 Cord |
+| Stone Axe | 3 Rubble, 2 Stick, 1 Cord |
+| Copper Axe | 3 Copper Bar, 2 Stick, 1 Cord |
+| Iron Axe | 3 Iron Bar, 2 Stick, 1 Cord |
+| Starglass Axe | 3 Starglass, 2 Stick, 1 Cord |
+| Wood Shovel | 1 Any Planks, 2 Stick, 1 Cord |
+| Stone Shovel | 1 Rubble, 2 Stick, 1 Cord |
+| Copper Shovel | 1 Copper Bar, 2 Stick, 1 Cord |
+| Iron Shovel | 1 Iron Bar, 2 Stick, 1 Cord |
+| Starglass Shovel | 1 Starglass, 2 Stick, 1 Cord |
+| Wood Blade | 2 Any Planks, 1 Stick, 1 Cord |
+| Stone Blade | 2 Rubble, 1 Stick, 1 Cord |
+| Copper Blade | 2 Copper Bar, 1 Stick, 1 Cord |
+| Iron Blade | 2 Iron Bar, 1 Stick, 1 Cord |
+| Starglass Blade | 2 Starglass, 1 Stick, 1 Cord |
+| Bedroll | 4 Wool, 2 Any Planks |
+| Fishing Rod | 3 Stick, 2 Cord |
+| 2 Stone Slab | 1 Stone |
+| Stone Stairs | 1 Stone |
+| Stone Slope | 1 Stone |
+| 2 Rubble Slab | 1 Rubble |
+| Rubble Stairs | 1 Rubble |
+| Rubble Slope | 1 Rubble |
+| 2 Stone Brick Slab | 1 Stone Brick |
+| Stone Brick Stairs | 1 Stone Brick |
+| Stone Brick Slope | 1 Stone Brick |
+| 2 Clay Brick Slab | 1 Clay Brick |
+| Clay Brick Stairs | 1 Clay Brick |
+| Clay Brick Slope | 1 Clay Brick |
+| 2 Sandstone Slab | 1 Sandstone |
+| Sandstone Stairs | 1 Sandstone |
+| Sandstone Slope | 1 Sandstone |
+| 2 Amberwood Planks Slab | 1 Amberwood Planks |
+| Amberwood Planks Stairs | 1 Amberwood Planks |
+| Amberwood Planks Slope | 1 Amberwood Planks |
+| 2 Silverwood Planks Slab | 1 Silverwood Planks |
+| Silverwood Planks Stairs | 1 Silverwood Planks |
+| Silverwood Planks Slope | 1 Silverwood Planks |
+| 2 Needlewood Planks Slab | 1 Needlewood Planks |
+| Needlewood Planks Stairs | 1 Needlewood Planks |
+| Needlewood Planks Slope | 1 Needlewood Planks |
+| Amberwood Door | 6 Amberwood Planks |
+| 3 Amberwood Fence | 2 Amberwood Planks, 2 Stick |
+| Silverwood Door | 6 Silverwood Planks |
+| 3 Silverwood Fence | 2 Silverwood Planks, 2 Stick |
+| Needlewood Door | 6 Needlewood Planks |
+| 3 Needlewood Fence | 2 Needlewood Planks, 2 Stick |
+| Iron Door | 4 Iron Bar |
+| 4 Ladder | 5 Stick, 1 Cord |
+| 4 Spark Wire | 1 Spark Dust, 1 Copper Bar |
+| Switch | 1 Rubble, 1 Stick, 1 Spark Dust |
+| Step Plate | 2 Stone, 1 Spark Dust |
+| Spark Lamp | 1 Glass, 2 Spark Dust |
+| Opposite Gate | 1 Stone, 2 Spark Dust |
+| Both Gate | 1 Stone, 3 Spark Dust |
+| Timer | 1 Stone, 2 Spark Dust, 1 Copper Bar |
+| Pusher | 3 Any Planks, 4 Rubble, 1 Iron Bar, 1 Spark Dust |
+| Puller | 1 Pusher, 2 Cord |
+| Well Heart | 3 Starglass, 4 Copper Bar, 2 Spark Dust |
+| 4 Pearl Lamp | 1 Tide Pearl, 2 Glass |
+| 2 Mossy Brick | 2 Stone Brick, 1 Fiber |
+| Rune Table | 4 Stone Brick, 2 Starglass, 2 Copper Bar |
+| Kettle | 5 Copper Bar, 2 Coal |
+| 3 Vial | 1 Glass |
+
+## At a kiln
+
+| You get | You need |
+|---|---|
+| 6 Stone | 6 Rubble, 1 Coal |
+| 4 Glass | 4 Sand, 1 Coal |
+| 6 Brick | 6 Clay Lump, 1 Coal |
+| 2 Copper Bar | 2 Copper Lump, 1 Coal |
+| 2 Iron Bar | 2 Iron Lump, 1 Coal |
+| 3 Roasted Cap | 3 Cap Slice, 1 Coal |
+| Loaf | 3 Grain |
+| Omelet | 1 Egg, 1 Cap Slice |
+| Berry Tart | 2 Grain, 3 Berries, 1 Egg |
+| Grilled Fin | 1 Glimmerfin, 1 Stick |
+
+## At a kettle
+
+| You get | You need |
+|---|---|
+| Mending Draught | 1 Vial, 3 Berries, 1 Sunpetal |
+| Swift Draught | 1 Vial, 1 Spark Dust, 1 Bluebell |
+| Night Draught | 1 Vial, 1 Dusk Dust, 1 Sunpetal |
+| Leap Draught | 1 Vial, 2 Sea Fan, 1 Spark Dust |
+| Tide Draught | 1 Vial, 2 Glow Kelp |
+| Shell Draught | 1 Vial, 1 Tide Scale, 1 Rose Coral |

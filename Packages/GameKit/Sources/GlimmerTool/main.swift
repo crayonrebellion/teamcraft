@@ -291,8 +291,24 @@ func icon() throws {
     guard CGImageDestinationFinalize(target) else { throw RenderError.resourceFailed("icon") }
 }
 
+/// Writes the recipe page of the instructions from the recipe list of the game.
+func recipes() throws {
+    var text = "# Recipes\n\nThe command `scripts/make-recipes.sh` writes this page from the recipe list of the game.\n\n"
+    text += "Press E to open the satchel. The list on the right shows all recipes. Stand near the correct block to use its recipes.\n"
+    let titles: [Station: String] = [.hands: "By hand", .workbench: "At a workbench", .kiln: "At a kiln", .kettle: "At a kettle"]
+    for station in Station.allCases {
+        text += "\n## \(titles[station]!)\n\n| You get | You need |\n|---|---|\n"
+        for recipe in Recipe.all where recipe.station == station {
+            let count = recipe.result.count > 1 ? "\(recipe.result.count) " : ""
+            text += "| \(count)\(recipe.result.item.name) | \(recipe.ingredients.map { "\($0.count) \($0.name)" }.joined(separator: ", ")) |\n"
+        }
+    }
+    try text.write(toFile: option("out") ?? "Recipes.md", atomically: true, encoding: .utf8)
+}
+
 switch CommandLine.arguments.dropFirst().first {
+case "recipes": try recipes()
 case "snapshot": try snapshot()
 case "icon": try icon()
-default: print("Usage: GlimmerTool icon [--out file.png]\n       GlimmerTool snapshot [--seed n] [--biome name] [--time 0-1] [--out file.png]")
+default: print("Usage: GlimmerTool icon [--out file.png]\n       GlimmerTool recipes [--out file.md]\n       GlimmerTool snapshot [--seed n] [--biome name] [--time 0-1] [--out file.png]")
 }
