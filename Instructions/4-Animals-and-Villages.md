@@ -2,29 +2,56 @@
 
 ## Tame animals
 
-You can tame wolves, horses, and birds. Right-click the wild animal with its food one to three times.
+You can tame wolves, horses, birds, cats, and dragons. Right-click the wild animal with its food one to three times.
 
-| Animal | Food | Where you get the food |
+| Animal | Food to tame it | Food to breed it |
 |---|---|---|
-| Wolf | Bones | Rattlekin, gravel, and chests |
-| Horse | Apples | Trees and chests |
-| Bird | Grain seeds | Tall grass and chests |
+| Wolf | Bones | Raw poultry |
+| Horse | Apples | Grain |
+| Bird | Grain seeds | Grain seeds |
+| Cat | Glimmerfin (a fish) | Glimmerfin |
+| Dragon | Glimmerfin | Honeycomb |
 
-A tame animal has a band in your color, and it follows you. Nobody can hurt it.
+- Bones come from rattlekin, gravel, chests, and the Animal Keeper.
+- Apples come from trees and chests. Grain seeds come from tall grass.
+- You catch glimmerfin with a fishing rod. The Fisher also gives it to you.
+
+A tame animal has a band in your color, and it follows you. No player can hurt it.
 
 | Action | Result |
 |---|---|
 | Left-click your animal | It stays, or it follows you again |
 | Left-click your animal with a stick | It changes to its next breed |
-| Right-click your horse | You ride it |
-| Right-click your wolf or your bird | It stays, or it follows you again |
-| Right-click two tame animals with their food | They have a young animal |
+| Left-click your cat | It sits on your head |
+| Right-click your horse or your dragon | You ride it |
+| Right-click your wolf, your cat, or your bird | It stays, or it follows you again |
+| Right-click your pet with pet armor | It wears the armor |
+| Right-click two tame animals with the food to breed | They have a young animal |
 
 - Only the owner can give these commands.
-- A wolf has 8 breeds, a horse has 6, and a bird has 4.
+- A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 6.
+- A young animal has its own coat. The coat is a mix of the coats of its two parents.
+- Each pet has its own place near you. When you stop, your pets stand apart from each other.
 - An animal that follows you comes to you when you are far away.
 
 Birds fly away when you come near. Hold the seeds and approach slowly.
+
+A tame bird that follows you holds you when you fall. You then fall slowly, and the fall does not hurt you. The bird cannot help you when it stays at its place.
+
+## Pets in a fight
+
+- Wolves, cats, and dragons fight for you. Animals and monsters hit them back.
+- A pet without health lies on the ground. It waits as long as necessary, and nothing can hurt it in this time.
+- Right-click the pet with **honeycomb** to make it healthy again.
+- Food also gives health back to a pet that is hurt.
+
+Make pet armor at a workbench, or get it from the Animal Keeper. Right-click your pet with the armor in your hand.
+
+| Pet armor | Damage that it stops | Strength of the bite |
+|---|---|---|
+| Copper | 30 percent | 1.3 times |
+| Iron | 50 percent | 1.6 times |
+| Starglass | 65 percent | 2 times |
 
 ## Wolves
 
@@ -61,6 +88,43 @@ Small lights around the wolf have the color of its power.
 
 Hold a bone or a stick to call your wolf to you.
 
+## Cats
+
+Cats live in villages, and they have many different coats. A tame cat fights for you, and it has a character and a power, the same as a wolf.
+
+1. Left-click your cat to put it on your head.
+2. Press Shift to put the cat on the ground.
+
+You can ride a horse or a dragon with the cat on your head. Press Shift one time to leave the horse or the dragon. Press Shift again to put the cat down.
+
+## Dragons
+
+Dragons are as common as wolves. They live in the amber forest, the silver grove, the needle forest, and the snowfield.
+
+- Do not hold a blade near a wild dragon. It growls, and then it attacks. It becomes calm when you put the blade away.
+- A tame dragon follows you and fights for you.
+- When you fall from a high place, your dragon flies to you and catches you.
+
+To fly:
+
+1. Right-click your tame dragon.
+2. Look in the direction that you want to go, and hold W.
+3. Press the left button to use the breath of the dragon.
+4. Press Shift to leave the dragon.
+
+| Breath | What it does |
+|---|---|
+| Fire Breath | It burns grass, trees, and houses in its path |
+| Ice Breath | It makes monsters slow, and it changes water into ice |
+| Lightning Breath | It hits a group of monsters |
+| Healing Breath | It heals players and pets, and it makes plants grow |
+| Stone Breath | It throws monsters far away |
+
+- Fire does not burn water, stone, or ore. The fire does not spread.
+- A chest that burns drops its items on the ground.
+- A breath never hurts players, pets, or villagers.
+- The breath of a dragon does not change blocks in a guarded area. The host selects this area. See [Host options](8-Settings-and-Host-Options.md#host-options).
+
 ## Horses
 
 1. Right-click your tame horse to ride it.
@@ -90,15 +154,15 @@ You can also hunt wild animals for meat. See [Hunt](3-Survival.md#hunt).
 | Area | Animals |
 |---|---|
 | Meadow | Sheep, cows, horses, pigs, puddle hens |
-| Amber forest | Pigs, wolves, cows, sheep, horses |
-| Silver grove | Wolves, horses, woolbacks, sheep, cows |
-| Needle forest | Wolves, woolbacks, sheep |
-| Snowfield | Woolbacks, wolves, sheep |
+| Amber forest | Pigs, wolves, cows, sheep, horses, dragons |
+| Silver grove | Wolves, horses, woolbacks, sheep, cows, dragons |
+| Needle forest | Wolves, woolbacks, sheep, dragons |
+| Snowfield | Woolbacks, wolves, sheep, dragons |
 | Marsh | Puddle hens, pigs, shell tortoises |
 | Dunes | Shell tortoises, horses |
 | Highlands | Woolbacks, sheep, horses |
 
-Some villages also have animals in a pen.
+Villages have cats, and some villages also have animals in a pen.
 
 ## Apples
 
@@ -116,3 +180,34 @@ Press J to see the nearest village. Each house can have a chest, and you can tak
 | Study | Vials, starglass, dusk dust, spark dust, and drinks |
 
 The chest of a home always has an apple or a bone. Each chest gets its items only one time.
+
+## Villagers
+
+People live in the villages. Each villager has a job, and the clothes show the job. Right-click a villager to trade items for items.
+
+| Villager | You give | You get |
+|---|---|---|
+| Farmer | 6 grain | 3 loaves |
+| Farmer | 10 grain seeds | 4 apples |
+| Farmer | 8 berries | 10 grain seeds |
+| Farmer | 2 honeycomb | 2 berry tarts |
+| Smith | 10 coal | 3 copper bars |
+| Smith | 8 copper bars | 4 iron bars |
+| Smith | 5 copper bars | 1 copper vest |
+| Smith | 3 iron bars | 1 iron blade |
+| Smith | 5 iron bars | 1 iron vest |
+| Smith | 3 iron bars and 4 coal | 1 iron helmet |
+| Fisher | 2 cord | 2 glimmerfin |
+| Fisher | 12 sticks | 3 glimmerfin |
+| Fisher | 3 cord and 3 sticks | 1 fishing rod |
+| Animal Keeper | 3 wool | 5 bones |
+| Animal Keeper | 6 grain | 2 honeycomb |
+| Animal Keeper | 6 wool and 2 copper bars | 1 copper pet armor |
+| Animal Keeper | 6 wool and 3 iron bars | 1 iron pet armor |
+| Scholar | 2 dusk dust | 1 mending draught |
+| Scholar | 3 dusk dust | 1 swift draught |
+| Scholar | 3 dusk dust and 2 spark dust | 1 leap draught |
+| Scholar | 8 glass | 1 starglass |
+| Scholar | 2 starglass | 1 shell draught |
+
+Nobody can hurt a villager.

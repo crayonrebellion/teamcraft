@@ -67,6 +67,7 @@ struct GameOverlay: View {
             case .satchel: SatchelPanel(session: session)
             case .runes: RunePanel(session: session)
             case .map: MapPanel(session: session)
+            case .trade: TradePanel(session: session)
             case .settings: SettingsPanel { session.panel = .pause }
             case .none, .chat: EmptyView()
             }
@@ -133,10 +134,17 @@ private struct Pointer: View {
 private struct BlockBar: View {
     let session: GameSession
 
+    private var hint: String? {
+        let key = Settings.shared.name(.sneak)
+        if session.mount == .dragon { return "Look where you want to fly. Left button: \(session.breathName ?? "breath"). Press \(key) to leave the dragon" }
+        if session.mount != nil { return "Press \(key) to leave the horse" }
+        return session.hasCatOnHead ? "Press \(key) to put the cat on the ground" : nil
+    }
+
     var body: some View {
         VStack(spacing: 8) {
-            if session.isRiding {
-                Text("Press \(Settings.shared.name(.sneak)) to leave the horse")
+            if let hint {
+                Text(hint)
                     .font(.callout.bold()).foregroundStyle(Color.amber)
                     .padding(.horizontal, 12).padding(.vertical, 5)
                     .background(Color.night.opacity(0.72), in: .rect(cornerRadius: 3))
@@ -232,15 +240,15 @@ private struct PausePanel: View {
                     let keys = Settings.shared
                     row("\(keys.name(.forward)) \(keys.name(.left)) \(keys.name(.back)) \(keys.name(.right))", "Move")
                     row(keys.name(.jump), "Jump or rise")
-                    row(keys.name(.sneak), "Sneak or sink")
+                    row(keys.name(.sneak), "Sneak, sink, get off, or put the cat down")
                     row("\(keys.name(.run)), or \(keys.name(.forward)) two times", "Run")
                     if session.isCreative { row("\(keys.name(.fly)), or \(keys.name(.jump)) two times", "Fly") }
-                    row("Left button", "Dig, attack, or tell a pet to stay")
-                    row("Right button", "Build, use, feed, or ride")
+                    row("Left button", "Dig, attack, or use the breath of a dragon")
+                    row("Right button", "Build, use, feed, ride, trade, or wear armor")
                     row(keys.name(.inventory), session.isCreative ? "Blocks" : "Satchel")
                     row(keys.name(.map), "Map")
                     row(keys.name(.chat), "Chat")
-                    if !session.isCreative { row(keys.name(.drop), "Drop one item") }
+                    if !session.isCreative { row(keys.name(.drop), "Throw one item") }
                 }
                 .font(.callout)
                 if let hosting = session.hosting { HostOptions(host: hosting.host, session: session) }
@@ -269,7 +277,8 @@ private struct BlockPanel: View {
     @State private var label = HoverLabel()
 
     /// The items that are useful in a creative world. Most of them are for animals.
-    private static let things: [Thing] = [.apple, .bone, .stick, .grain, .grainSeed, .berries, .shears, .ironBlade]
+    private static let things: [Thing] = [.apple, .bone, .glimmerfin, .honeycomb, .rawPoultry, .grain, .grainSeed, .berries, .stick, .shears, .ironBlade,
+                                           .copperPetArmor, .ironPetArmor, .starglassPetArmor]
 
     private var items: [Item] {
         let blocks = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map { Item.block($0.kind) }

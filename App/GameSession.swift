@@ -23,7 +23,7 @@ final class GameSession {
         let place: CGPoint
     }
 
-    enum Panel { case none, pause, blocks, satchel, chat, runes, map, settings }
+    enum Panel { case none, pause, blocks, satchel, chat, runes, map, settings, trade }
 
     // The screen shows these values.
     private(set) var state = GameClient.State.connecting
@@ -46,7 +46,14 @@ final class GameSession {
     var panel = Panel.none { didSet { panelChanged() } }
     /// The bar of a creative world.
     var slots: [Item] = [BlockKind.stoneBrick, .clayBrick, .amberPlanks, .silverPlanks, .glass, .lantern, .amberLog, .turf].map { .block($0) }
-    private(set) var isRiding = false
+    /// The animal that the player rides, or nil.
+    private(set) var mount: AnimalKind?
+    /// The name of the breath of the dragon that the player rides.
+    private(set) var breathName: String?
+    private(set) var hasCatOnHead = false
+    private(set) var armor = Satchel(count: Satchel.armorCount)
+    /// The villager of the open trade panel.
+    private(set) var trader: (id: UInt32, job: Job)?
     var selectedSlot = 0 { didSet { client.select(slot: selectedSlot) } }
     let guide = Guide()
     let map = WorldMap()
@@ -148,7 +155,7 @@ final class GameSession {
     func press(_ action: GameAction) {
         switch action {
         case .inventory where panel == .none: panel = isCreative ? .blocks : .satchel
-        case .inventory where [.blocks, .satchel, .runes, .map].contains(panel): closePanel()
+        case .inventory where [.blocks, .satchel, .runes, .map, .trade].contains(panel): closePanel()
         case .map where panel == .none: panel = .map
         case .map where panel == .map: closePanel()
         case .chat where panel == .none: panel = .chat
@@ -163,7 +170,9 @@ final class GameSession {
             lastForward = now
             actions.insert(action)
         case .sneak where panel == .none:
+            // The first press leaves the horse or the dragon. The next press puts the cat on the ground.
             if client.horse != nil { client.dismount() }
+            else if client.heads[client.number] != nil, !body.isFlying { client.putDownCat() }
             actions.insert(action)
         default: if panel == .none { actions.insert(action) }
         }
@@ -303,12 +312,18 @@ final class GameSession {
             renderer.viewDistance = Float(viewColumns * 32)
             client.setViewDistance(UInt8(viewColumns))
         }
-        let rides = client.horse != nil
-        body.speedFactor = (isActive(.swift) ? 1.4 : 1) * (rides ? 1.9 : 1)
-        body.jumpFactor = (isActive(.leap) ? 1.35 : 1) * (rides ? 1.3 : 1)
-        body.extraHeight = rides ? AnimalFigures.seatHeight : 0
-        if rides { body.isFlying = false }
-        if isRiding != rides { isRiding = rides }
+        let newMount = mountKind(of: client.number)
+        body.speedFactor = (isActive(.swift) ? 1.4 : 1) * (newMount == .horse ? 1.9 : 1)
+        body.jumpFactor = (isActive(.leap) ? 1.35 : 1) * (newMount == .horse ? 1.3 : 1)
+        body.extraHeight = newMount.map(AnimalFigures.seatHeight) ?? 0
+        body.flightLook = newMount == .dragon ? direction : nil
+        body.fallLimit = client.hasSoftFall ? 5 : nil
+        if newMount == .horse { body.isFlying = false }
+        if mount != newMount {
+            // A player who leaves a dragon in the air falls, but the dragon follows.
+            if mount == .dragon, !client.isCreative { body.isFlying = false }
+            mount = newMount
+        }
         client.hold(isCreative ? bar[selectedSlot]?.item : nil)
         moveBody(time)
         updateMeshes()
@@ -384,8 +399,16 @@ final class GameSession {
         }
         guard faintReason == nil, panel == .none || panel == .chat else { return shapes }
         let swing = Float(min(max((now - swingStart) / 0.26, 0), 1)), walk = Float(bobDistance * 3)
+        if let cat = client.heads[client.number], let state = client.entities[cat]?.state {
+            shapes += HeldItem.paws(AnimalFigures.pawColor(AnimalLook(state.detail).breed), camera: camera, seconds: Float(now - startTime), light: light(at: camera.position))
+        }
         return shapes + HeldItem.firstPerson(bar[selectedSlot]?.item, color: client.color, camera: camera, swing: swing,
                                              bob: [sin(walk) * 0.012, -abs(cos(walk)) * 0.012], light: light(at: camera.position))
+    }
+
+    /// The animal that this player rides.
+    private func mountKind(of number: UInt16) -> AnimalKind? {
+        client.riders[number].flatMap { client.entities[$0]?.state.kind }.flatMap { Self.animals[$0] }
     }
 
     private func isUnderwater(_ camera: Camera) -> Bool {
@@ -444,6 +467,14 @@ final class GameSession {
                 else if let hit { pick(client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z)?.kind) }
             }
             return
+        }
+        if client.ridesDragon {
+            // The left button uses the breath of the dragon.
+            digging = nil
+            digProgress = 0
+            guard now >= nextAction else { return }
+            nextAction = now + 0.9
+            return client.breathe()
         }
         if let creature = creature(Self.living, before: hit?.distance ?? 4.5, now) {
             digging = nil
@@ -515,17 +546,32 @@ final class GameSession {
     private func creature(_ kinds: Set<EntityKind>, before limit: Double, _ now: Double) -> UInt32? {
         let eye = body.eye, line = direction
         var best: (id: UInt32, distance: Double)?
-        for (id, entity) in client.entities where kinds.contains(entity.state.kind) && id != client.horse {
-            let isWarden = entity.state.kind == .tideWarden, reach = isWarden ? 6.0 : 4.5, width = isWarden ? 1.7 : 0.65
+        let hidden = Set(client.heads.values)
+        for (id, entity) in client.entities where kinds.contains(entity.state.kind) && id != client.horse && !hidden.contains(id) {
+            let isWarden = entity.state.kind == .tideWarden, reach = isWarden ? 6.0 : 4.5
+            let (width, low, high) = Self.size(of: entity.state.kind)
             var offset = entity.pose(at: now).position - eye
-            // The line can hit the Tide Warden at each height of its body.
-            offset.y += isWarden ? min(max(-offset.y, 0.6), 3.6) : 0.65
+            // The line can hit a tall animal at each height of its body.
+            offset.y += min(max(-offset.y, low), high)
             let along = (offset * line).sum()
             guard along > 0, along < min(limit + (isWarden ? 1.7 : 0.5), reach), along < best?.distance ?? .infinity else { continue }
             let side = offset - line * along
             if (side * side).sum() < width * width { best = (id, along) }
         }
         return best?.id
+    }
+
+    /// The width of the body, and the lowest and the highest place that a hit can touch.
+    private static func size(of kind: EntityKind) -> (width: Double, low: Double, high: Double) {
+        switch kind {
+        case .tideWarden: (1.7, 0.6, 3.6)
+        case .umbrox: (1.0, 0.6, 2.4)
+        case .dragon: (1.0, 0.5, 1.5)
+        case .thornback: (0.8, 0.5, 0.9)
+        case .villager: (0.45, 0.4, 1.6)
+        case .cat: (0.45, 0.25, 0.35)
+        default: (0.65, 0.65, 0.65)
+        }
     }
 
     func isNear(_ place: SIMD3<Double>, _ distance: Double) -> Bool {
@@ -537,7 +583,13 @@ final class GameSession {
         let held = bar[selectedSlot]
         let isSneaking = actions.contains(.sneak)
         if let animal = creature(Set(Self.animals.keys), before: hit?.distance ?? 4.5, lastFrame), let kind = client.entities[animal]?.state.kind {
-            if kind == .horse || kind == .wolf || kind == .bird {
+            if kind == .villager, let job = client.entities[animal].flatMap({ Job(rawValue: AnimalLook($0.state.detail).breed) }) {
+                buttons = []
+                trader = (animal, job)
+                sounds.play(.hello, self, volume: 0.7)
+                return panel = .trade
+            }
+            if Self.animals[kind]?.canBeTame == true {
                 // One click is one touch, because a tame animal stays or follows after each touch.
                 buttons = []
                 nextAction = lastFrame + 0.4
@@ -558,7 +610,7 @@ final class GameSession {
                 buttons = []
                 return panel = .satchel
             }
-            if kind == .dimLantern || kind == .hangingApple { return client.use(hit.position) }
+            if kind == .dimLantern || kind == .hangingApple || (kind == .beeHive && !isSneaking) { return client.use(hit.position) }
             if [.runeTable, .kettle, .workbench, .kiln].contains(kind), !isSneaking, !isCreative {
                 buttons = []
                 return panel = kind == .runeTable ? .runes : .satchel
@@ -584,6 +636,11 @@ final class GameSession {
                 swing(isAttack: false)
                 return client.placeBlock(new, at: place)
             }
+        }
+        if held?.item.armor != nil, !isCreative {
+            buttons = []
+            sounds.play(.make, self, volume: 0.5)
+            return client.eat()
         }
         if let item = held?.item, item.isForMouth {
             nextAction = lastFrame + 0.6
@@ -612,17 +669,21 @@ final class GameSession {
 
     static let animals: [EntityKind: AnimalKind] = [
         .woolback: .woolback, .puddleHen: .puddleHen, .shellTortoise: .shellTortoise, .sheep: .sheep, .cow: .cow, .pig: .pig,
-        .bird: .bird, .horse: .horse, .wolf: .wolf,
+        .bird: .bird, .horse: .horse, .wolf: .wolf, .cat: .cat, .dragon: .dragon, .villager: .villager,
     ]
 
     /// Everything that a player can hit, except for other players.
     private static let living: Set<EntityKind> = Set(animals.keys).union([.gloomcap, .rattlekin, .duskwing, .tideling, .tideWarden])
+        .union(nightMonsters.keys)
+    private static let nightMonsters: [EntityKind: NightFigures.EntityKindNumber] = [
+        .murkstalker: .murkstalker, .gloombell: .gloombell, .thornback: .thornback, .umbrox: .umbrox,
+    ]
 
     /// The animal or the creature in front of the player.
     struct Target: Equatable {
         let name: String
         let detail: String?
-        /// Nil for a tame animal, because nobody can hurt it.
+        /// Nil for a villager, because nobody can hurt a villager.
         let health: Double?
     }
 
@@ -636,11 +697,17 @@ final class GameSession {
         guard let kind = Self.animals[state.kind] else {
             return Target(name: "\(state.kind)".prefix(1).uppercased() + "\(state.kind)".dropFirst(), detail: nil, health: health)
         }
+        if kind == .villager { return Target(name: Job(rawValue: AnimalLook(state.detail).breed)?.name ?? "Villager", detail: "Right-click to trade.", health: nil) }
         let look = AnimalLook(state.detail), word = look.isYoung ? "young \(kind.word)" : kind.word
         let name = word.prefix(1).uppercased() + word.dropFirst()
-        guard look.isTame else { return Target(name: name, detail: nil, health: health) }
-        guard kind == .wolf, let power = condition.power else { return Target(name: "Tame \(word)", detail: look.isSitting ? "It stays here." : "It follows its owner.", health: nil) }
-        return Target(name: "\(condition.character.name) \(word)", detail: "\(power.name). \(look.isSitting ? "It stays here." : condition.character.about)", health: nil)
+        guard look.isTame else {
+            let growls = AnimalCoat(state.coat).isGrowling
+            return Target(name: name, detail: growls ? "It growls. Put your blade away!" : nil, health: health)
+        }
+        if look.isFallen { return Target(name: "Tame \(word)", detail: "It has no health. Feed it honeycomb.", health: 0) }
+        guard kind.isFighter, let power = condition.power else { return Target(name: "Tame \(word)", detail: look.isSitting ? "It stays here." : "It follows its owner.", health: health) }
+        let powerName = kind == .dragon ? power.breathName : power.name
+        return Target(name: "\(condition.character.name) \(word)", detail: "\(powerName). \(look.isSitting ? "It stays here." : condition.character.about)", health: health)
     }
 
     // MARK: World pictures
@@ -697,15 +764,25 @@ final class GameSession {
             if time > 0 { walk.speed += (min(distance / Float(time), 8) - walk.speed) * Float(min(time * 10, 1)) }
             walk.position = pose.position
             walks[number] = walk
-            let rides = client.riders[number] != nil
+            let rides = client.riders[number] != nil, seat = mountKind(of: number).map(AnimalFigures.seatHeight) ?? 0
             shapes += Explorer.shapes(
-                position: pose.position + [0, rides ? AnimalFigures.seatHeight : 0, 0], yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
+                position: pose.position + [0, seat, 0], yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
                 speed: walk.speed, isSneaking: pose.isSneaking && !rides, isRiding: rides, seconds: Float(now - startTime), held: client.held[number],
-                light: light(at: pose.position + [0, 0.9, 0]))
+                worn: client.worn[number] ?? [], light: light(at: pose.position + [0, 0.9, 0]))
+            if let cat = client.heads[number], let state = client.entities[cat]?.state {
+                var look = AnimalLook(state.detail)
+                (look.isSitting, look.isFlying) = (true, false)
+                let top = seat + (pose.isSneaking && !rides ? 1.42 : 1.58)
+                shapes += AnimalFigures.shapes(.cat, look: look, coat: AnimalCoat(state.coat), position: pose.position + [0, top, 0], yaw: pose.yaw,
+                                               seconds: Float(now - startTime), speed: 0, light: light(at: pose.position + [0, 1.5, 0]))
+            }
         }
         let seconds = Float(now - startTime), riders = Dictionary(client.riders.map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        for (id, entity) in client.entities {
-            let pose = entity.pose(at: now), light = light(at: pose.position + [0, 0.5, 0])
+        let hidden = Set(client.heads.values)
+        for (id, entity) in client.entities where !hidden.contains(id) {
+            let pose = entity.pose(at: now)
+            // The feet can be in a block without light, so the light above also counts.
+            let light = simd_max(light(at: pose.position + [0, 0.5, 0]), light(at: pose.position + [0, 1.4, 0]))
             // The number changes the start time, so creatures of one group do not move together.
             let phase = seconds + Float(id % 17) * 0.37, isHurt = pose.detail & 1 != 0
             switch pose.kind {
@@ -719,20 +796,21 @@ final class GameSession {
                 shapes += CreatureFigures.rattlekin(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
             case .duskwing:
                 shapes += CreatureFigures.duskwing(position: pose.position, yaw: pose.yaw, seconds: phase, isHurt: isHurt, light: light)
-            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf:
+            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf, .cat, .dragon, .villager:
                 guard let kind = Self.animals[pose.kind] else { continue }
-                // A horse is always exactly below its rider.
-                var (place, yaw, speed) = (pose.position, pose.yaw, entity.speed)
+                // A horse or a dragon is always exactly below its rider.
+                var (place, yaw, speed) = (pose.position, pose.yaw, entity.speed), look = AnimalLook(pose.detail)
                 if let rider = riders[id] {
                     if rider == client.number {
                         (place, yaw) = (feet, self.yaw)
                         speed = Float((body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z).squareRoot())
+                        if kind == .dragon { look.isFlying = !body.isOnGround }
                     } else if let player = client.players[rider] {
                         let pose = player.pose(at: now)
                         (place, yaw, speed) = (pose.position, pose.yaw, walks[rider]?.speed ?? 0)
                     }
                 }
-                shapes += AnimalFigures.shapes(kind, look: AnimalLook(pose.detail), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
+                shapes += AnimalFigures.shapes(kind, look: look, coat: AnimalCoat(pose.coat), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
             case .fishingFloat:
                 shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
             case .tideling:
@@ -742,6 +820,16 @@ final class GameSession {
                                              action: Int(pose.detail >> 1 & 3), isHurt: isHurt, light: self.light(at: pose.position + [0, 2.5, 0]))
             case .tideRock: shapes += ReefFigures.rock(position: pose.position, seconds: phase, light: light)
             case .spore: shapes += CreatureFigures.spore(position: pose.position, seconds: phase, light: light)
+            case .lightBall: shapes += NightFigures.lightBall(position: pose.position, seconds: phase, light: light)
+            case .breath:
+                if let power = WolfPower(rawValue: UInt8(clamping: pose.detail)) {
+                    shapes += NightFigures.breath(power, position: pose.position, yaw: pose.yaw, seconds: phase, light: light)
+                }
+            case .murkstalker, .gloombell, .thornback, .umbrox:
+                guard let kind = Self.nightMonsters[pose.kind] else { continue }
+                shapes += NightFigures.shapes(kind, position: pose.position, yaw: pose.yaw, seconds: phase, speed: entity.speed, isHurt: isHurt,
+                                              isCharging: pose.detail & 2 != 0, light: light)
+                shapes += ConditionFigures.effects(Condition(pose.condition), position: pose.position, height: NightFigures.height(of: kind), seconds: phase, light: light)
             }
             if [.gloomcap, .rattlekin, .duskwing, .tideling].contains(pose.kind) {
                 shapes += ConditionFigures.effects(Condition(pose.condition), position: pose.position, height: pose.kind == .gloomcap ? 1.3 : 0.9, seconds: phase, light: light)
@@ -752,7 +840,7 @@ final class GameSession {
 
     private func updateScreen(_ camera: Camera, _ now: Double, aspect: Float) {
         let newTags = client.players.compactMap { number, player -> NameTag? in
-            let head = player.pose(at: now).position + [0, client.riders[number] == nil ? 1.95 : 2.8, 0]
+            let head = player.pose(at: now).position + [0, 1.95 + (mountKind(of: number).map(AnimalFigures.seatHeight) ?? 0) + (client.heads[number] == nil ? 0 : 0.55), 0]
             let offset = head - camera.position
             guard (offset * offset).sum() < 96 * 96, let place = camera.screenPoint(head, aspect: aspect) else { return nil }
             return NameTag(id: number, name: player.name, color: Int(player.color),
@@ -763,6 +851,15 @@ final class GameSession {
         if newTarget != target { target = newTarget }
         if isCreative != client.isCreative { isCreative = client.isCreative }
         if satchel != client.satchel { satchel = client.satchel }
+        if armor != client.armor { armor = client.armor }
+        let hasCat = client.heads[client.number] != nil
+        if hasCat != hasCatOnHead { hasCatOnHead = hasCat }
+        let breath = mount == .dragon ? client.horse.flatMap { client.entities[$0] }.flatMap { Condition($0.state.condition).power?.breathName } : nil
+        if breath != breathName { breathName = breath }
+        if panel == .trade, let trader {
+            // The panel closes when the villager is too far away.
+            if let state = client.entities[trader.id]?.state, isNear(state.position, 6.5) {} else { closePanel() }
+        }
         if vitals != client.vitals { vitals = client.vitals }
         if glimmer != client.glimmer { glimmer = client.glimmer }
         let newEffects = client.effects.compactMapValues { $0 > now ? Int(($0 - now).rounded(.up)) : nil }

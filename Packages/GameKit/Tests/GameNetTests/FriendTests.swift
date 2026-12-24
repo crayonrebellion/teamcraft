@@ -26,6 +26,8 @@ extension GameHost {
     fileprivate func animal(_ id: UInt32) -> Animal? { animals[id] }
     fileprivate func setHealth(_ id: UInt32, _ health: Float) { animals[id]?.health = health }
     fileprivate func hurtForTest(_ number: UInt16, _ amount: Float) { hurt(number, amount, "test") }
+    /// Other monsters of the night must not join the fight.
+    fileprivate func keepOnlyFoes(_ ids: Set<UInt32>) { creatures = creatures.filter { ids.contains($0.key) } }
     fileprivate func keepOnly(_ ids: Set<UInt32>) { animals = animals.filter { ids.contains($0.key) } }
 }
 
@@ -96,6 +98,7 @@ extension GameHost {
     let near = await game.host.spawn(.gloomcap, at: game.place + [5, 0, 0])
     var seconds = 0
     while await game.host.creatures[near] != nil, seconds < 20 {
+        await game.host.keepOnlyFoes([near])
         await game.host.healForTest(mia.number)
         await game.step(60)
         seconds += 1
@@ -341,7 +344,10 @@ extension GameHost {
     let foe = await game.host.spawn(.gloomcap, at: game.place + [5, 0, 0]), other = await game.host.spawn(.gloomcap, at: game.place + [6, 0, 2])
     var seen = Condition(), otherWasHit = false
     for _ in 0..<400 {
-        guard await game.host.creatures[foe] != nil else { break }
+        await game.host.keepOnlyFoes([foe, other])
+        guard let position = await game.host.place(of: foe) else { break }
+        // The stone power can throw the creature to the edge of the field, where the wolf does not guard.
+        if far(position, game.place) > 7 { await game.host.moveCreature(foe, to: game.place + [4, 0, 0]) }
         await game.step(3)
         if let state = mia.entities[foe]?.state {
             let now = Condition(state.condition)

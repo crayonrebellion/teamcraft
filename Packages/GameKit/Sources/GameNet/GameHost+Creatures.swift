@@ -29,13 +29,17 @@ struct Creature {
     var goal: BlockPosition?
     var warden: WardenState?
     var ailments = Ailments()
+    /// The seconds until the run of a thornback ends.
+    var chargeTime = 0.0
 }
 
 struct Spore {
+    enum Kind { case spore, rock, light }
+
     var position: SIMD3<Double>
     var velocity: SIMD3<Double>
     var age = 0.0
-    var isRock = false
+    var kind = Kind.spore
 }
 
 private func length(_ v: SIMD3<Double>) -> Double { (v * v).sum().squareRoot() }
@@ -55,7 +59,7 @@ extension GameHost {
         let id = nextEntity
         nextEntity &+= 1
         var body = PlayerBody(position: position)
-        body.isFlying = kind == .duskwing
+        body.isFlying = kind == .duskwing || kind == .gloombell
         creatures[id] = Creature(kind: kind, body: body, health: kind.health)
         return id
     }
@@ -103,6 +107,16 @@ extension GameHost {
         if isReef {
             // The area near the well is safe.
             if length(point - Underglow.arrival) > 40 { for step in 0..<2 { spawn(.tideling, at: point + [0, Double(step) * 0.01, 0]) } }
+            return
+        }
+        // The strong monsters come only at night, and only outside.
+        if isNight, isOutside, Int.random(in: 0..<10) < 6 {
+            switch Int.random(in: 0..<20) {
+            case 0..<8: spawn(.murkstalker, at: point)
+            case 8..<14: spawn(.gloombell, at: point + [0, 3, 0])
+            case 14..<19: spawn(.thornback, at: point)
+            default: spawn(.umbrox, at: point)
+            }
             return
         }
         switch Int.random(in: 0..<10) {
@@ -163,7 +177,8 @@ extension GameHost {
             .min { length($0.pose.position - position) < length($1.pose.position - position) }
         guard let target, creature.health > 0, position.y > 0 else { return false }
         let offset = target.pose.position - position, distance = length(offset)
-        if distance > 72 { return false }
+        // The night monsters go away in the morning.
+        if distance > 72 || (creature.kind.isNightMonster && !isNight) { return false }
         if !isNight, !Underglow.contains(position.x), isOpenToSky(cell(position)) {
             creature.timeInSunlight += time
             if creature.timeInSunlight > 5 { return false }
@@ -198,7 +213,7 @@ extension GameHost {
                 creature.input.forward = distance > 1 ? 0.72 : 0
                 if distance < 1.5, creature.attackDelay <= 0 {
                     creature.attackDelay = 1.1
-                    hurt(target.number, 1.5, "The rattlekin were too many.")
+                    hurt(target.number, creature.kind.strength, "The rattlekin were too many.")
                 }
             } else {
                 walkAround(&creature)
@@ -212,13 +227,14 @@ extension GameHost {
                 creature.input.side = distance > 2.5 ? Float(way) * 0.45 : 0
                 if distance < 1.6, creature.attackDelay <= 0 {
                     creature.attackDelay = 1.2
-                    hurt(target.number, 2, "The tidelings were too many.")
+                    hurt(target.number, creature.kind.strength, "The tidelings were too many.")
                 }
             } else {
                 creature.input.side = 0
                 walkAround(&creature)
             }
         case .duskwing: fly(&creature)
+        case .murkstalker, .gloombell, .thornback, .umbrox: stepNight(&creature, target, toTarget, distance, time)
         case .tideWarden: break
         }
 
@@ -229,7 +245,7 @@ extension GameHost {
         return true
     }
 
-    private func walkAround(_ creature: inout Creature) {
+    func walkAround(_ creature: inout Creature) {
         guard creature.thinkDelay <= 0 else { return }
         creature.thinkDelay = .random(in: 1.5...4)
         creature.yaw = .random(in: -.pi ... .pi)
@@ -262,7 +278,7 @@ extension GameHost {
         creature.input.sneak = height < -0.3
     }
 
-    private func canSee(from a: SIMD3<Double>, to b: SIMD3<Double>) -> Bool {
+    func canSee(from a: SIMD3<Double>, to b: SIMD3<Double>) -> Bool {
         let offset = b - a, distance = length(offset)
         guard distance > 0.1 else { return true }
         return HostBlocks { self.block(at: $0) }.firstBlock(from: a, direction: offset / distance, reach: distance) == nil
@@ -270,9 +286,9 @@ extension GameHost {
 
     // MARK: Attack
 
-    func throwSpore(from start: SIMD3<Double>, to end: SIMD3<Double>, isRock: Bool = false) {
+    func throwSpore(from start: SIMD3<Double>, to end: SIMD3<Double>, kind: Spore.Kind = .spore) {
         let offset = end - start, time = max(length(offset) / 9, 0.1)
-        spores[nextEntity] = Spore(position: start, velocity: offset / time + [0, 3 * time, 0], isRock: isRock)
+        spores[nextEntity] = Spore(position: start, velocity: offset / time + [0, 3 * time, 0], kind: kind)
         nextEntity &+= 1
     }
 
@@ -284,7 +300,13 @@ extension GameHost {
             let hitPlayer = players.values.first {
                 $0.vitals.isAlive && length($0.pose.position + [0, 0.9, 0] - spore.position) < 0.85
             }
-            if let hitPlayer { hurt(hitPlayer.number, spore.isRock ? 4 : 2, spore.isRock ? "The rocks were too heavy." : "The spores made you sleepy.") }
+            if let hitPlayer {
+                switch spore.kind {
+                case .spore: hurt(hitPlayer.number, 2, "The spores made you sleepy.")
+                case .rock: hurt(hitPlayer.number, 4, "The rocks were too heavy.")
+                case .light: hurt(hitPlayer.number, CreatureKind.gloombell.strength, "The gloombell was too bright.")
+                }
+            }
             let isStopped = block(at: cell(spore.position))?.definition.isSolid ?? true
             spores[id] = hitPlayer != nil || isStopped || spore.age > 5 ? nil : spore
         }
@@ -374,6 +396,7 @@ extension GameHost {
         case .chest: openChest(position, number)
         case .dimLantern: setBlock(Block(.lantern), at: position)
         case .hangingApple: pickApple(at: position, number)
+        case .beeHive: harvestHive(at: position, number)
         case .bedroll: rest(at: position, number)
         case .amberDoor, .silverDoor, .needleDoor: toggleDoor(at: position)
         case .sparkSwitch: change(position) { $0 ^ 1 }
@@ -408,8 +431,13 @@ extension GameHost {
             case .duskwing: .duskwing
             case .tideling: .tideling
             case .tideWarden: .tideWarden
+            case .murkstalker: .murkstalker
+            case .gloombell: .gloombell
+            case .thornback: .thornback
+            case .umbrox: .umbrox
             }
-            var detail: UInt16 = creature.hurtTime > 0 ? 1 : 0
+            // The second bit shows a thornback that runs at its target.
+            var detail: UInt16 = (creature.hurtTime > 0 ? 1 : 0) | (creature.chargeTime > 0 ? 2 : 0)
             if let warden = creature.warden {
                 detail |= warden.action.rawValue << 1 | UInt16(min(max(creature.health / warden.strength, 0), 1) * 200) << 8
             }
@@ -417,6 +445,13 @@ extension GameHost {
                                yaw: creature.yaw, condition: Condition(
                                    health: creature.health / (creature.warden?.strength ?? creature.kind.health), isBurning: creature.ailments.burn > 0,
                                    isFrozen: creature.ailments.freeze > 0, isStunned: creature.ailments.stun > 0).value)
-        } + spores.map { EntityState(id: $0.key, kind: $0.value.isRock ? .tideRock : .spore, detail: 0, position: $0.value.position, yaw: 0) }
+        } + spores.map { id, spore in
+            let kind: EntityKind = switch spore.kind {
+            case .spore: .spore
+            case .rock: .tideRock
+            case .light: .lightBall
+            }
+            return EntityState(id: id, kind: kind, detail: 0, position: spore.position, yaw: 0)
+        } + breaths.map { EntityState(id: $0.key, kind: .breath, detail: UInt16($0.value.power.rawValue), position: $0.value.position, yaw: $0.value.yaw) }
     }
 }

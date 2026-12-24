@@ -185,7 +185,7 @@ func snapshot() throws {
             _ = show(.cow, AnimalLook(breed: number), 7, -4)
             _ = show(.horse, AnimalLook(breed: number), 7, -1.4)
             let seat = show(.horse, AnimalLook(isTame: true, breed: number + 1, ownerColor: 1), 7, 1.6, speed: 4)
-            shapes += Explorer.shapes(position: seat + [0, AnimalFigures.seatHeight, 0], yaw: camera.yaw + .pi + 0.8, pitch: 0, color: 1, walk: 0, speed: 0,
+            shapes += Explorer.shapes(position: seat + [0, AnimalFigures.seatHeight(of: .horse), 0], yaw: camera.yaw + .pi + 0.8, pitch: 0, color: 1, walk: 0, speed: 0,
                                       isSneaking: false, isRiding: true, seconds: 1, light: light)
             _ = show(.cow, AnimalLook(breed: number + 1), 7, 4.2)
             _ = show(.sheep, AnimalLook(breed: number), 4.4, -2.4)
@@ -194,6 +194,58 @@ func snapshot() throws {
             _ = show(.bird, AnimalLook(breed: number), 3, 0.9)
             _ = show(.bird, AnimalLook(isFlying: true, breed: number + 1), 3.4, 1.6, rise: 1.2)
             _ = show(.wolf, AnimalLook(isTame: true, isSitting: true, breed: number, ownerColor: 2), 4.2, 2.4)
+        }
+    }
+    if let group = option("new") {
+        // The figures of version 1.3 stand in rows in front of the camera.
+        let forward = SIMD3<Double>(Double(sin(camera.yaw)), 0, -Double(cos(camera.yaw))), right = SIMD3<Double>(-forward.z, 0, forward.x)
+        let light = SIMD4<Float>(1, 0, 0, 0)
+        func place(_ far: Double, _ side: Double, _ rise: Double = 0) -> SIMD3<Double> {
+            var p = camera.position + forward * far + right * side
+            // The figures stand on a flat level, also on water.
+            p.y = Double(max(ground.height, WorldSize.seaLevel)) + rise
+            return p
+        }
+        func show(_ kind: AnimalKind, _ look: AnimalLook, _ coat: AnimalCoat, _ p: SIMD3<Double>, turn: Float = 0.8, speed: Float = 0, power: WolfPower? = nil) {
+            shapes += AnimalFigures.shapes(kind, look: look, coat: coat, condition: Condition(power: power), position: p, yaw: camera.yaw + .pi + turn, seconds: 1.3, speed: speed, light: light)
+        }
+        switch group {
+        case "cats":
+            for i in 0..<12 {
+                show(.cat, AnimalLook(isTame: i % 2 == 0, isSitting: i % 3 == 2, breed: UInt8(i), ownerColor: UInt8(i % 8), isFallen: i == 10), AnimalCoat(armor: i == 6 || i == 8 ? 2 : 0),
+                     place(i < 6 ? 2.0 : 3.0, (Double(i % 6) - 2.5) * (i < 6 ? 0.55 : 0.8)))
+            }
+        case "dragons":
+            for i in 0..<6 {
+                show(.dragon, AnimalLook(isTame: i == 1 || i == 4, isSitting: i == 3, isFlying: i == 5, breed: UInt8(i), ownerColor: 1), AnimalCoat(armor: i == 4 ? 3 : 0, isGrowling: i == 2),
+                     place(i < 3 ? 5.5 : 9, (Double(i % 3) - 1) * (i < 3 ? 3.2 : 4.6), i == 5 ? 1.5 : 0), speed: i == 5 ? 10 : 0)
+            }
+        case "people":
+            for i in 0..<5 { show(.villager, AnimalLook(isHappy: i == 2, breed: UInt8(i)), AnimalCoat(pattern: UInt8(i)), place(3.4, (Double(i) - 2) * 0.95), turn: 0.3, speed: i == 3 ? 1.2 : 0) }
+            let suits: [[Item?]] = [[Thing.copperHelmet, .copperVest, .copperLegGuards, .copperBoots], [.ironHelmet, .ironVest, .ironLegGuards, .ironBoots], [.starglassHelmet, .starglassVest, .starglassLegGuards, .starglassBoots]].map { $0.map { Item.thing($0) } }
+            for (i, suit) in suits.enumerated() {
+                let p = place(5.2, (Double(i) - 1) * 1.6)
+                shapes += Explorer.shapes(position: p, yaw: camera.yaw + .pi + 0.4, pitch: 0, color: i, walk: 0, speed: 0, isSneaking: false, seconds: 1, worn: suit, light: light)
+                show(.cat, AnimalLook(isTame: true, isSitting: true, breed: UInt8(i * 3), ownerColor: UInt8(i)), AnimalCoat(), p + [0, 1.6, 0], turn: 0.4)
+            }
+        case "night":
+            shapes += NightFigures.shapes(.murkstalker, position: place(4.4, -1.8), yaw: camera.yaw + .pi + 0.6, seconds: 1, speed: 3, isHurt: false, isCharging: false, light: light)
+            shapes += NightFigures.shapes(.gloombell, position: place(4.6, 0, 0.4), yaw: camera.yaw + .pi + 0.3, seconds: 1, speed: 0, isHurt: false, isCharging: false, light: light)
+            shapes += NightFigures.shapes(.thornback, position: place(4.8, 2), yaw: camera.yaw + .pi - 0.6, seconds: 1, speed: 3, isHurt: false, isCharging: true, light: light)
+            shapes += NightFigures.shapes(.umbrox, position: place(8, 0), yaw: camera.yaw + .pi + 0.3, seconds: 1, speed: 1, isHurt: false, isCharging: false, light: light)
+            shapes += NightFigures.lightBall(position: place(3.4, 0.9, 1.6), seconds: 1, light: light)
+        case "babies":
+            // The parents are in the front, and the babies with mixed coats are behind them.
+            for (i, kind) in [AnimalKind.wolf, .horse, .cat, .dragon].enumerated() {
+                let far = kind == .cat ? 3.0 : kind == .wolf ? 4 : 6.5, side = [-1.9, -2.4, 0.7, 3][i]
+                show(kind, AnimalLook(isTame: true, breed: 0), AnimalCoat(), place(far, side))
+                show(kind, AnimalLook(isTame: true, breed: 2), AnimalCoat(), place(far, side + (kind == .cat ? 0.8 : 1.6)))
+                for j in 0..<3 { show(kind, AnimalLook(isYoung: true, isTame: true, breed: 0), AnimalCoat(mate: 2, pattern: UInt8(j * 2)), place(far - 1, side + Double(j) * (kind == .cat ? 0.4 : 0.8))) }
+            }
+        default:
+            for (i, power) in [WolfPower.fire, .frost, .storm, .healing, .stone].enumerated() {
+                shapes += NightFigures.breath(power, position: place(5, (Double(i) - 2) * 1.8, 1.4), yaw: camera.yaw + .pi + 0.9, seconds: 1, light: light)
+            }
         }
     }
     if option("place") == "arena" {

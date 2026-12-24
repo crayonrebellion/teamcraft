@@ -1,4 +1,4 @@
-/// The special power of a wolf. Each wolf has one power from its birth.
+/// The special power of a wolf, a cat, or a dragon. Each of them has one power from its birth.
 /// Saved worlds contain these numbers. Add new cases only at the end.
 public enum WolfPower: UInt8, CaseIterable, Sendable, Codable {
     case fire = 1, frost, storm, healing, stone, shadow, luck, shield
@@ -30,7 +30,32 @@ public enum WolfPower: UInt8, CaseIterable, Sendable, Codable {
     }
 }
 
-/// The way in which a wolf follows its owner.
+extension WolfPower {
+    /// The breath of a dragon with this power.
+    public var breathName: String {
+        switch self {
+        case .fire: "Fire Breath"
+        case .frost: "Ice Breath"
+        case .storm: "Lightning Breath"
+        case .healing: "Healing Breath"
+        case .stone: "Stone Breath"
+        default: name
+        }
+    }
+
+    public var breathAbout: String {
+        switch self {
+        case .fire: "It burns grass, trees, and houses in its path."
+        case .frost: "It makes monsters slow, and it changes water into ice."
+        case .storm: "It hits a group of monsters with lightning."
+        case .healing: "It heals players and pets, and it makes plants grow."
+        case .stone: "It throws monsters far away."
+        default: about
+        }
+    }
+}
+
+/// The way in which a wolf, a cat, or a dragon follows its owner.
 /// Saved worlds contain these numbers. Add new cases only at the end.
 public enum WolfCharacter: UInt8, CaseIterable, Sendable, Codable {
     case loyal, brave, playful, shy, careful, curious, bouncy, lazy

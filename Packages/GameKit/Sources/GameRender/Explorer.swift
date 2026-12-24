@@ -11,7 +11,7 @@ public enum Explorer {
 
     /// The walk value increases with the distance that the player moves.
     public static func shapes(position: SIMD3<Double>, yaw: Float, pitch: Float, color: Int, walk: Float,
-                              speed: Float, isSneaking: Bool, isRiding: Bool = false, seconds: Float, held: Item? = nil, light: SIMD4<Float>) -> [Shape] {
+                              speed: Float, isSneaking: Bool, isRiding: Bool = false, seconds: Float, held: Item? = nil, worn: [Item?] = [], light: SIMD4<Float>) -> [Shape] {
         var figure = ShapeBuilder(origin: position, yaw: yaw, light: light)
         let bright = Shape.color(colors[((color % colors.count) + colors.count) % colors.count])
         let coat = Shape.color(0x3E5660), skin = Shape.color(0xE9C6A0), dark = Shape.color(0x232A33)
@@ -24,17 +24,24 @@ public enum Explorer {
             figure.add(joint + turn(angle).act(place), half, color, rotation: turn(angle))
         }
 
+        /// The color of one part of the armor, or nil when the player does not wear it.
+        func metal(_ part: ArmorInfo.Part) -> SIMD3<Float>? {
+            guard worn.indices.contains(part.rawValue), let tier = worn[part.rawValue]?.armor?.tier else { return nil }
+            return Shape.color(AnimalFigures.armorColors[Int(tier) - 1])
+        }
+        let boots = metal(.boots) ?? boot, trousers = metal(.legGuards) ?? Shape.color(0x55606B)
+
         for side in [Float(-1), 1] {
             let hip = SIMD3<Float>(side * 0.125, 0.40 + low, 0)
             if isRiding {
                 // The legs of a rider go to the front and down on the two sides of the horse.
-                figure.add([side * 0.20, 0.42, -0.13], [0.09, 0.09, 0.20], Shape.color(0x55606B))
-                figure.add([side * 0.33, 0.27, -0.26], [0.075, 0.17, 0.085], Shape.color(0x55606B))
-                figure.add([side * 0.33, 0.07, -0.30], [0.085, 0.07, 0.14], boot)
+                figure.add([side * 0.20, 0.42, -0.13], [0.09, 0.09, 0.20], trousers)
+                figure.add([side * 0.33, 0.27, -0.26], [0.075, 0.17, 0.085], trousers)
+                figure.add([side * 0.33, 0.07, -0.30], [0.085, 0.07, 0.14], boots)
                 continue
             }
-            limb(hip, side * swing, [0, -0.13, 0], [0.095, 0.15, 0.095], Shape.color(0x55606B))
-            limb(hip, side * swing, [0, -0.33 - low, -0.03], [0.11, 0.07, 0.15], boot)
+            limb(hip, side * swing, [0, -0.13, 0], [0.095, 0.15, 0.095], trousers)
+            limb(hip, side * swing, [0, -0.33 - low, -0.03], [0.11, 0.07, 0.15], boots)
         }
         let body = 0.63 + low
         figure.add([0, body, 0], [0.25, 0.25, 0.155], coat)
@@ -44,6 +51,11 @@ public enum Explorer {
         figure.add([0, body + 0.02, 0.23], [0.17, 0.18, 0.08], Shape.color(0x9C7450))
         figure.add([0, body + 0.10, 0.235], [0.18, 0.05, 0.09], boot)
 
+        if let vest = metal(.vest) {
+            figure.add([0, body + 0.05, 0], [0.268, 0.185, 0.178], vest)
+            figure.add([0, body + 0.07, -0.18], [0.07, 0.07, 0.012], vest * 0.7)
+            for side in [Float(-1), 1] { figure.add([side * 0.32, 0.84 + low, 0], [0.085, 0.06, 0.10], vest * 0.85) }
+        }
         let neck = 0.92 + low
         figure.add([0, neck, 0], [0.225, 0.055, 0.195], bright)
         let wave = sin(seconds * 3 + walk) * 0.12 + strength * 0.6
@@ -66,6 +78,12 @@ public enum Explorer {
         head([0, 0.21, 0], [0.34, 0.03, 0.34], leaf)
         head([0, 0.31, 0.01], [0.215, 0.08, 0.215], crown)
         head([0, 0.25, 0.01], [0.222, 0.025, 0.222], bright)
+        if let helmet = metal(.helmet) {
+            // The helmet covers the hat, the forehead, and the sides of the head.
+            head([0, 0.24, 0], [0.245, 0.17, 0.24], helmet)
+            head([0, 0.42, 0], [0.05, 0.03, 0.20], helmet * 0.7)
+            for side in [Float(-1), 1] { head([side * 0.225, 0.0, 0.02], [0.02, 0.12, 0.13], helmet * 0.85) }
+        }
 
         // The left hand holds the item.
         if let held {

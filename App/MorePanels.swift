@@ -248,3 +248,51 @@ struct SettingsPanel: View {
         waiting = nil
     }
 }
+
+/// The offers of a villager: items for items.
+struct TradePanel: View {
+    let session: GameSession
+    @State private var label = HoverLabel()
+
+    var body: some View {
+        if let job = session.trader?.job {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(job.name).font(.system(.title, weight: .bold))
+                Text(job.greeting).foregroundStyle(Color.amber)
+                ForEach(Trade.offers(of: job)) { offer in row(offer) }
+                Text(session.isCreative ? "You can trade in a survival world." : "You give the items on the left, and you get the item on the right.")
+                    .font(.callout).opacity(0.7)
+            }
+            .frame(width: 480)
+            .fixedSize()
+            .panel()
+            .showsItemNames(label)
+            .onExitCommand { session.closePanel() }
+        }
+    }
+
+    private func row(_ offer: Trade) -> some View {
+        let isReady = !session.isCreative && session.satchel.canMake(offer.recipe)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(offer.recipe.ingredients.enumerated()), id: \.offset) { _, part in
+                    let amount = session.satchel.count(of: part)
+                    Text("\(part.count) \(part.name)").bold()
+                    Text("You have \(amount)").font(.caption).foregroundStyle(amount >= Int(part.count) ? Color.mist.opacity(0.75) : Color(hex: 0xF08A70))
+                }
+            }
+            .frame(width: 150, alignment: .leading)
+            Text("\u{2192}").font(.title2).foregroundStyle(Color.amber)
+            StackView(stack: offer.recipe.result).frame(width: 46, height: 46).itemName(offer.recipe.result)
+            Text(offer.recipe.result.item.name).bold()
+            Spacer()
+            Button("Trade") {
+                session.sounds.play(.make, session, volume: 0.6)
+                if let trader = session.trader { session.client.trade(with: trader.id, offer) }
+            }
+            .buttonStyle(GameButtonStyle(isMain: isReady)).disabled(!isReady)
+        }
+        .padding(10)
+        .background(Color.mist.opacity(0.07), in: .rect(cornerRadius: 3))
+    }
+}

@@ -94,6 +94,22 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Rune Table | 4 Stone Brick, 2 Starglass, 2 Copper Bar |
 | Kettle | 5 Copper Bar, 2 Coal |
 | 3 Vial | 1 Glass |
+| Copper Helmet | 4 Copper Bar, 1 Cord |
+| Copper Vest | 7 Copper Bar, 1 Cord |
+| Copper Leg Guards | 6 Copper Bar, 1 Cord |
+| Copper Boots | 3 Copper Bar, 1 Cord |
+| Copper Pet Armor | 5 Copper Bar, 2 Wool, 2 Cord |
+| Iron Helmet | 4 Iron Bar, 1 Cord |
+| Iron Vest | 7 Iron Bar, 1 Cord |
+| Iron Leg Guards | 6 Iron Bar, 1 Cord |
+| Iron Boots | 3 Iron Bar, 1 Cord |
+| Iron Pet Armor | 5 Iron Bar, 2 Wool, 2 Cord |
+| Starglass Helmet | 4 Starglass, 1 Cord |
+| Starglass Vest | 7 Starglass, 1 Cord |
+| Starglass Leg Guards | 6 Starglass, 1 Cord |
+| Starglass Boots | 3 Starglass, 1 Cord |
+| Starglass Pet Armor | 5 Starglass, 2 Wool, 2 Cord |
+| Bee Hive | 6 Any Planks, 2 Honeycomb |
 
 ## At a kiln
 

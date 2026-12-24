@@ -22,6 +22,7 @@ final class Guide {
     @ObservationIgnored private var walked = 0.0
     @ObservationIgnored private var hasOpenedBlocks = false
     @ObservationIgnored private var hasOpenedMap = false
+    @ObservationIgnored private var hasTraded = false
 
     private static func key(_ action: GameAction) -> String { Settings.shared.name(action) }
 
@@ -38,12 +39,15 @@ final class Guide {
             return self?.hasOpenedMap == true && $0.panel == .none
         })
         let friend = Step(title: "Find an animal friend", hint: {
-            "Right-click a wild horse with apples, a wild wolf with bones, or a wild bird with grain seeds. A tame animal follows you. Hit it to make it stay. Nobody can hurt it."
+            "Right-click a wild wolf with bones, a wild horse with apples, a wild bird with grain seeds, or a cat with fish. A tame animal follows you. Honeycomb helps a pet that lost its health."
         }, isDone: { session in
             session.client.horse != nil || session.client.entities.values.contains {
-                [.horse, .wolf, .bird].contains($0.state.kind) && AnimalLook($0.state.detail).isTame && session.isNear($0.state.position, 8)
+                [.horse, .wolf, .bird, .cat, .dragon].contains($0.state.kind) && AnimalLook($0.state.detail).isTame && session.isNear($0.state.position, 8)
             }
         })
+        let dragon = Step(title: "Fly on a dragon", hint: {
+            "Put your blade away, because a blade makes a wild dragon angry. Right-click the dragon with fish. When it is tame, right-click it again. Look where you want to fly, and hold \(Self.key(.forward))."
+        }, isDone: { $0.client.ridesDragon })
         if isCreative {
             return [
                 walk,
@@ -55,6 +59,7 @@ final class Guide {
                          return self?.hasOpenedBlocks == true && $0.panel == .none
                      }),
                 friend,
+                dragon,
                 Step(title: "Visit the Underglow", hint: { "The map (\(Self.key(.map))) shows the nearest ancient well. Right-click the well two times." },
                      isDone: { Underglow.contains($0.body.position.x) }),
             ]
@@ -74,6 +79,11 @@ final class Guide {
             Step(title: "Make light", hint: { "Find coal and copper in the ground. A kiln melts copper and makes glass. Then make lanterns. Light keeps creatures away." },
                  isDone: { Self.has($0) { $0 == .block(.lantern) } }),
             friend,
+            Step(title: "Trade with a villager", hint: { "People live in the villages. Each villager has a job. Right-click a villager to trade items for items." }, isDone: { [weak self] in
+                if $0.panel == .trade { self?.hasTraded = true }
+                return self?.hasTraded == true && $0.panel == .none
+            }),
+            dragon,
             Step(title: "Make a bedroll", hint: { "Cut the wool of sheep or woolbacks with shears. When all players use a bedroll at night, the morning comes." },
                  isDone: { Self.has($0) { $0 == .block(.bedroll) } }),
             Step(title: "Make a Well Heart", hint: { "Iron and starglass are deep in the ground. Get starglass with an iron pick, and make a Well Heart." },

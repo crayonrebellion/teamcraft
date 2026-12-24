@@ -14,6 +14,8 @@ public actor GameHost {
         var onTheWay = 0
         /// The distance that the player can move now. It increases with time.
         var moveBudget = 40.0
+        /// The time in which the host ignores old positions after it moved the player.
+        var placeTime = 0.0
         var chatBudget = 5.0
         var satchel = Satchel()
         var vitals = Vitals()
@@ -38,9 +40,22 @@ public actor GameHost {
 
         /// The item that the player selected in a creative world.
         var creativeItem: Item?
-        /// The horse below the player.
+        /// The horse or the dragon below the player.
         var horse: UInt32?
+        /// The cat on the head of the player.
+        var headCat: UInt32?
+        var armor = Satchel(count: Satchel.armorCount)
+        /// Tame birds hold the player, so the player falls slowly.
+        var hasSoftFall = false
+        /// The step of the last breath of the dragon.
+        var lastBreath = -1000
         var lastHit: (foe: Foe, step: Int)?
+
+        /// The direction of the view.
+        var viewDirection: SIMD3<Double> {
+            let yaw = Double(pose.yaw), pitch = Double(pose.pitch)
+            return SIMD3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+        }
 
         var heldItem: ItemStack? { creativeItem.map { ItemStack($0) } ?? satchel.slots[selectedSlot] }
     }
@@ -80,6 +95,11 @@ public actor GameHost {
     var creatures: [UInt32: Creature] = [:]
     var spores: [UInt32: Spore] = [:]
     var animals: [UInt32: Animal] = [:]
+    var breaths: [UInt32: Breath] = [:]
+    /// The place of each pet that follows its owner.
+    var petPlaces: [UInt32: PetPlace] = [:]
+    /// The columns whose villagers and cats are in the world.
+    var settled: Set<ColumnPosition> = []
     var growing: Set<BlockPosition> = []
     /// The places near which a circuit can change.
     var circuitPlaces: Set<BlockPosition> = []
@@ -88,6 +108,7 @@ public actor GameHost {
     var pressedPlates: [BlockPosition: Int] = [:]
     var nests: Set<BlockPosition> = []
     private var sentHeld: [UInt16: Item] = [:]
+    private var sentWorn: [UInt16: [Item?]] = [:]
     var nextEntity: UInt32 = 1
     /// The chests that are in memory. The host saves a chest when it changes.
     var chests: [BlockPosition: Satchel] = [:]
@@ -110,6 +131,7 @@ public actor GameHost {
         spawn = generator.spawnPoint()
         drops = try Self.loadDrops(store)
         animals = try Self.loadAnimals(store, firstID: UInt32(drops.count + 1))
+        settled = try Self.loadSettled(store)
         nextEntity = UInt32(drops.count + animals.count + 1)
     }
 
@@ -164,6 +186,7 @@ public actor GameHost {
             stepSurvival(time: 3 / Double(Self.stepsPerSecond))
             stepCreatures(time: 3 / Double(Self.stepsPerSecond))
             stepAnimals(time: 3 / Double(Self.stepsPerSecond))
+            stepBreaths(time: 3 / Double(Self.stepsPerSecond))
             stepLines()
             stepCircuits()
             sendPoses()
@@ -246,10 +269,12 @@ public actor GameHost {
         sendAll(.chat(player: 0, "\(player.name) joined the game."))
         players[number] = player
         send(ridersMessage, to: player)
+        send(headsMessage, to: player)
+        send(.armor(player.armor), to: player)
         send(.satchel(player.satchel), to: player)
         send(.glimmer(UInt32(player.glimmer)), to: player)
         send(worldMessage, to: player)
-        sentHeld = [:]
+        (sentHeld, sentWorn) = ([:], [:])
         if !player.vitals.isAlive { send(.fainted("You rested for a long time."), to: player) }
     }
 
@@ -270,6 +295,7 @@ public actor GameHost {
             guard var player = players[number] else { continue }
             let step = 1 / Double(Self.stepsPerSecond)
             player.moveBudget = min(player.moveBudget + Self.largestSpeed * step, 40)
+            player.placeTime = max(player.placeTime - step, 0)
             player.chatBudget = min(player.chatBudget + step, 5)
             players[number] = player
             for message in player.link.receive() {
@@ -282,6 +308,7 @@ public actor GameHost {
 
     private func remove(_ number: UInt16) {
         letGo(number)
+        putDownCat(number)
         guard let player = players.removeValue(forKey: number) else { return }
         savePlayer(player)
         player.link.close()
@@ -289,7 +316,7 @@ public actor GameHost {
         sendAll(.chat(player: 0, "\(player.name) left the game."))
     }
 
-    private func handle(_ bytes: [UInt8], from number: UInt16) {
+    func handle(_ bytes: [UInt8], from number: UInt16) {
         guard var player = players[number] else { return }
         // Only a damaged or changed client sends an incorrect message.
         guard let message = try? ClientMessage(encoded: bytes) else { return remove(number) }
@@ -299,11 +326,18 @@ public actor GameHost {
             let change = pose.position - player.pose.position
             let distance = (change * change).sum().squareRoot()
             guard player.vitals.isAlive else { return }
+            // A message from before the host moved the player can arrive late. It must not count as a fall.
+            if player.placeTime > 0 {
+                if distance > 4 { return }
+                player.placeTime = 0
+            }
             if distance > player.moveBudget {
                 send(.placePlayer(player.pose), to: player)
                 return
             }
-            if settings.mode != .creative || player.horse != nil { pose.isFlying = false }
+            // A player flies in a creative world, or on a dragon.
+            let mount = player.horse.flatMap { animals[$0]?.kind }
+            pose.isFlying = mount == .dragon || (pose.isFlying && settings.mode == .creative && mount == nil)
             // The horse does the work, so its rider keeps the energy.
             if player.horse != nil { pose.isRunning = false }
             player.moveBudget -= distance
@@ -340,6 +374,9 @@ public actor GameHost {
         case .hitPlayer(let other): hitPlayer(other, number)
         case .changeBreed(let id): changeBreed(id, number)
         case .dismount: dismount(number)
+        case .trade(let villager, let offer): trade(villager, offer, number)
+        case .breathe: breathe(number)
+        case .putDownCat: putDownCat(number)
         case .hold(let item): if settings.mode == .creative { players[number]?.creativeItem = item }
         }
     }
@@ -508,20 +545,21 @@ public actor GameHost {
                 let column: Column
                 if let saved { column = try Column(position: position, encoded: saved) }
                 else { column = generator.makeColumn(at: position) }
-                let pens = saved == nil ? generator.pens(in: position) : []
-                await self?.finishLoad(column, try saved ?? column.encoded(), Self.findParts(in: column), isNew: saved == nil, pens: pens)
+                let pens = saved == nil ? generator.pens(in: position) : [], residents = generator.residents(in: position)
+                await self?.finishLoad(column, try saved ?? column.encoded(), Self.findParts(in: column), isNew: saved == nil, pens: pens, residents: residents)
             } catch {
                 await self?.failLoad(position, error)
             }
         }
     }
 
-    private func finishLoad(_ column: Column, _ bytes: [UInt8], _ parts: [(BlockPosition, Block)], isNew: Bool, pens: [Village.Plot]) {
+    private func finishLoad(_ column: Column, _ bytes: [UInt8], _ parts: [(BlockPosition, Block)], isNew: Bool, pens: [Village.Plot], residents: [Village.Resident]) {
         loading.remove(column.position)
         guard columns[column.position] == nil else { return }
         columns[column.position] = LoadedColumn(column: column, bytes: bytes)
         addParts(parts)
         if isNew, !Underglow.contains(column.position) { columns[column.position]!.isChanged = addFirstAnimals(to: column, pens: pens) }
+        addPeople(residents, to: column)
     }
 
     func biome(x: Int32, z: Int32) -> Biome { generator.surface(x: x, z: z).biome }
@@ -594,9 +632,14 @@ public actor GameHost {
     /// Tells all players about the items in the hands.
     private func sendHeld() {
         let held = players.compactMapValues { $0.heldItem?.item }
-        guard held != sentHeld else { return }
-        sentHeld = held
-        sendAll(.held(held))
+        if held != sentHeld {
+            sentHeld = held
+            sendAll(.held(held))
+        }
+        let worn = players.mapValues { $0.armor.slots.map { $0?.item } }
+        guard worn != sentWorn else { return }
+        sentWorn = worn
+        sendAll(.worn(worn))
     }
 
     private func sendPoses() {

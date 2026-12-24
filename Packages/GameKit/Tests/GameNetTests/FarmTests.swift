@@ -41,7 +41,9 @@ extension TestGame {
     let crop = BlockPosition(x: ground.x, y: ground.y + 1, z: ground.z)
     await game.wait(seconds: 1500) { mia.block(x: crop.x, y: crop.y, z: crop.z)?.state == Farming.ripeStage }
     mia.breakBlock(at: crop)
-    await game.step(6)
+    await game.step(60)
+    await game.host.movePlayer(mia.number, to: SIMD3(Double(crop.x) + 0.5, Double(crop.y), Double(crop.z) + 0.5))
+    await game.step(30)
     #expect(mia.satchel.count(of: .thing(.grain)) >= 2)
     #expect(mia.satchel.count(of: .thing(.grainSeed)) >= 3)
 }

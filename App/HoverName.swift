@@ -20,6 +20,11 @@ struct HoverLabelView: View {
             let uses = "\(tool.durability - min(stack.wear, tool.durability)) uses left"
             return tool.kind == .shears ? uses : "\(String(format: "%.1f", tool.damage)) damage, \(uses)"
         }
+        if let armor = stack.item.armor {
+            return "Stops \(Int((armor.protection * 100).rounded())) percent of the damage, \(armor.durability - min(stack.wear, armor.durability)) uses left"
+        }
+        if let level = stack.item.petArmor { return "For a wolf, cat, horse, or dragon. \(String(format: "%.1f", PetArmor.strength(level: level))) times stronger" }
+        if stack.item == .thing(.honeycomb) { return "Food. It wakes up a pet without health, and two dragons with it have a baby." }
         if let food = stack.item.food { return "Food, \(Int(food)) energy" }
         return stack.item.isForMouth ? "Drink" : nil
     }

@@ -31,6 +31,41 @@ public struct Village: Sendable {
     /// No tree or ruin is in this distance from the center.
     static let radius: Int32 = 32
 
+    /// A person or a cat. The number of the look of a person is the job.
+    public struct Resident: Sendable {
+        public let kind: AnimalKind
+        public let breed: UInt8
+        public let x, z: Int32
+    }
+
+    /// One person lives at each house and at each pen. Each village has all jobs.
+    public var residents: [Resident] {
+        var result: [Resident] = [], missing = Set(Job.allCases)
+        for plot in plots {
+            let job: Job? = switch plot.kind {
+            case .home: .farmer
+            case .smithy: .smith
+            case .store: .fisher
+            case .study: .scholar
+            case .pen: .keeper
+            case .field: nil
+            }
+            let step = Direction.all[plot.front], x = plot.place.x + step.x * 5, z = plot.place.z + step.z * 5
+            if let job {
+                missing.remove(job)
+                result.append(Resident(kind: .villager, breed: job.rawValue, x: x, z: z))
+            }
+            // A cat waits at each second house.
+            if plot.random % 2 == 0 || result.count == 2 {
+                result.append(Resident(kind: .cat, breed: UInt8((plot.random >> 9) % UInt32(AnimalKind.cat.breedCount)), x: x + step.x, z: z + step.z))
+            }
+        }
+        for (index, job) in missing.sorted(by: { $0.rawValue < $1.rawValue }).enumerated() {
+            result.append(Resident(kind: .villager, breed: job.rawValue, x: center.x + Int32(index) * 2 - 4, z: center.z + 5))
+        }
+        return result
+    }
+
     func isInside(x: Int32, z: Int32) -> Bool { abs(x - center.x) <= Self.radius && abs(z - center.z) <= Self.radius }
 }
 
@@ -116,6 +151,11 @@ extension TerrainGenerator {
     /// The animal pens with their center in this column.
     public func pens(in position: ColumnPosition) -> [Village.Plot] {
         villages(near: position).flatMap(\.plots).filter { $0.kind == .pen && $0.place.column == position }
+    }
+
+    /// The people and the cats that start in this column.
+    public func residents(in position: ColumnPosition) -> [Village.Resident] {
+        villages(near: position).flatMap(\.residents).filter { ColumnPosition(x: $0.x >> 5, z: $0.z >> 5) == position }
     }
 
     // MARK: Build

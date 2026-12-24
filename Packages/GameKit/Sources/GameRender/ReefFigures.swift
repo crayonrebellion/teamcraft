@@ -139,6 +139,19 @@ public enum HeldItem {
         }
     }
 
+    /// The paws of the cat on the head of the player. They hang at the top of the view.
+    public static func paws(_ color: SIMD3<Float>, camera: Camera, seconds: Float, light: SIMD4<Float>) -> [Shape] {
+        let view = simd_quatf(angle: -camera.yaw, axis: [0, 1, 0]) * simd_quatf(angle: camera.pitch, axis: [1, 0, 0])
+        func shape(_ center: SIMD3<Float>, _ half: SIMD3<Float>, _ color: SIMD3<Float>) -> Shape {
+            Shape(position: camera.position + SIMD3<Double>(view.act(center)), axes: simd_float3x3(view) * simd_float3x3(diagonal: half), color: color, light: light)
+        }
+        return [Float(-1), 1].flatMap { side in
+            let tap = max(sin(seconds * 1.3 + side), 0.8) * 0.02 - 0.016
+            return [shape([side * 0.13, 0.415 + tap, -0.62], [0.034, 0.045, 0.034], color),
+                    shape([side * 0.13, 0.373 + tap, -0.628], [0.030, 0.006, 0.030], Shape.color(0xE59A86))]
+        }
+    }
+
     /// The view of the own hand. The swing goes from 0 to 1.
     public static func firstPerson(_ item: Item?, color: Int, camera: Camera, swing: Float, bob: SIMD2<Float>, light: SIMD4<Float>) -> [Shape] {
         let view = simd_quatf(angle: -camera.yaw, axis: [0, 1, 0]) * simd_quatf(angle: camera.pitch, axis: [1, 0, 0])

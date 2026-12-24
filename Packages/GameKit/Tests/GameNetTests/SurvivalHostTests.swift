@@ -64,7 +64,9 @@ final class TestGame {
     mia.breakBlock(at: log)
     await game.step(6)
     #expect(mia.block(x: log.x, y: log.y, z: log.z)?.isAir == true)
-    #expect(mia.satchel.count(of: .block(.amberLog)) == 1)
+    // The block is on the ground until a player walks to it.
+    #expect(mia.satchel.count(of: .block(.amberLog)) == 0)
+    #expect(mia.entities.values.contains { $0.state.kind == .drop && $0.state.detail == Item.block(.amberLog).rawValue })
 }
 
 @Test func playerCanPlaceOnlyTheItemsInHand() async throws {
@@ -132,8 +134,11 @@ final class TestGame {
     mia.startBreak(at: chest)
     await game.step(160)
     mia.breakBlock(at: chest)
-    await game.step(120)
+    await game.step(60)
     #expect(mia.chest == nil)
+    // The player walks to the items.
+    await game.host.movePlayer(mia.number, to: SIMD3(Double(chest.x) + 0.5, Double(chest.y), Double(chest.z) + 0.5))
+    await game.step(60)
     #expect(mia.satchel.count(of: .thing(.coal)) == 9)
     #expect(mia.satchel.count(of: .block(.chest)) == 1)
 }

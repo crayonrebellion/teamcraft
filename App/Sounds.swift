@@ -15,6 +15,8 @@ final class Sounds {
     private var glimmer = 0
     private var hasChest = false
     private var hurt: Set<UInt32> = []
+    /// The wild dragons that growl now.
+    private var growls: Set<UInt32> = []
     private var known: Set<UInt32> = []
     private var wardenAction = 0
     private var hasWarden = false
@@ -102,7 +104,7 @@ final class Sounds {
     }
 
     private func updateCreatures(_ session: GameSession, _ time: Double) {
-        var warden = false, newHurt: Set<UInt32> = []
+        var warden = false, newHurt: Set<UInt32> = [], newGrowls: Set<UInt32> = []
         for (id, entity) in session.client.entities {
             let state = entity.state, place = state.position
             switch state.kind {
@@ -112,12 +114,24 @@ final class Sounds {
                     let sound: Sound = state.kind == .gloomcap ? .gloom : state.kind == .duskwing ? .flutter : .rattle
                     play(sound, session, at: place, volume: 0.6)
                 }
-            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf:
+            case .murkstalker, .gloombell, .thornback, .umbrox:
+                if state.detail & 1 != 0 { newHurt.insert(id) }
+                if Double.random(in: 0..<1) < time / 6 {
+                    let sound: Sound = state.kind == .gloombell ? .chime : state.kind == .umbrox ? .roar : .crackle
+                    play(sound, session, at: place, volume: 0.7)
+                }
+            case .breath, .lightBall:
+                if !known.contains(id) { play(state.kind == .breath ? .breath : .spore, session, at: place, volume: 0.8) }
+            case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf, .cat, .dragon, .villager:
+                if AnimalCoat(state.coat).isGrowling {
+                    newGrowls.insert(id)
+                    if !growls.contains(id) { play(.growl, session, at: place) }
+                }
                 if AnimalLook(state.detail).isHurt {
                     newHurt.insert(id)
                     if !hurt.contains(id) { play(Self.voice(state.kind), session, at: place, volume: 0.7) }
                 }
-                let isFighting = state.kind == .wolf && AnimalLook(state.detail).isFighting
+                let isFighting = [.wolf, .cat, .dragon].contains(state.kind) && AnimalLook(state.detail).isFighting
                 if Double.random(in: 0..<1) < time / (isFighting ? 1 : 22) { play(Self.voice(state.kind), session, at: place, volume: 0.5) }
             case .spore, .tideRock:
                 if !known.contains(id) { play(state.kind == .spore ? .spore : .rock, session, at: place, volume: 0.7) }
@@ -132,6 +146,7 @@ final class Sounds {
         }
         for id in newHurt.subtracting(hurt) { if let entity = session.client.entities[id] { play(.hit, session, at: entity.state.position, volume: 0.8) } }
         hurt = newHurt
+        growls = newGrowls
         known = Set(session.client.entities.keys)
         if warden, !hasWarden { play(.bell, session) }
         hasWarden = warden
@@ -165,6 +180,9 @@ final class Sounds {
         case .bird: .chirp
         case .horse: .neigh
         case .wolf: .bark
+        case .cat: .meow
+        case .dragon: .roar
+        case .villager: .hello
         default: .animal
         }
     }

@@ -76,6 +76,7 @@ public enum Sound: String, CaseIterable, Sendable {
     case pickup, eat, drink, hurt, faint, swing, hit, splash, door, click, chest, make, rune, glimmer
     case rattle, gloom, flutter, animal, spore, slam, rock, bell, well, thunder
     case bleat, moo, grunt, chirp, neigh, bark
+    case meow, growl, roar, breath, chime, crackle, hello
 
     func render() -> [Float] {
         var s = Synth(seconds: 0.35, seed: UInt64(Self.allCases.firstIndex(of: self)!) + 3)
@@ -155,6 +156,37 @@ public enum Sound: String, CaseIterable, Sendable {
                 s.tone(.square, from: 430, to: 210, start: Float(i) * 0.17, length: 0.11, volume: 0.24, decay: 2)
                 s.hiss(start: Float(i) * 0.17, length: 0.07, volume: 0.3, filter: 0.3)
             }
+        case .meow:
+            s = Synth(seconds: 0.62)
+            s.tone(.triangle, from: 560, to: 860, length: 0.22, volume: 0.2, attack: 0.03, decay: 0.2)
+            s.tone(.triangle, from: 860, to: 480, start: 0.2, length: 0.4, volume: 0.2, attack: 0.01, decay: 1.4)
+        case .growl:
+            s = Synth(seconds: 1.3)
+            for i in 0..<16 { s.tone(.square, from: 74 + Float(i % 3) * 7, to: 62, start: Float(i) * 0.075, length: 0.09, volume: 0.26, attack: 0.012, decay: 1) }
+            s.hiss(length: 1.2, volume: 0.5, filter: 0.05, attack: 0.2, decay: 1)
+        case .roar:
+            s = Synth(seconds: 1.4)
+            s.tone(.square, from: 150, to: 66, length: 1.2, volume: 0.24, attack: 0.08, decay: 1.4)
+            s.tone(.triangle, from: 226, to: 88, length: 1.1, volume: 0.24, attack: 0.08, decay: 1.6)
+            s.hiss(length: 1.2, volume: 0.7, filter: 0.10, end: 0.04, attack: 0.08, decay: 1.6)
+        case .breath:
+            s = Synth(seconds: 1.1)
+            s.hiss(length: 1.05, volume: 1.3, filter: 0.05, end: 0.14, attack: 0.12, decay: 1.8)
+            s.tone(.sine, from: 90, to: 60, length: 0.9, volume: 0.3, attack: 0.1, decay: 2)
+        case .chime:
+            s = Synth(seconds: 1.5)
+            for (i, note) in [Float(466), 622, 554].enumerated() { s.tone(.sine, from: note, to: note * 0.98, start: Float(i) * 0.18, length: 0.9, volume: 0.14, attack: 0.03, decay: 3) }
+            s.echo(0.21, 0.3)
+        case .crackle:
+            s = Synth(seconds: 0.7)
+            for i in 0..<9 {
+                s.hiss(start: Float(i) * 0.065, length: 0.045, volume: 0.45, filter: 0.25)
+                s.tone(.triangle, from: 190 - Float(i % 4) * 26, to: 90, start: Float(i) * 0.065, length: 0.05, volume: 0.2)
+            }
+        case .hello:
+            s = Synth(seconds: 0.6)
+            s.tone(.triangle, from: 176, to: 226, length: 0.2, volume: 0.26, attack: 0.03, decay: 0.6)
+            s.tone(.triangle, from: 232, to: 168, start: 0.24, length: 0.3, volume: 0.26, attack: 0.03, decay: 1)
         case .spore: s.tone(.sine, from: 700, to: 260, length: 0.25, volume: 0.25)
         case .slam:
             s = Synth(seconds: 1.1)
@@ -179,13 +211,31 @@ public enum Sound: String, CaseIterable, Sendable {
         return s.samples
     }
 
+    /// Calm rain: a deep, soft noise that slowly becomes stronger and weaker, with some quiet low drops.
     static func rain() -> [Float] {
-        var s = Synth(seconds: 5, seed: 99)
-        s.hiss(length: 5, volume: 0.35, filter: 0.35, attack: 0.001, decay: 0)
-        for i in 0..<240 { s.tone(.sine, from: 1300 + Float(i * 53 % 1700), to: 700, start: Float(i) * 0.0205, length: 0.02, volume: 0.035) }
-        s.closeLoop(0.5)
+        let seconds: Float = 14, blend: Float = 2
+        var s = Synth(seconds: seconds, seed: 99)
+        // Three equal filters remove the high part of the noise, which is not pleasant.
+        var first: Float = 0, second: Float = 0, third: Float = 0, deep: Float = 0
+        for i in s.samples.indices {
+            let time = Float(i) / rate, part = time / (seconds - blend) * 2 * .pi
+            first += (s.noise() - first) * 0.075
+            second += (first - second) * 0.075
+            third += (second - third) * 0.075
+            deep += (third - deep) * 0.012
+            // The waves fit in the loop two and three times, so the end agrees with the start.
+            let swell = 1 + 0.16 * sinf(part * 2) + 0.10 * sinf(part * 3 + 1)
+            s.samples[i] = (third * 1.5 + deep * 1.4) * swell
+        }
+        for i in 0..<70 {
+            let pitch = 190 + Float(i * 53 % 170), start = Float(i) * 0.19 + Float(i * 31 % 17) * 0.008
+            s.tone(.sine, from: pitch * 1.25, to: pitch, start: start, length: 0.09, volume: 0.016 + Float(i * 7 % 5) * 0.003, attack: 0.012, decay: 5)
+        }
+        s.closeLoop(blend)
         return s.samples
     }
+
+    private static var rate: Float { Synth.rate }
 }
 
 /// The music is new for each piece. The number selects the melody.

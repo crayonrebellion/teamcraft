@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 7
+    public static let version: UInt16 = 8
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -47,9 +47,15 @@ public struct PlayerPose: Sendable, Equatable {
 }
 
 /// One place in the satchel of the player or in the open chest.
-public struct ItemPlace: Sendable, Equatable {
+public struct ItemPlace: Sendable, Hashable {
     public var isInChest: Bool
     public var slot: UInt8
+
+    /// The place for one part of the armor. Its number comes after the places of the satchel.
+    public static func armor(_ part: ArmorInfo.Part) -> ItemPlace { ItemPlace(slot: Satchel.playerCount + part.rawValue) }
+
+    /// The part of the armor that belongs here, or nil for a usual place.
+    public var armorPart: ArmorInfo.Part? { isInChest ? nil : ArmorInfo.Part(rawValue: Int(slot) - Satchel.playerCount) }
 
     public init(isInChest: Bool = false, slot: Int) {
         self.isInChest = isInChest
@@ -65,6 +71,12 @@ public enum EntityKind: UInt8, Sendable, CaseIterable {
     /// The high eight bits of the detail show the strength of the Tide Warden. The bits 1 and 2 show its action.
     case tideling, tideWarden, tideRock
     case sheep, cow, pig, bird, horse, wolf
+    case cat, dragon, villager
+    case murkstalker, gloombell, thornback, umbrox
+    /// The breath of a dragon. The detail is the number of its power.
+    case breath
+    /// A ball of light from a gloombell.
+    case lightBall
 }
 
 /// The visible data of one moving object.
@@ -77,6 +89,8 @@ public struct EntityState: Sendable, Equatable {
     public var yaw: Float
     /// The health and the condition of a living object.
     public var condition: UInt16 = 0
+    /// The coat and the armor of an animal.
+    public var coat: UInt16 = 0
 }
 
 public enum ClientMessage: Sendable, Equatable {
@@ -115,6 +129,12 @@ public enum ClientMessage: Sendable, Equatable {
     case dismount
     /// The item that the player selected in a creative world.
     case hold(Item?)
+    /// Gives items to a villager, and gets the items of the offer.
+    case trade(villager: UInt32, offer: UInt8)
+    /// The dragon below the player uses its power in the direction of the view.
+    case breathe
+    /// Puts the cat from the head on the ground.
+    case putDownCat
 }
 
 public enum HostMessage: Sendable, Equatable {
@@ -147,6 +167,14 @@ public enum HostMessage: Sendable, Equatable {
     case held([UInt16: Item])
     /// The players who ride, with the numbers of their horses.
     case riders([UInt16: UInt32])
+    /// The armor of the player who gets the message.
+    case armor(Satchel)
+    /// The armor that all players wear, in the order of the parts.
+    case worn([UInt16: [Item?]])
+    /// The players with a cat on the head, with the numbers of the cats.
+    case heads([UInt16: UInt32])
+    /// Tame birds hold the player, so the player falls slowly.
+    case softFall(Bool)
 }
 
 extension ByteWriter {
@@ -166,6 +194,7 @@ extension ByteWriter {
         write(value.kind.rawValue)
         write(value.detail)
         write(value.condition)
+        write(value.coat)
         write(value.position.x)
         write(value.position.y)
         write(value.position.z)
@@ -184,7 +213,27 @@ extension ByteWriter {
     }
 }
 
+extension ByteWriter {
+    /// Writes the number of an animal for each player.
+    mutating func write(_ numbers: [UInt16: UInt32]) {
+        write(UInt8(numbers.count))
+        for (player, animal) in numbers {
+            write(player)
+            write(animal)
+        }
+    }
+}
+
 extension ByteReader {
+    mutating func readNumbers() throws -> [UInt16: UInt32] {
+        var result: [UInt16: UInt32] = [:]
+        for _ in 0..<(try read(UInt8.self)) {
+            let player = try read(UInt16.self)
+            result[player] = try read()
+        }
+        return result
+    }
+
     mutating func readBlockPosition() throws -> BlockPosition { .init(x: try read(), y: try read(), z: try read()) }
     mutating func readColumnPosition() throws -> ColumnPosition { .init(x: try read(), z: try read()) }
 
@@ -198,9 +247,9 @@ extension ByteReader {
     }
 
     mutating func readEntity() throws -> EntityState {
-        let id = try read(UInt32.self), number = try read(UInt8.self), detail = try read(UInt16.self), condition = try read(UInt16.self)
+        let id = try read(UInt32.self), number = try read(UInt8.self), detail = try read(UInt16.self), condition = try read(UInt16.self), coat = try read(UInt16.self)
         guard let kind = EntityKind(rawValue: number) else { throw DataError.incorrect("object") }
-        return EntityState(id: id, kind: kind, detail: detail, position: try readPosition(), yaw: try readFloat(), condition: condition)
+        return EntityState(id: id, kind: kind, detail: detail, position: try readPosition(), yaw: try readFloat(), condition: condition, coat: coat)
     }
 
     mutating func readPose() throws -> PlayerPose {
@@ -293,6 +342,12 @@ extension ClientMessage {
         case .hold(let item):
             w.write(UInt8(25))
             w.write(item?.rawValue ?? 0)
+        case .trade(let villager, let offer):
+            w.write(UInt8(26))
+            w.write(villager)
+            w.write(offer)
+        case .breathe: w.write(UInt8(27))
+        case .putDownCat: w.write(UInt8(28))
         }
         return w.bytes
     }
@@ -333,6 +388,9 @@ extension ClientMessage {
         case 23: self = .changeBreed(try r.read())
         case 24: self = .dismount
         case 25: self = .hold(Item(rawValue: try r.read()))
+        case 26: self = .trade(villager: try r.read(), offer: try r.read())
+        case 27: self = .breathe
+        case 28: self = .putDownCat
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }
@@ -432,11 +490,23 @@ extension HostMessage {
             }
         case .riders(let riders):
             w.write(UInt8(22))
-            w.write(UInt8(riders.count))
-            for (player, horse) in riders {
+            w.write(riders)
+        case .armor(let armor):
+            w.write(UInt8(23))
+            armor.write(to: &w)
+        case .worn(let worn):
+            w.write(UInt8(24))
+            w.write(UInt8(worn.count))
+            for (player, items) in worn {
                 w.write(player)
-                w.write(horse)
+                for part in 0..<Satchel.armorCount { w.write(items[part]?.rawValue ?? 0) }
             }
+        case .softFall(let isOn):
+            w.write(UInt8(26))
+            w.write(isOn)
+        case .heads(let heads):
+            w.write(UInt8(25))
+            w.write(heads)
         }
         return w.bytes
     }
@@ -492,13 +562,17 @@ extension HostMessage {
                 items[player] = item
             }
             self = .held(items)
-        case 22:
-            var riders: [UInt16: UInt32] = [:]
+        case 22: self = .riders(try r.readNumbers())
+        case 23: self = .armor(try Satchel(from: &r, count: Satchel.armorCount))
+        case 24:
+            var worn: [UInt16: [Item?]] = [:]
             for _ in 0..<(try r.read(UInt8.self)) {
                 let player = try r.read(UInt16.self)
-                riders[player] = try r.read()
+                worn[player] = try (0..<Satchel.armorCount).map { _ in Item(rawValue: try r.read()) }
             }
-            self = .riders(riders)
+            self = .worn(worn)
+        case 25: self = .heads(try r.readNumbers())
+        case 26: self = .softFall(try r.readBool())
         default: throw DataError.incorrect("message type")
         }
         guard r.isAtEnd else { throw DataError.incorrect("message size") }

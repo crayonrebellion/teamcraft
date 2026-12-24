@@ -6,7 +6,7 @@ import SwiftUI
 /// A self-test that runs only with special launch arguments. It uses a temporary world.
 ///   --demo-host <folder> --port <number>
 ///   --demo-join <folder> --port <number>
-/// The host can also have "--mode survival", "--tour yes", "--friends yes", or "--hunt yes".
+/// The host can also have "--mode survival", "--tour yes", "--friends yes", "--hunt yes", or "--plan yes".
 enum Demo {
     private static func value(_ name: String) -> String? {
         let arguments = CommandLine.arguments
@@ -49,13 +49,14 @@ enum Demo {
                 return quit()
             }
             report.append("window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)")
-            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil {
+            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil, value("--plan") == nil {
                 let gifts: [(Item, UInt16)] = [(.thing(.copperPick), 1), (.block(.lantern), 6), (.thing(.berries), 9), (.block(.amberPlanks), 32),
                                                (.thing(.cord), 4), (.thing(.stick), 12), (.thing(.copperBar), 7), (.thing(.starglass), 3)]
                 for (item, count) in gifts { await host.give(ItemStack(item, count), to: session.client.number) }
                 await host.edit(Block(.workbench), at: BlockPosition(
                     x: Int32(session.body.position.x.rounded(.down)) + 3, y: Int32(session.body.position.y), z: Int32(session.body.position.z.rounded(.down))))
             }
+            if value("--plan") != nil { return await plan(session, folder, report) }
             if value("--hunt") != nil { return await hunt(session, folder, report) }
             if value("--friends") != nil { return await friends(session, folder, report) }
             if value("--tour") != nil { return await tour(session, model, folder, report) }
@@ -376,7 +377,7 @@ enum Demo {
         await wait(0.5)
         report.append("the player left the horse: \(session.client.horse == nil)")
 
-        // A tame horse follows its owner. A hit makes it stay, and it does not get damage.
+        // A tame horse follows its owner. A hit from a player makes it stay, and it does not get damage.
         await host.movePlayer(number, to: square + [0, 0, -9])
         await wait(3)
         if let place = session.client.entities[horse]?.state.position { report.append("the horse followed to a distance of \(distance(place, session.body.position))") }
@@ -530,6 +531,264 @@ enum Demo {
         report.append("frames each second \(session.framesPerSecond), frame time \(session.averageFrameTime * 1000) ms")
         report.append("chat \(session.client.chat.map(\.text))")
         try? report.joined(separator: "\n").write(to: folder.appending(path: "friends.txt"), atomically: true, encoding: .utf8)
+        quit()
+    }
+
+    /// One player tests the parts of version 1.3 with the same keys and buttons as a real player.
+    private static func plan(_ session: GameSession, _ folder: URL, _ first: [String]) async {
+        var report = first
+        guard let host = session.hosting?.host, let seed = session.client.seed else { return }
+        let number = session.client.number, shift: UInt16 = 56, forward: UInt16 = 13, qKey: UInt16 = 12
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func picture(_ name: String) { do { try session.savePicture(to: folder.appending(path: "plan-\(name).png")) } catch { report.append("picture problem \(error)") } }
+        func panel(_ name: String) { do { try savePicture(of: GameOverlay(session: session, leave: {}), to: folder.appending(path: "plan-\(name).png")) } catch { report.append("panel problem \(error)") } }
+        func hold(_ thing: Thing, _ count: UInt16 = 1) async {
+            if !session.bar.contains(where: { $0?.item == .thing(thing) }) { await host.give(ItemStack(.thing(thing), count), to: number) }
+            for _ in 0..<20 where !session.satchel.slots.contains(where: { $0?.item == .thing(thing) }) { await wait(0.05) }
+            guard let slot = session.satchel.slots.firstIndex(where: { $0?.item == .thing(thing) }) else { return report.append("no \(thing)") }
+            if slot >= Satchel.barCount { session.client.moveItem(from: ItemPlace(slot: slot), to: ItemPlace(slot: 0), count: session.satchel.slots[slot]!.count) }
+            session.selectedSlot = slot < Satchel.barCount ? slot : 0
+            await wait(0.2)
+        }
+        func look(at place: SIMD3<Double>) {
+            let offset = place - session.body.eye, flat = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+            (session.yaw, session.pitch) = (Float(atan2(offset.x, -offset.z)), Float(atan2(offset.y, flat)))
+        }
+        func click(_ id: UInt32, _ button: Int, height: Double = 0.65) async {
+            guard let entity = session.client.entities[id] else { return report.append("the animal \(id) is not there") }
+            look(at: entity.pose(at: session.now).position + [0, height, 0])
+            await wait(0.08)
+            session.buttonDown(button)
+            await wait(0.12)
+            session.buttonUp(button)
+            await wait(0.4)
+        }
+        func press(_ key: UInt16) async {
+            session.keyDown(key)
+            await wait(0.08)
+            session.keyUp(key)
+            await wait(0.35)
+        }
+        func look(_ id: UInt32) -> AnimalLook { AnimalLook(session.client.entities[id]?.state.detail ?? 0) }
+        func position(_ id: UInt32) -> SIMD3<Double> { session.client.entities[id]?.state.position ?? .zero }
+        func far(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { ((a - b) * (a - b)).sum().squareRoot() }
+        /// Feeds a wild animal until it is tame.
+        func tame(_ kind: AnimalKind, _ place: SIMD3<Double>, breed: UInt8, height: Double = 0.65) async -> UInt32 {
+            let id = await host.addAnimal(kind, at: place, breed: breed)
+            for _ in 0..<20 where session.client.entities[id] == nil { await wait(0.1) }
+            for _ in 0..<5 where !look(id).isTame { await click(id, 1, height: height) }
+            report.append("\(kind) is tame: \(look(id).isTame)")
+            return id
+        }
+
+        await host.setPeaceful(true)
+        await host.setTime(0.4)
+        let start = session.body.position
+        guard let village = TerrainGenerator(seed: seed).nearestVillage(x: Int32(start.x), z: Int32(start.z)) else { return report.append("no village") }
+        let square = SIMD3(Double(village.center.x) + 0.5, Double(village.center.y) + 0.1, Double(village.center.z) + 3.5)
+        await host.movePlayer(number, to: square)
+        await wait(0.6)
+        for _ in 0..<150 where session.readyPart < 1 { await wait(0.1) }
+        await wait(0.6)
+
+        // The people of the village.
+        let people = session.client.entities.filter { $0.value.state.kind == .villager }, cats = session.client.entities.count { $0.value.state.kind == .cat }
+        report.append("villagers near the player \(people.map { Job(rawValue: AnimalLook($0.value.state.detail).breed)?.name ?? "-" }.sorted()), cats \(cats)")
+        let smith = await host.addAnimal(.villager, at: square + [0, 0, -2.5], breed: Job.smith.rawValue)
+        await host.give(ItemStack(.thing(.coal), 25), to: number)
+        await wait(0.5)
+        look(at: position(smith) + [0, 1, 0])
+        await wait(0.2)
+        picture("villager")
+        await click(smith, 1, height: 1.2)
+        report.append("a right-click opens the trade panel: \(session.panel == .trade)")
+        if let offer = Trade.offers(of: .smith).first { session.client.trade(with: smith, offer) }
+        await wait(0.4)
+        report.append("copper bars after one trade \(session.satchel.count(of: .thing(.copperBar))), coal \(session.satchel.count(of: .thing(.coal)))")
+        panel("trade")
+        session.closePanel()
+
+        // A block falls on the ground, and Q throws an item.
+        let field = square + [0, 0, -9]
+        for x in Int32(-9)...9 { for z in Int32(-9)...9 { for y in Int32(0)...6 {
+            await host.edit(y == 0 ? Block(.turf) : .air, at: BlockPosition(x: Int32(field.x.rounded(.down)) + x, y: Int32(field.y) - 1 + y, z: Int32(field.z.rounded(.down)) + z))
+        } } }
+        await host.movePlayer(number, to: field)
+        await wait(0.5)
+        await hold(.stick, 3)
+        (session.yaw, session.pitch) = (0, 0)
+        await wait(0.1)
+        await press(qKey)
+        await wait(0.8)
+        let thrown = session.client.entities.values.filter { $0.state.kind == .drop && $0.state.detail == Item.thing(.stick).rawValue }.map { far($0.state.position, session.body.position) }
+        report.append("Q throws the stick \(thrown.map { ($0 * 10).rounded() / 10 }) blocks")
+        let hive = BlockPosition(x: Int32(field.x.rounded(.down)) + 1, y: Int32(field.y) + 1, z: Int32(field.z.rounded(.down)) - 2)
+        await host.edit(Block(.beeHive), at: hive)
+        await wait(0.4)
+        look(at: SIMD3(Double(hive.x) + 0.5, Double(hive.y) + 0.5, Double(hive.z) + 0.5))
+        await wait(0.1)
+        picture("hive")
+        session.buttonDown(1)
+        await wait(0.12)
+        session.buttonUp(1)
+        await wait(0.4)
+        report.append("the hive is empty after the right-click: \(session.client.block(x: hive.x, y: hive.y, z: hive.z)?.kind == .emptyHive)")
+        await host.edit(.air, at: hive)
+
+        // The drag with a mouse in the real panel, and the armor.
+        for thing in [Thing.ironHelmet, .ironVest, .starglassLegGuards, .copperBoots] { await host.give(ItemStack(.thing(thing)), to: number) }
+        await wait(0.3)
+        session.panel = .satchel
+        await wait(0.4)
+        do {
+            let view = NSHostingView(rootView: SatchelPanel(session: session).padding(60).preferredColorScheme(.dark))
+            view.frame = CGRect(origin: .zero, size: view.fittingSize)
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            window.orderFront(nil)
+            await wait(0.4)
+            func send(_ kind: NSEvent.EventType, _ x: Double, _ y: Double) {
+                if let event = NSEvent.mouseEvent(with: kind, location: NSPoint(x: x, y: view.bounds.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(event) }
+            }
+            // The bar is at this height, and the last place of the bar is empty.
+            let from = session.satchel.slots.firstIndex { $0?.item == .thing(.coal) } ?? 0, y = 338.0
+            let x = 109 + 54 * Double(from), goal = 109 + 54 * 7.0
+            send(.leftMouseDown, x, y)
+            await wait(0.05)
+            for step in 1...6 {
+                send(.leftMouseDragged, x + (goal - x) * Double(step) / 6, y - 6 * Double(step % 2))
+                await wait(0.05)
+            }
+            await wait(0.1)
+            if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "plan-drag.png"))
+            }
+            send(.leftMouseUp, goal, y)
+            await wait(0.4)
+            report.append("the drag moved the coal from place \(from) to place \(session.satchel.slots.firstIndex { $0?.item == .thing(.coal) } ?? -1)")
+            window.close()
+        }
+        for (thing, part) in [(Thing.ironHelmet, ArmorInfo.Part.helmet), (.ironVest, .vest), (.starglassLegGuards, .legGuards), (.copperBoots, .boots)] {
+            if let slot = session.satchel.slots.firstIndex(where: { $0?.item == .thing(thing) }) { session.client.moveItem(from: ItemPlace(slot: slot), to: .armor(part), count: 1) }
+        }
+        await wait(0.4)
+        report.append("the armor stops \(Int(session.armor.protection * 100)) percent")
+        panel("armor")
+        session.closePanel()
+
+        // The cat on the head.
+        await hold(.glimmerfin, 20)
+        let cat = await tame(.cat, field + [0.4, 0, -2], breed: 4, height: 0.3)
+        await click(cat, 0, height: 0.3)
+        report.append("a hit puts the cat on the head: \(session.client.heads[number] == cat)")
+        await wait(0.3)
+        picture("cat-on-head")
+
+        // The dragon.
+        let dragon = await tame(.dragon, field + [0, 0, -3.4], breed: 0, height: 1)
+        await host.setWolf(dragon, .fire, .loyal)
+        await wait(0.3)
+        look(at: position(dragon) + [0, 1, 0])
+        await wait(0.2)
+        picture("dragon")
+        panel("dragon-label")
+        for _ in 0..<3 where session.client.horse == nil { await click(dragon, 1, height: 1) }
+        report.append("the player rides the dragon: \(session.client.ridesDragon), the cat is on the head: \(session.client.heads[number] == cat)")
+        (session.yaw, session.pitch) = (0, 0.7)
+        let low = session.body.position
+        session.keyDown(forward)
+        await wait(1.3)
+        session.keyUp(forward)
+        report.append("the flight went up \(session.body.position.y - low.y) and ahead \(low.z - session.body.position.z)")
+        session.pitch = -0.35
+        await wait(0.3)
+        picture("flight")
+        panel("flight-bar")
+        // The fire goes to a small house of wood.
+        await host.movePlayer(number, to: field + [0, 0, 7])
+        await wait(0.4)
+        let house = BlockPosition(x: Int32(field.x.rounded(.down)), y: Int32(field.y), z: Int32(field.z.rounded(.down)) - 3)
+        for x in Int32(-2)...2 { for y in Int32(0)...2 { await host.edit(Block(x == 2 ? .stoneBrick : .amberPlanks), at: house + [x, y, 0]) } }
+        await wait(0.4)
+        look(at: SIMD3(Double(house.x) + 0.5, Double(house.y) + 1.2, Double(house.z)))
+        await wait(0.1)
+        session.buttonDown(0)
+        await wait(0.28)
+        picture("fire")
+        session.buttonUp(0)
+        await wait(1.2)
+        picture("after-fire")
+        let left = (Int32(-2)...2).flatMap { x in (Int32(0)...2).compactMap { y in session.client.block(x: house.x + x, y: house.y + y, z: house.z)?.kind } }
+        report.append("after the fire: \(left.count { $0 == .amberPlanks }) of 12 planks, \(left.count { $0 == .stoneBrick }) of 3 stone bricks")
+        await press(shift)
+        report.append("the first Shift leaves the dragon: \(session.client.horse == nil), the cat stays: \(session.client.heads[number] == cat)")
+        await press(shift)
+        report.append("the next Shift puts the cat down: \(session.client.heads[number] == nil)")
+
+        // The dragon catches the player.
+        let health = session.vitals.health
+        await host.movePlayer(number, to: field + [0, 26, 0])
+        for _ in 0..<50 where !session.client.ridesDragon { await wait(0.1) }
+        report.append("the dragon catches the player: \(session.client.ridesDragon), health \(health) and \(session.vitals.health)")
+        await host.movePlayer(number, to: field)
+        await wait(0.3)
+        await press(shift)
+        for id in [dragon, cat] { if !look(id).isSitting { await host.stay(id, number) } }
+
+        // The bird makes a fall slow.
+        await hold(.grainSeed, 9)
+        _ = await tame(.bird, field + [0.3, 0, -2], breed: 1)
+        await host.movePlayer(number, to: field + [0, 18, 0])
+        let begin = CACurrentMediaTime(), before = session.vitals.health
+        await wait(1.8)
+        look(at: session.body.eye + [0.3, 1, -1])
+        picture("bird-fall")
+        for _ in 0..<80 where !session.body.isOnGround { await wait(0.1) }
+        await wait(0.3)
+        report.append("a fall of 18 blocks with a bird took \(((CACurrentMediaTime() - begin) * 10).rounded() / 10) s, health \(before) and \(session.vitals.health)")
+
+        // Seven wolves follow the player, and then the player stops.
+        var wolves: [UInt32] = []
+        for index in 0..<7 {
+            let wolf = await host.addAnimal(.wolf, at: field + [-3, 0, 5], breed: UInt8(index))
+            await host.setWolf(wolf, WolfPower.allCases[index], .loyal)
+            await host.setOwner(wolf, number)
+            wolves.append(wolf)
+        }
+        await host.movePlayer(number, to: field + [0, 0, 6])
+        (session.yaw, session.pitch) = (0, 0)
+        session.keyDown(forward)
+        await wait(1.4)
+        session.keyUp(forward)
+        await wait(3)
+        var least = 99.0
+        for a in wolves { for b in wolves where a < b { least = min(least, far(position(a), position(b))) } }
+        report.append("the smallest distance between seven wolves \((least * 100).rounded() / 100)")
+        session.pitch = -0.75
+        await wait(0.1)
+        picture("wolves")
+        let center = session.body.position
+        await host.movePlayer(number, to: center + [0, 0, 5.5])
+        await wait(0.15)
+        look(at: center + [0, 0.4, 0])
+        picture("wolves-side")
+
+        // The monsters of the night.
+        await host.setTime(0.97)
+        await host.setPeaceful(false)
+        for wolf in wolves { await host.stay(wolf, number) }
+        await host.movePlayer(number, to: field + [0, 0, 7])
+        for (kind, x, z) in [(CreatureKind.murkstalker, -3.5, -1.0), (.gloombell, -1.0, -1.0), (.thornback, 1.8, 0.0), (.umbrox, 4.5, -3.0)] { await host.spawn(kind, at: field + [x, 0.1, z]) }
+        await wait(0.6)
+        look(at: field + [0, 1, -1])
+        await wait(0.1)
+        picture("night")
+        report.append("frames each second \(session.framesPerSecond), frame time \(session.averageFrameTime * 1000) ms")
+        report.append("chat \(session.client.chat.map(\.text))")
+        try? report.joined(separator: "\n").write(to: folder.appending(path: "plan.txt"), atomically: true, encoding: .utf8)
         quit()
     }
 

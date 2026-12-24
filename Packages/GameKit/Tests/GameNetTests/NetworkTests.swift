@@ -41,6 +41,10 @@ private func join(_ host: GameHost, _ name: String, code: String = "", view: UIn
         .playerJoined(2, name: "Leo", color: 3, pose: pose), .playerLeft(2), .playersMoved([1: pose, 2: pose]),
         .placePlayer(pose), .chat(player: 0, "Hi"), .time(0.25),
     ]
+    for message in [HostMessage.softFall(true), .heads([1: 7]), .worn([2: [nil, .thing(.ironVest), nil, .thing(.copperBoots)]])] {
+        #expect(try HostMessage(encoded: message.encoded) == message)
+    }
+    for message in [ClientMessage.trade(villager: 9, offer: 3), .breathe, .putDownCat] { #expect(try ClientMessage(encoded: message.encoded) == message) }
     for message in host { #expect(try HostMessage(encoded: message.encoded) == message) }
 }
 

@@ -4,12 +4,22 @@ import simd
 
 /// The sheep, the cow, the pig, the bird, the horse, and the wolf. All of them are made from boxes.
 extension AnimalFigures {
-    /// The height of the seat on a horse. The feet of the rider figure are at this height.
-    public static let seatHeight = 0.86
+    /// The height of the seat on a horse or a dragon. The feet of the rider figure are at this height.
+    public static func seatHeight(of kind: AnimalKind) -> Double { kind == .dragon ? 1.0 : 0.86 }
 
-    public static func shapes(_ kind: AnimalKind, look: AnimalLook, condition: Condition = Condition(), position: SIMD3<Double>, yaw: Float, seconds: Float,
+    public static func shapes(_ kind: AnimalKind, look: AnimalLook, coat: AnimalCoat = AnimalCoat(), condition: Condition = Condition(), position: SIMD3<Double>, yaw: Float, seconds: Float,
                               speed: Float, light: SIMD4<Float>) -> [Shape] {
-        var shapes = body(kind, look: look, position: position, yaw: yaw, seconds: seconds, speed: speed, light: light)
+        var look = look
+        if look.isFallen { (look.isSitting, look.isFlying, look.isFighting, look.isHappy) = (false, false, false, false) }
+        let seconds = look.isFallen ? 0 : seconds, speed = look.isFallen ? 0 : speed
+        var shapes = body(kind, look: look, coat: coat, position: position, yaw: yaw, seconds: seconds, speed: speed, light: light)
+        if let mate = coat.mate, mate != look.breed {
+            var other = look
+            other.breed = mate
+            shapes = mixed(shapes, body(kind, look: other, coat: coat, position: position, yaw: yaw, seconds: seconds, speed: speed, light: light), coat.pattern)
+        }
+        if coat.armor > 0 { shapes += armor(kind, look, coat.armor, position: position, yaw: yaw, light: light) }
+        if look.isFallen { return lying(shapes, position: position, yaw: yaw, height: height(of: kind), light: light) }
         if look.isHurt {
             // An animal is red for a moment after a hit.
             for index in shapes.indices {
@@ -28,12 +38,14 @@ extension AnimalFigures {
         case .puddleHen: 0.6
         case .shellTortoise, .pig: 0.85
         case .sheep, .woolback, .wolf: 1.05
+        case .cat: 0.6
+        case .dragon, .villager: 1.8
         case .cow: 1.4
         case .horse: 1.7
         }
     }
 
-    private static func body(_ kind: AnimalKind, look: AnimalLook, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
+    private static func body(_ kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
                              light: SIMD4<Float>) -> [Shape] {
         switch kind {
         case .woolback:
@@ -53,20 +65,23 @@ extension AnimalFigures {
         case .pig: height = pig(&figure, look, seconds, speed)
         case .bird: height = bird(&figure, look, seconds, speed)
         case .horse: height = horse(&figure, look, seconds, speed)
+        case .cat: height = cat(&figure, look, seconds, speed)
+        case .dragon: height = dragon(&figure, look, coat, seconds, speed)
+        case .villager: height = villager(&figure, look, coat, seconds, speed)
         default: height = wolf(&figure, look, seconds, speed)
         }
         if look.isHappy { addHappySparks(&figure, height: height, seconds: seconds) }
         return scaled(figure, isYoung: look.isYoung)
     }
 
-    private static let dark = Shape.color(0x1C1E24)
+    static let dark = Shape.color(0x1C1E24)
 
     private static func pick(_ colors: [UInt32], _ look: AnimalLook) -> SIMD3<Float> { Shape.color(colors[Int(look.breed) % colors.count]) }
 
-    private static func ownerColor(_ look: AnimalLook) -> SIMD3<Float> { Shape.color(Explorer.colors[Int(look.ownerColor) % Explorer.colors.count]) }
+    static func ownerColor(_ look: AnimalLook) -> SIMD3<Float> { Shape.color(Explorer.colors[Int(look.ownerColor) % Explorer.colors.count]) }
 
     /// Four legs that swing from the hip. The foot is a separate box.
-    private static func legs(_ figure: inout ShapeBuilder, x: Float, front: Float, back: Float, hip: Float, half: Float, color: SIMD3<Float>,
+    static func legs(_ figure: inout ShapeBuilder, x: Float, front: Float, back: Float, hip: Float, half: Float, color: SIMD3<Float>,
                              foot: SIMD3<Float>, footHeight: Float, seconds: Float, speed: Float, pace: Float) {
         let step = min(speed / 2, 1) * 0.55, phase = seconds * (pace + min(speed, 12) * 0.7)
         for index in 0..<4 {

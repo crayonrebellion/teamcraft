@@ -4,6 +4,8 @@ public struct Satchel: Sendable, Equatable {
     public static let barCount = 8
     public static let playerCount = 32
     public static let chestCount = 24
+    /// The places for the four parts of the armor. In a message, their numbers come after the places of the player.
+    public static let armorCount = 4
 
     public private(set) var slots: [ItemStack?]
 
@@ -109,6 +111,27 @@ public struct Satchel: Sendable, Equatable {
         return false
     }
 
+    /// Uses a piece of armor one time. Returns true when the piece breaks.
+    public mutating func useArmor(at slot: Int) -> Bool {
+        guard slots.indices.contains(slot), let stack = slots[slot], stack.item.armor != nil else { return false }
+        guard stack.wear + 1 < stack.durability else {
+            slots[slot] = nil
+            return true
+        }
+        slots[slot]!.wear += 1
+        return false
+    }
+
+    /// The part of the damage that the armor in these places stops, from 0 to less than 1.
+    public var protection: Float { slots.reduce(0) { $0 + ($1?.item.armor?.protection ?? 0) } }
+
+    /// Puts an item in one place, and gives the item that was there.
+    public mutating func exchange(_ stack: ItemStack?, at slot: Int) -> ItemStack? {
+        guard slots.indices.contains(slot) else { return stack }
+        defer { slots[slot] = stack }
+        return slots[slot]
+    }
+
     /// Puts a rune on a tool. The tool does not change if the items for the price are missing.
     public mutating func engrave(slot: Int, rune: Rune) -> Int? {
         guard slots.indices.contains(slot), var stack = slots[slot] else { return nil }
@@ -159,7 +182,7 @@ public struct Satchel: Sendable, Equatable {
                     guard let rune = Rune(rawValue: mark & 15), stack.setRune(rune, level: mark >> 4) else { throw DataError.incorrect("rune") }
                 }
             }
-            guard wear < stack.tool?.durability ?? 1 else { throw DataError.incorrect("item") }
+            guard wear < stack.durability else { throw DataError.incorrect("item") }
             stack.wear = wear
             slots.append(stack)
         }

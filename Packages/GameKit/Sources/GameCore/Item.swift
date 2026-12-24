@@ -15,6 +15,42 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case mendingDraught, swiftDraught, leapDraught, nightDraught, shellDraught, tideDraught
     case apple, bone, milk
     case rawMeat, roastMeat, rawPoultry, roastPoultry
+    case honeycomb
+    // The order of the four parts is the same for each metal.
+    case copperHelmet, copperVest, copperLegGuards, copperBoots
+    case ironHelmet, ironVest, ironLegGuards, ironBoots
+    case starglassHelmet, starglassVest, starglassLegGuards, starglassBoots
+    case copperPetArmor, ironPetArmor, starglassPetArmor
+}
+
+/// One part of the armor of a player. The level is 1 (copper), 2 (iron), or 3 (starglass).
+public struct ArmorInfo: Sendable, Equatable {
+    public enum Part: Int, CaseIterable, Sendable { case helmet, vest, legGuards, boots }
+
+    public let part: Part
+    public let tier: UInt8
+
+    /// The part of the damage that this piece stops. A full set stops the sum of its four pieces.
+    public var protection: Float { [0.3, 0.5, 0.7][Int(tier) - 1] * [0.2, 0.4, 0.25, 0.15][part.rawValue] }
+    /// The number of hits that the piece can take.
+    public var durability: UInt16 { [120, 240, 600][Int(tier) - 1] }
+}
+
+/// Armor makes a pet stronger in two ways.
+public enum PetArmor {
+    /// The part of the damage that the pet still gets. Level 0 is a pet without armor.
+    public static func damagePart(level: UInt8) -> Float { [1, 0.7, 0.5, 0.35][Int(min(level, 3))] }
+    /// The bite of the pet becomes this number of times stronger.
+    public static func strength(level: UInt8) -> Float { [1, 1.3, 1.6, 2][Int(min(level, 3))] }
+
+    public static func item(level: UInt8) -> Item? {
+        switch level {
+        case 1: .thing(.copperPetArmor)
+        case 2: .thing(.ironPetArmor)
+        case 3: .thing(.starglassPetArmor)
+        default: nil
+        }
+    }
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -65,7 +101,24 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
 
     public var block: BlockKind? { rawValue < Self.firstThing ? BlockKind(rawValue: rawValue) : nil }
     public var thing: Thing? { rawValue < Self.firstThing ? nil : Thing(rawValue: rawValue - Self.firstThing) }
-    public var largestCount: UInt16 { tool == nil && thing != .fishingRod ? 50 : 1 }
+    public var largestCount: UInt16 { tool == nil && armor == nil && petArmor == nil && thing != .fishingRod ? 50 : 1 }
+
+    /// The use of the item as armor for a player, or nil.
+    public var armor: ArmorInfo? {
+        guard let thing, thing.rawValue >= Thing.copperHelmet.rawValue, thing.rawValue <= Thing.starglassBoots.rawValue else { return nil }
+        let offset = Int(thing.rawValue - Thing.copperHelmet.rawValue)
+        return ArmorInfo(part: ArmorInfo.Part(rawValue: offset % 4)!, tier: UInt8(offset / 4 + 1))
+    }
+
+    /// The level of the armor for a pet, or nil.
+    public var petArmor: UInt8? {
+        switch thing {
+        case .copperPetArmor: 1
+        case .ironPetArmor: 2
+        case .starglassPetArmor: 3
+        default: nil
+        }
+    }
 
     public var tool: ToolInfo? {
         guard let thing else { return nil }
@@ -107,6 +160,7 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         case .rawMeat, .rawPoultry: 2
         case .roastMeat: 10
         case .roastPoultry: 8
+        case .honeycomb: 5
         default: nil
         }
     }
@@ -151,6 +205,9 @@ public struct ItemStack: Hashable, Sendable {
         return tool
     }
 
+    /// The number of uses of a tool or of armor. Other items have no limit, and their value is 1.
+    public var durability: UInt16 { tool?.durability ?? item.armor?.durability ?? 1 }
+
     /// Returns false when the rune is not correct for this item.
     public mutating func setRune(_ rune: Rune, level: UInt8) -> Bool {
         guard let tool = item.tool, rune.fits(tool), (1...3).contains(level) else { return false }
@@ -176,6 +233,7 @@ public enum Mining {
         if broken.kind == .grainCrop, broken.state >= Farming.ripeStage {
             return [ItemStack(.thing(.grain), random < 0.5 ? 2 : 3), ItemStack(.thing(.grainSeed), random < 0.4 ? 2 : 1)]
         }
+        if broken.kind == .beeHive { return [ItemStack(.thing(.honeycomb), random < 0.5 ? 2 : 3), ItemStack(.block(.emptyHive))] }
         // A green apple is not ready.
         if broken.kind == .hangingApple, broken.state != 0 { return [] }
         // The lower half of a door gives the item.

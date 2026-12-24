@@ -70,6 +70,7 @@ extension GameHost {
         let yaw = player.pose.yaw
         player.pose = PlayerPose(position: place, yaw: yaw)
         player.highestPoint = place.y
+        player.placeTime = 1
         player.openChest = nil
         player.line = nil
         send(.placePlayer(player.pose), to: player)
@@ -149,7 +150,7 @@ extension GameHost {
             (state.action, state.timeLeft) = (.rest, WardenAction.rest.seconds)
         case .throwRocks where state.timeLeft <= 0:
             for player in near.prefix(4) {
-                throwSpore(from: position + [0, 3.6, 0], to: player.pose.position + [0, 0.8, 0], isRock: true)
+                throwSpore(from: position + [0, 3.6, 0], to: player.pose.position + [0, 0.8, 0], kind: .rock)
             }
             (state.action, state.timeLeft) = (.walk, WardenAction.walk.seconds)
         case .rest where state.timeLeft <= 0: (state.action, state.timeLeft) = (.walk, WardenAction.walk.seconds)

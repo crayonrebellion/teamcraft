@@ -334,6 +334,27 @@ struct TexturePainter {
         case .needleRings: rings(0x4C3936, 0xB58A6A, 0x89624B)
         case .needleLeaves: leaves(0x34544F, [0x47705F, 0x587F6A, 0x3D6359, 0x6E9478], shape: 0.3)
         case .needlePlanks: planks(0x94694F, [0xA37759, 0x825A44, 0xB18666], 0x4F382F)
+        case .hive, .hiveFull, .hiveTop:
+            // Bands of straw with a dark door for the bees.
+            for band in 0..<8 {
+                let y = Float(band) * 8
+                square(0, y, 64, y + 8, band % 2 == 0 ? 0xD9A24A : 0xC48C3A)
+                square(0, y + 6, 64, y + 8, 0x8F6428)
+                for mark in 0..<6 { square(Float((mark * 11 + band * 5) % 60), y + 2, Float((mark * 11 + band * 5) % 60) + 6, y + 4, 0xEBBE6A) }
+            }
+            if id != .hiveTop {
+                square(24, 28, 40, 44, 0x3A2616)
+                square(20, 44, 44, 48, 0x7E573C)
+            }
+            if id == .hiveFull {
+                // The honey runs out of a full hive.
+                for (x, long) in [(Float(8), Float(20)), (16, 12), (28, 16), (44, 24), (54, 14)] {
+                    square(x, 0, x + 6, long, 0xF7B32B)
+                    square(x + 1, 0, x + 3, long - 3, 0xFFE08A)
+                }
+                square(28, 44, 36, 58, 0xF7B32B)
+                square(29, 44, 31, 54, 0xFFE08A)
+            }
         case .apple:
             fill(0xD8322F)
             dabs(26, [0xE8504A, 0xB9242A], width: 6...14, strength: 0.7)

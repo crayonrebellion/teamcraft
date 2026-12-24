@@ -15,10 +15,10 @@ The host presses Esc to change these options. A change has an immediate effect.
 
 | Option | Usual value | Result when it is on |
 |---|---|---|
-| Peaceful world | Off | There are no creatures of the dark |
+| Peaceful world | Off | There are no creatures of the dark and no monsters of the night. Wild wolves and dragons do not attack. |
 | Players can hurt each other | Off | Players and their wolves can hurt other players |
 | Keep items after a rest | On | You keep all items when you have no health. When it is off, your items fall on the ground, and you lose half of your glimmer. |
-| Guard this area | Off | Only the host can change blocks and open chests here |
+| Guard this area | Off | Only the host can change blocks and open chests here. The fire of a dragon does not burn this area. |
 
 - A guarded area goes 24 blocks to each side of the host.
 - A creative world shows only the option **Guard this area**.

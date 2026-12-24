@@ -12,13 +12,15 @@
 
 The guide on the screen shows these goals one at a time.
 
+A block that you break falls on the ground as an item. Walk over the item to collect it.
+
 ## Health and energy
 
 - You have 20 points of health and 20 points of energy.
 - When your energy is 13 or more, your health slowly returns.
 - Your energy decreases with time. It decreases faster when you run.
 - Without energy, your health decreases to 4 points, but not lower.
-- A fall of more than three blocks hurts you.
+- A fall of more than three blocks hurts you. A tame bird or a tame dragon that follows you prevents this damage.
 - You can stay below the water for 12 seconds.
 
 When you have no health, you go back to your bedroll or to the start of the world.
@@ -38,6 +40,7 @@ Hold the food and right-click.
 | Roasted Cap | 7 | Kiln |
 | Milk | 6 | A cow and a vial |
 | Apple | 4 | Trees and village chests |
+| Honeycomb | 5 | Bee hives |
 | Berries | 3 | Berry bushes |
 | Raw Meat | 2 | Cows, pigs, sheep, and other animals |
 | Raw Poultry | 2 | Puddle hens and birds |
@@ -55,6 +58,22 @@ A pick is for stone and ore, an axe is for wood, a shovel is for soil and sand, 
 | 3 | Copper | 240 |
 | 4 | Iron | 420 |
 | 5 | Starglass | 1200 |
+
+## Armor
+
+You can make armor at a workbench from copper, iron, or starglass. Press E, and drag each piece to its place below the bar.
+
+| Piece | Copper | Iron | Starglass |
+|---|---|---|---|
+| Helmet | 6 percent | 10 percent | 14 percent |
+| Vest | 12 percent | 20 percent | 28 percent |
+| Leg guards | 7.5 percent | 12.5 percent | 17.5 percent |
+| Boots | 4.5 percent | 7.5 percent | 10.5 percent |
+| Full set | 30 percent | 50 percent | 70 percent |
+
+- The numbers show the part of the damage that the armor stops.
+- A copper piece can take 120 hits, an iron piece 240 hits, and a starglass piece 600 hits.
+- Other players see your armor.
 
 ## Ore
 
@@ -77,6 +96,17 @@ Ore that is lower in this table is deeper in the ground.
 - Grain grows faster when water is within four blocks, or when it rains.
 - Right-click soil with berries to plant a bush. Your energy must be full, because you eat the berries if it is not.
 - Leaves sometimes give a seedling. Put it on soil to get a new tree.
+
+## Bee hives
+
+Some trees have a bee hive on the trunk, below the leaves.
+
+1. Right-click a full hive to take the honeycomb.
+2. Wait some minutes until the bees fill the hive again.
+
+- Break a full hive with an axe to get the honeycomb and the empty hive. You can put the hive near your house.
+- You can also make a hive from 6 planks and 2 honeycomb.
+- Honeycomb makes a pet without health healthy again. It is also the food for two tame dragons that you want to breed.
 
 ## Fishing
 
@@ -103,9 +133,25 @@ One day in the game is 20 minutes, and the night is approximately 8 of these min
 - A wild wolf attacks you when you hit it.
 - An animal that you do not hit slowly gets its health back.
 - Animals leave items only in a survival world. Young animals leave nothing.
-- You cannot hurt a tame animal.
+- You cannot hurt a tame animal or a villager.
+
+## Monsters of the night
+
+These four monsters come out only at night. They are harder than the creatures of the dark, and two of them are much stronger.
+
+| Monster | Health | Damage | What it does | What it leaves |
+|---|---|---|---|---|
+| Murkstalker | 32 | 3 | It runs near the ground and jumps at you | Bones |
+| Gloombell | 26 | 3 | It flies above you and throws balls of light | Dusk dust and spark dust |
+| Thornback | 60 | 5 | It runs at you in a straight line. Step to the side. | Iron lumps and fiber |
+| Umbrox | 150 | 8 | It is a slow giant with horns. It hits very hard. | Starglass, iron bars, and raw meat |
+
+- You have 20 points of health, so wear armor and take your pets with you.
+- Lanterns near your house keep these monsters away.
 
 ## Creatures of the dark
+
+These creatures stay in dark caves.
 
 | Creature | What it does | What it leaves |
 |---|---|---|

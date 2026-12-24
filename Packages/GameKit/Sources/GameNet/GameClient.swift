@@ -114,7 +114,16 @@ public final class GameClient: BlockSource {
     public private(set) var held: [UInt16: Item] = [:]
     /// The players who ride, with the numbers of their horses.
     public private(set) var riders: [UInt16: UInt32] = [:]
+    /// The horse or the dragon below the player.
     public var horse: UInt32? { riders[number] }
+    public var ridesDragon: Bool { horse.map { entities[$0]?.state.kind == .dragon } ?? false }
+    /// The players with a cat on the head, with the numbers of the cats.
+    public private(set) var heads: [UInt16: UInt32] = [:]
+    /// Tame birds hold the player, so the player falls slowly.
+    public private(set) var hasSoftFall = false
+    public private(set) var armor = Satchel(count: Satchel.armorCount)
+    /// The armor of all players.
+    public private(set) var worn: [UInt16: [Item?]] = [:]
     private var creativeItem: Item?
     public private(set) var chest: (position: BlockPosition, satchel: Satchel)?
     public private(set) var entities: [UInt32: RemoteEntity] = [:]
@@ -220,6 +229,10 @@ public final class GameClient: BlockSource {
         case .world(let weather, let isLightBack, let seed): (self.weather, self.isLightBack, self.seed) = (weather, isLightBack, seed)
         case .held(let items): held = items
         case .riders(let new): riders = new
+        case .heads(let new): heads = new
+        case .softFall(let isOn): hasSoftFall = isOn
+        case .armor(let new): armor = new
+        case .worn(let new): worn = new
         case .fainted(let reason):
             faintReason = reason
             chest = nil
@@ -325,6 +338,9 @@ public final class GameClient: BlockSource {
     public func touch(_ id: UInt32) { send(.touch(id)) }
     public func changeBreed(_ id: UInt32) { send(.changeBreed(id)) }
     public func dismount() { send(.dismount) }
+    public func trade(with villager: UInt32, _ offer: Trade) { send(.trade(villager: villager, offer: offer.id)) }
+    public func breathe() { send(.breathe) }
+    public func putDownCat() { send(.putDownCat) }
 
     /// Tells the host about the selected item in a creative world.
     public func hold(_ item: Item?) {

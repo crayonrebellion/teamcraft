@@ -5,12 +5,15 @@ import GameCore
 struct Drop {
     var stack: ItemStack
     var position: SIMD3<Double>
+    /// The speed to the bottom. A negative value goes up.
     var speed = 0.0
     var age = 0.0
+    /// The horizontal movement after a throw.
+    var flow = SIMD3<Double>.zero
 }
 
 extension GameHost.Player {
-    private static let dataVersion: UInt8 = 3
+    private static let dataVersion: UInt8 = 4
 
     var saveData: [UInt8] {
         var writer = ByteWriter()
@@ -23,6 +26,7 @@ extension GameHost.Player {
         writer.write(UInt32(glimmer))
         writer.write(lastWell != nil)
         if let lastWell { writer.write(lastWell) }
+        armor.write(to: &writer)
         return writer.bytes
     }
 
@@ -37,6 +41,7 @@ extension GameHost.Player {
         guard version >= 3 else { return }
         glimmer = min(Int(try reader.read(UInt32.self)), Glimmer.largest)
         if try reader.readBool() { lastWell = try reader.readBlockPosition() }
+        if version >= 4 { armor = try Satchel(from: &reader, count: Satchel.armorCount) }
     }
 }
 
@@ -48,6 +53,8 @@ struct HostBlocks: BlockSource {
 
 extension GameHost {
     private static let dropLifetime = 600.0
+    private static let pickupAge = 0.7
+    private static let pickupReach = 1.15
 
     // MARK: Host actions
 
@@ -96,7 +103,8 @@ extension GameHost {
         let tool = player.heldItem?.tool, isOre = Glimmer.points(for: kind, state: 0) > 0
         for var stack in Mining.drops(from: broken, with: tool, random: .random(in: 0..<1)) {
             if isOre, tool?.rune == .bounty, Float.random(in: 0..<1) < Float(tool!.runeLevel) * 0.3 { stack.count += 1 }
-            give(stack, to: number)
+            // The player walks to the item to get it.
+            addDrop(stack, at: position)
             if isOre || broken.kind == .grainCrop { addGlimmer(Glimmer.points(for: kind, state: broken.state), to: number) }
         }
         if kind == .gloomNest { addGlimmer(Glimmer.points(for: kind, state: 0), to: number) }
@@ -123,7 +131,7 @@ extension GameHost {
     }
 
     func eat(_ number: UInt16) {
-        if players[number]?.vitals.isAlive == true, drink(number) { return }
+        if players[number]?.vitals.isAlive == true, drink(number) || wearHeldArmor(number) { return }
         guard var player = players[number], player.vitals.isAlive, let food = player.heldItem?.item.food,
               player.vitals.eat(food) else { return }
         _ = player.satchel.take(1, from: player.selectedSlot)
@@ -136,13 +144,17 @@ extension GameHost {
               let stack = player.satchel.take(count, from: slot) else { return }
         players[number] = player
         sendSatchel(number)
-        let yaw = Double(player.pose.yaw)
-        addDrop(stack, at: player.pose.position + [sin(yaw) * 2, 1, -cos(yaw) * 2])
+        // The item starts at the eyes, and it goes in the direction of the view.
+        let view = player.viewDirection
+        addDrop(stack, at: player.pose.position + [0, 1.3, 0] + view * [0.4, 0, 0.4], flow: view * [11, 0, 11], speed: -(3.5 + view.y * 7))
     }
 
     func moveItem(_ from: ItemPlace, _ to: ItemPlace, _ count: UInt16, _ number: UInt16) {
         guard var player = players[number], player.vitals.isAlive else { return }
         let a = Int(from.slot), b = Int(to.slot)
+        if from.armorPart != nil || to.armorPart != nil {
+            return moveArmor(from, to, number)
+        }
         if !from.isInChest, !to.isInChest {
             player.satchel.move(a, to: b, count: count)
         } else {
@@ -205,7 +217,7 @@ extension GameHost {
         send(.chestClosed, to: player)
     }
 
-    private func emptyChest(at position: BlockPosition, _ broken: Block) {
+    func emptyChest(at position: BlockPosition, _ broken: Block) {
         if Treasure.isNew(broken) { return Treasure.items(at: position, state: broken.state, seed: settings.seed).forEach { addDrop($0, at: position) } }
         for player in players.values where player.openChest == position { closeChest(player.number) }
         guard var chest = chest(at: position) else { return }
@@ -221,8 +233,8 @@ extension GameHost {
                                  Double(position.z) + .random(in: 0.3...0.7)))
     }
 
-    func addDrop(_ stack: ItemStack, at position: SIMD3<Double>) {
-        drops[nextEntity] = Drop(stack: stack, position: position)
+    func addDrop(_ stack: ItemStack, at position: SIMD3<Double>, flow: SIMD3<Double> = .zero, speed: Double = 0) {
+        drops[nextEntity] = Drop(stack: stack, position: position, speed: speed, flow: flow)
         nextEntity &+= 1
         areDropsChanged = true
     }
@@ -240,17 +252,27 @@ extension GameHost {
                 continue
             }
             let top = Double(below.y) + ground.top
-            if ground.definition.isSolid, drop.position.y - 0.051 <= top {
+            if drop.flow != .zero {
+                let next = drop.position + drop.flow * time
+                let wall = block(at: BlockPosition(x: Int32(next.x.rounded(.down)), y: Int32((next.y + 0.1).rounded(.down)), z: Int32(next.z.rounded(.down))))
+                if wall?.definition.isSolid == false { drop.position = next } else { drop.flow = .zero }
+            }
+            if drop.speed >= 0, ground.definition.isSolid, drop.position.y - 0.051 <= top {
                 drop.speed = 0
+                drop.flow = .zero
                 drop.position.y = max(drop.position.y, top)
             } else {
                 drop.speed = min(drop.speed + 20 * time, 15)
-                drop.position.y -= min(drop.speed * time, 0.9)
+                let next = drop.position.y - min(max(drop.speed * time, -0.9), 0.9)
+                let above = BlockPosition(x: below.x, y: Int32((next + 0.2).rounded(.down)), z: below.z)
+                // A ceiling stops an item that goes up.
+                if drop.speed < 0, block(at: above)?.definition.isSolid != false { drop.speed = 0 } else { drop.position.y = next }
             }
-            if drop.age > 1 {
+            if drop.age > Self.pickupAge {
                 for number in players.keys.sorted() where drop.stack.count > 0 {
                     let player = players[number]!, offset = player.pose.position + [0, 0.6, 0] - drop.position
-                    guard player.vitals.isAlive, (offset * offset).sum() < 1.7 * 1.7 else { continue }
+                    // The player must walk to the item. An item that is only near the player stays on the ground.
+                    guard player.vitals.isAlive, offset.x * offset.x + offset.z * offset.z < Self.pickupReach * Self.pickupReach, abs(offset.y) < 1.9 else { continue }
                     let left = players[number]!.satchel.add(drop.stack)
                     guard left != drop.stack else { continue }
                     drop.stack.count = left?.count ?? 0
@@ -295,7 +317,9 @@ extension GameHost {
         let height = player.pose.position.y
         if player.pose.isOnGround || player.pose.isFlying || isWater(at: player.pose.position + [0, 0.4, 0]) || isOnLadder(player) {
             players[number]!.highestPoint = height
-            if player.pose.isOnGround, !isWater(at: player.pose.position + [0, 0.4, 0]) {
+            let isSoft = player.hasSoftFall
+            endSoftFall(number)
+            if player.pose.isOnGround, !isSoft, !isWater(at: player.pose.position + [0, 0.4, 0]) {
                 hurt(number, Vitals.fallDamage(distance: (player.highestPoint - height) * (Underglow.contains(player.pose.position.x) ? 0.3 : 1)
                     - (player.effects[.leap] != nil ? 3 : 0) - (player.horse != nil ? 3 : 0)), "You fell from a high place.")
             }
@@ -306,13 +330,15 @@ extension GameHost {
 
     func hurt(_ number: UInt16, _ amount: Float, _ reason: String) {
         guard amount > 0, settings.mode == .survival, players[number]?.vitals.isAlive == true else { return }
-        let part: Float = (players[number]!.effects[.shell] != nil ? 0.5 : 1) * (hasShield(number) ? 0.5 : 1)
+        let part: Float = (players[number]!.effects[.shell] != nil ? 0.5 : 1) * (hasShield(number) ? 0.5 : 1) * (1 - players[number]!.armor.protection)
+        useArmor(number)
         players[number]!.vitals.damage(amount * part)
         if !players[number]!.vitals.isAlive { faint(number, reason) }
     }
 
     private func faint(_ number: UInt16, _ reason: String) {
         letGo(number)
+        putDownCat(number)
         guard var player = players[number] else { return }
         player.openChest = nil
         player.digging = nil
@@ -320,12 +346,13 @@ extension GameHost {
         if !settings.keepsItems {
             player.glimmer /= 2
             send(.glimmer(UInt32(player.glimmer)), to: player)
-            for stack in player.satchel.removeAll() {
+            for stack in player.satchel.removeAll() + player.armor.removeAll() {
                 addDrop(stack, at: player.pose.position + [.random(in: -0.6...0.6), 0.5, .random(in: -0.6...0.6)])
             }
         }
         players[number] = player
         sendSatchel(number)
+        sendArmor(number)
         sendEffects(number)
         send(.fainted(reason), to: player)
         sendAll(.chat(player: 0, "\(player.name) needs a rest."))
@@ -383,8 +410,9 @@ extension GameHost {
             changedChests = []
             let open = Set(players.values.compactMap(\.openChest))
             chests = chests.filter { open.contains($0.key) }
-            try store.saveDetail("animals 2", data: animalData)
-            try store.saveDetail("animals 0", data: nil)
+            try store.saveDetail("animals 3", data: animalData)
+            try store.saveDetail("settled 0", data: settledData)
+            for old in 0...2 { try store.saveDetail("animals \(old)", data: nil) }
             guard areDropsChanged else { return }
             var writer = ByteWriter()
             writer.write(UInt32(drops.count))

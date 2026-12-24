@@ -158,5 +158,5 @@ extension TestGame {
     await game.step(6)
     #expect(await game.kind(door) == .air)
     #expect(await game.kind(door + [0, 1, 0]) == .air)
-    #expect(mia.satchel.count(of: .block(.ironDoor)) == 1)
+    #expect(mia.entities.values.count { $0.state.kind == .drop && $0.state.detail == Item.block(.ironDoor).rawValue } == 1)
 }

@@ -84,6 +84,10 @@ extension TexturePainter {
         case .roastMeat: 0x9A5A34
         case .rawPoultry: 0xF0B7A6
         case .roastPoultry: 0xC98542
+        case .honeycomb: 0xF2B04A
+        case .copperHelmet, .copperVest, .copperLegGuards, .copperBoots, .copperPetArmor: 0xD98450
+        case .ironHelmet, .ironVest, .ironLegGuards, .ironBoots, .ironPetArmor: 0xDCE3E8
+        case .starglassHelmet, .starglassVest, .starglassLegGuards, .starglassBoots, .starglassPetArmor: 0xA98CF0
         default: 0xFFFFFF
         }
     }
@@ -252,6 +256,19 @@ extension TexturePainter {
             square(20, 42, 28, 48, 0xF6F0E2)
             square(14, 46, 22, 54, 0xF6F0E2)
             square(10, 50, 16, 58, 0xF6F0E2)
+        case .honeycomb:
+            square(12, 12, 52, 52, 0xC9822A)
+            square(8, 20, 56, 44, 0xC9822A)
+            for (x, y) in [(Float(14), Float(16)), (28, 16), (40, 16), (10, 28), (22, 28), (34, 28), (46, 28), (14, 40), (28, 40), (40, 40)] {
+                square(x, y, x + 9, y + 9, main)
+                square(x + 2, y + 2, x + 6, y + 5, 0xFFE08A)
+            }
+            square(30, 50, 34, 60, 0xF7B32B)
+        case .copperHelmet, .ironHelmet, .starglassHelmet: armorPicture(0, main)
+        case .copperVest, .ironVest, .starglassVest: armorPicture(1, main)
+        case .copperLegGuards, .ironLegGuards, .starglassLegGuards: armorPicture(2, main)
+        case .copperBoots, .ironBoots, .starglassBoots: armorPicture(3, main)
+        case .copperPetArmor, .ironPetArmor, .starglassPetArmor: armorPicture(4, main)
         case .shears:
             line(18, 50, 44, 14, width: 3.2, main)
             line(46, 50, 20, 14, width: 3.2, 0xB9AFA4)
@@ -264,5 +281,57 @@ extension TexturePainter {
                 dab(x - r * 0.3, y - r * 0.35, r * 0.35, r * 0.2, angle: 0.4, light, strength: 0.8)
             }
         }
+    }
+
+    /// The picture of a helmet, a vest, leg guards, boots, or the armor of a pet.
+    private mutating func armorPicture(_ part: Int, _ main: UInt32) {
+        let c = Self.hex(main), dark = Self.number(c * 0.62), light = Self.number(c + (Self.hex(0xFFFFFF) - c) * 0.55)
+        switch part {
+        case 0:
+            square(16, 14, 48, 42, main)
+            square(12, 22, 52, 42, main)
+            square(12, 42, 22, 52, dark)
+            square(42, 42, 52, 52, dark)
+            square(28, 8, 36, 30, dark)
+            square(18, 18, 26, 24, light)
+        case 1:
+            square(10, 12, 24, 26, dark)
+            square(40, 12, 54, 26, dark)
+            square(18, 14, 46, 54, main)
+            square(26, 10, 38, 18, 0x232A33)
+            square(20, 22, 28, 34, light)
+            square(18, 44, 46, 48, dark)
+        case 2:
+            square(16, 10, 48, 24, main)
+            square(16, 24, 29, 56, main)
+            square(35, 24, 48, 56, main)
+            square(16, 10, 48, 15, dark)
+            square(16, 36, 29, 41, dark)
+            square(35, 36, 48, 41, dark)
+            square(18, 18, 23, 32, light)
+        case 3:
+            for x in [Float(8), 36] {
+                square(x + 4, 16, x + 16, 48, main)
+                square(x, 38, x + 16, 50, main)
+                square(x, 50, x + 18, 54, dark)
+                square(x + 4, 16, x + 16, 21, dark)
+                square(x + 6, 24, x + 9, 36, light)
+            }
+        default:
+            // Plates on a long back, with a small part for the head.
+            square(20, 22, 52, 42, main)
+            square(28, 20, 32, 46, dark)
+            square(40, 20, 44, 46, dark)
+            square(8, 14, 22, 30, main)
+            square(8, 26, 22, 30, dark)
+            square(22, 24, 27, 30, light)
+            square(24, 46, 30, 54, 0x6B432E)
+            square(44, 46, 50, 54, 0x6B432E)
+        }
+    }
+
+    private static func number(_ color: SIMD4<Float>) -> UInt32 {
+        let v = [color.x, color.y, color.z].map { UInt32(min(max($0, 0), 1) * 255) }
+        return v[0] << 16 | v[1] << 8 | v[2]
     }
 }

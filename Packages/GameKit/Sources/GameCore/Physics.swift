@@ -31,7 +31,11 @@ public struct PlayerBody: Sendable, Equatable {
     /// Drinks change these values.
     public var speedFactor = 1.0
     public var jumpFactor = 1.0
-    /// The height that a horse adds to its rider.
+    /// The direction of the view of a player who flies on a dragon. The dragon goes in this direction.
+    public var flightLook: SIMD3<Double>?
+    /// The largest speed of a fall, or nil. Tame birds make a fall slow.
+    public var fallLimit: Double?
+    /// The height that a horse or a dragon adds to its rider.
     public var extraHeight = 0.0
     public private(set) var isOnGround = false
     public private(set) var isInWater = false
@@ -73,12 +77,21 @@ public struct PlayerBody: Sendable, Equatable {
         else if isInWater { speed = input.sprint ? 4.2 : 3 }
         else if input.sneak { speed = 1.7 }
         if !isFlying { speed *= speedFactor }
+        if flightLook != nil { isFlying = true }
         let control = isFlying ? 9.0 : isInWater ? 6 : isOnGround ? 16 : 3.5
         let blend = min(control * time, 1)
-        velocity.x += (wish.x * speed - velocity.x) * blend
-        velocity.z += (wish.y * speed - velocity.z) * blend
+        if flightLook == nil {
+            velocity.x += (wish.x * speed - velocity.x) * blend
+            velocity.z += (wish.y * speed - velocity.z) * blend
+        }
 
-        if isFlying {
+        if let flightLook {
+            // The dragon goes to the place that the player looks at. It waits in the air when no key is down.
+            let quick = input.sprint ? 22.0 : 13.0, right = SIMD3(Double(cos32(yaw)), 0, Double(sin32(yaw)))
+            var goal = flightLook * (Double(input.forward) * quick) + right * (Double(input.side) * quick * 0.6)
+            if input.jump { goal.y += quick * 0.6 }
+            velocity += (goal - velocity) * min(4.5 * time, 1)
+        } else if isFlying {
             let rise = (input.jump ? 1.0 : 0) - (input.sneak ? 1.0 : 0)
             velocity.y += (rise * speed * 0.8 - velocity.y) * blend
         } else if isInWater {
@@ -88,6 +101,7 @@ public struct PlayerBody: Sendable, Equatable {
             velocity.y = input.jump || input.forward > 0.1 ? 2.8 : input.sneak ? 0 : -2.4
         } else {
             velocity.y = max(velocity.y - Self.gravity * (Underglow.contains(position.x) ? Underglow.gravity : 1) * time, -48)
+            if let fallLimit, velocity.y < -fallLimit { velocity.y = min(velocity.y + 80 * time, -fallLimit) }
             if input.jump, isOnGround { velocity.y = Self.jumpSpeed * jumpFactor }
         }
 
@@ -99,7 +113,7 @@ public struct PlayerBody: Sendable, Equatable {
         if isOnGround, isFlying, input.sneak { isFlying = false }
         if wasOnGround, !isOnGround, velocity.y <= 0, !isFlying, !isInWater, !isOnLadder { stepDown(world) }
 
-        let canClimb = climbsSteps && (wasOnGround || isInWater || isOnLadder) && !input.sneak && !isFlying
+        let canClimb = climbsSteps && (((wasOnGround || isInWater || isOnLadder) && !isFlying) || flightLook != nil) && !input.sneak
         for axis in [0, 2] {
             let before = position
             guard move(axis, velocity[axis] * time, world) else {

@@ -36,8 +36,8 @@ struct StackView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if let tool = stack.tool, stack.wear > 0 {
-                    let part = 1 - Double(stack.wear) / Double(tool.durability)
+                if stack.durability > 0, stack.wear > 0 {
+                    let part = 1 - Double(stack.wear) / Double(stack.durability)
                     Rectangle().fill(part > 0.3 ? Color(hex: 0x6FAE9F) : Color(hex: 0xE0604C))
                         .frame(width: 32 * part, height: 3).frame(width: 32, alignment: .leading)
                         .background(.black.opacity(0.5), in: .rect(cornerRadius: 3))
@@ -51,8 +51,15 @@ struct SatchelPanel: View {
     let session: GameSession
     @State var label = HoverLabel()
     @State private var source: ItemPlace?
+    @State private var drag: Drag?
+    @State private var frames = Frames()
     @State private var search = ""
     @State private var showsOnlyPossible = false
+
+    /// The item that the player moves with the mouse, and its position.
+    private struct Drag { let from: ItemPlace, stack: ItemStack; var point: CGPoint }
+    /// The positions of all places in the panel. A change of a position does not draw the panel again.
+    private final class Frames { var places: [ItemPlace: CGRect] = [:] }
 
     private let grid = Array(repeating: GridItem(.fixed(48), spacing: 6), count: 8)
 
@@ -67,27 +74,51 @@ struct SatchelPanel: View {
                 places(session.satchel, range: Satchel.barCount..<Satchel.playerCount, isInChest: false)
                 Text("Bar").font(.callout).opacity(0.7)
                 places(session.satchel, range: 0..<Satchel.barCount, isInChest: false)
+                if session.chest == nil { armor }
                 HStack {
-                    Text(source == nil ? "Click an item, and then click its new place." : "Hold Option to move one half.")
+                    Text(source == nil && drag == nil ? "Drag an item to its new place. You can also click the item, and then click the place." : "Hold Option to move one half.")
                         .font(.caption).opacity(0.7)
                     Spacer()
                     Button("Drop") {
-                        if let source, !source.isInChest, let stack = session.satchel.slots[Int(source.slot)] {
+                        if let source, !source.isInChest, source.armorPart == nil, let stack = session.satchel.slots[Int(source.slot)] {
                             session.client.dropItem(slot: Int(source.slot), count: stack.count)
                         }
                         source = nil
                     }
                     .buttonStyle(GameButtonStyle())
-                    .disabled(source == nil || source?.isInChest == true)
+                    .disabled(source == nil || source?.isInChest == true || source?.armorPart != nil)
                 }
             }
             .frame(width: 430)
             if session.chest == nil { recipes }
         }
         .fixedSize()
+        .overlay(alignment: .topLeading) {
+            if let drag {
+                GeometryReader { area in
+                    let origin = area.frame(in: .named("items")).origin
+                    StackView(stack: drag.stack).frame(width: 48, height: 48)
+                        .position(x: drag.point.x - origin.x, y: drag.point.y - origin.y)
+                }
+                .allowsHitTesting(false)
+            }
+        }
         .panel()
         .showsItemNames(label)
         .onExitCommand { session.closePanel() }
+    }
+
+    /// The four places for the armor of the player.
+    private var armor: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Armor").font(.callout).opacity(0.7)
+            HStack(spacing: 6) {
+                ForEach(ArmorInfo.Part.allCases, id: \.self) { part in
+                    place(.armor(part), session.armor.slots[part.rawValue], hint: ["Helmet", "Vest", "Leg guards", "Boots"][part.rawValue])
+                }
+                Text("It stops \(Int((session.armor.protection * 100).rounded())) percent of the damage.").font(.caption).opacity(0.7).padding(.leading, 6)
+            }
+        }
     }
 
     private func title(_ text: String) -> some View {
@@ -97,20 +128,44 @@ struct SatchelPanel: View {
     private func places(_ satchel: Satchel, range: Range<Int>, isInChest: Bool) -> some View {
         LazyVGrid(columns: grid, spacing: 6) {
             ForEach(range, id: \.self) { index in
-                let place = ItemPlace(isInChest: isInChest, slot: index), stack = satchel.slots[index]
-                Button { select(place, stack) } label: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.mist.opacity(source == place ? 0.3 : 0.09))
-                        if let stack { StackView(stack: stack) }
-                    }
-                    .frame(width: 48, height: 48)
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(source == place ? Color.amber : .clear, lineWidth: 2))
-                }
-                .buttonStyle(.plain)
-                .itemName(stack)
-                .accessibilityLabel(stack.map { "\($0.count) \($0.title)" } ?? "Empty place")
+                place(ItemPlace(isInChest: isInChest, slot: index), satchel.slots[index])
             }
         }
+    }
+
+    private func place(_ place: ItemPlace, _ stack: ItemStack?, hint: String? = nil) -> some View {
+        let isSource = source == place || drag?.from == place, isGoal = drag.map { goal(at: $0.point) == place } ?? false
+        return ZStack {
+            RoundedRectangle(cornerRadius: 3).fill(Color.mist.opacity(isSource || isGoal ? 0.3 : 0.09))
+            if let stack { StackView(stack: stack).opacity(drag?.from == place ? 0.3 : 1) }
+            else if let hint { Text(hint).font(.system(size: 9)).multilineTextAlignment(.center).opacity(0.5) }
+        }
+        .frame(width: 48, height: 48)
+        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(isSource || isGoal ? Color.amber : .clear, lineWidth: 2))
+        .itemName(stack)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("items")) } action: { frames.places[place] = $0 }
+        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("items"))
+            .onChanged { value in
+                if drag != nil { drag!.point = value.location }
+                else if let stack, max(abs(value.translation.width), abs(value.translation.height)) > 5 {
+                    source = nil
+                    drag = Drag(from: place, stack: stack, point: value.location)
+                }
+            }
+            .onEnded { value in
+                // A press without a move is a click.
+                guard let from = drag?.from else { return select(place, stack) }
+                drag = nil
+                if let to = goal(at: value.location) { move(from, to) }
+            })
+        .accessibilityElement()
+        .accessibilityLabel(stack.map { "\($0.count) \($0.title)" } ?? hint ?? "Empty place")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { select(place, stack) }
+    }
+
+    private func goal(at point: CGPoint) -> ItemPlace? {
+        frames.places.first { $0.value.insetBy(dx: -3, dy: -3).contains(point) && ($0.key.isInChest ? session.chest != nil : $0.key.armorPart == nil || session.chest == nil) }?.key
     }
 
     private func select(_ place: ItemPlace, _ stack: ItemStack?) {
@@ -119,8 +174,12 @@ struct SatchelPanel: View {
             return
         }
         source = nil
-        let origin = from.isInChest ? session.chest : session.satchel
-        guard from != place, let moved = origin?.slots[Int(from.slot)] else { return }
+        move(from, place)
+    }
+
+    private func move(_ from: ItemPlace, _ place: ItemPlace) {
+        let origin = from.armorPart != nil ? session.armor : from.isInChest ? session.chest : session.satchel
+        guard from != place, let moved = origin?.slots[from.armorPart?.rawValue ?? Int(from.slot)] else { return }
         let half = NSEvent.modifierFlags.contains(.option) ? max(moved.count / 2, 1) : moved.count
         session.client.moveItem(from: from, to: place, count: half)
     }

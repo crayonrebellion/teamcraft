@@ -123,6 +123,16 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.thing(.shellDraught), at: .kettle, thing(.vial, 1), thing(.tideScale, 1), block(.roseCoral, 1))
         add(.thing(.roastMeat), 3, at: .kiln, thing(.rawMeat, 3), thing(.coal, 1))
         add(.thing(.roastPoultry), 3, at: .kiln, thing(.rawPoultry, 3), thing(.coal, 1))
+
+        let metals: [(Thing, Thing, Thing)] = [(.copperHelmet, .copperBar, .copperPetArmor), (.ironHelmet, .ironBar, .ironPetArmor),
+                                               (.starglassHelmet, .starglass, .starglassPetArmor)]
+        for (first, metal, pet) in metals {
+            for (part, count) in [UInt16(4), 7, 6, 3].enumerated() {
+                add(.thing(Thing(rawValue: first.rawValue + UInt16(part))!), at: .workbench, thing(metal, count), thing(.cord, 1))
+            }
+            add(.thing(pet), at: .workbench, thing(metal, 5), thing(.wool, 2), thing(.cord, 2))
+        }
+        add(.block(.emptyHive), at: .workbench, planks(6), thing(.honeycomb, 2))
         return list
     }
 }
