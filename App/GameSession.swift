@@ -445,26 +445,22 @@ final class GameSession {
             }
             return
         }
-        if let creature = creature([.gloomcap, .rattlekin, .duskwing, .tideling, .tideWarden], before: hit?.distance ?? 4.5, now) {
+        if let creature = creature(Self.living, before: hit?.distance ?? 4.5, now) {
             digging = nil
             digProgress = 0
             if now >= nextAction {
+                if let state = client.entities[creature]?.state, Self.animals[state.kind] != nil, AnimalLook(state.detail).isTame {
+                    // One click is one command to a tame animal. A stick changes its look.
+                    nextAction = now + 0.4
+                    buttons = []
+                    swing(isAttack: false)
+                    guard bar[selectedSlot]?.item == .thing(.stick) else { return client.attack(creature) }
+                    client.changeBreed(creature)
+                    return sounds.play(.rune, self, volume: 0.35)
+                }
                 nextAction = now + 0.36
                 swing(isAttack: true)
                 client.attack(creature)
-            }
-            return
-        }
-        // A stick changes the look of a tame wolf.
-        if bar[selectedSlot]?.item == .thing(.stick), let wolf = creature([.wolf], before: hit?.distance ?? 4.5, now) {
-            digging = nil
-            digProgress = 0
-            if now >= nextAction {
-                nextAction = now + 0.4
-                buttons = []
-                swing(isAttack: false)
-                client.changeBreed(wolf)
-                sounds.play(.rune, self, volume: 0.35)
             }
             return
         }
@@ -541,8 +537,8 @@ final class GameSession {
         let held = bar[selectedSlot]
         let isSneaking = actions.contains(.sneak)
         if let animal = creature(Set(Self.animals.keys), before: hit?.distance ?? 4.5, lastFrame), let kind = client.entities[animal]?.state.kind {
-            if kind == .horse || kind == .wolf {
-                // One click is one touch, because a wolf sits or stands after each touch.
+            if kind == .horse || kind == .wolf || kind == .bird {
+                // One click is one touch, because a tame animal stays or follows after each touch.
                 buttons = []
                 nextAction = lastFrame + 0.4
                 return client.touch(animal)
@@ -618,6 +614,34 @@ final class GameSession {
         .woolback: .woolback, .puddleHen: .puddleHen, .shellTortoise: .shellTortoise, .sheep: .sheep, .cow: .cow, .pig: .pig,
         .bird: .bird, .horse: .horse, .wolf: .wolf,
     ]
+
+    /// Everything that a player can hit, except for other players.
+    private static let living: Set<EntityKind> = Set(animals.keys).union([.gloomcap, .rattlekin, .duskwing, .tideling, .tideWarden])
+
+    /// The animal or the creature in front of the player.
+    struct Target: Equatable {
+        let name: String
+        let detail: String?
+        /// Nil for a tame animal, because nobody can hurt it.
+        let health: Double?
+    }
+
+    private(set) var target: Target?
+
+    private func findTarget(_ now: Double) -> Target? {
+        guard isControlling else { return nil }
+        let limit = client.firstBlock(from: body.eye, direction: direction, reach: 4.5)?.distance ?? 4.5
+        guard let id = creature(Self.living, before: limit, now), let state = client.entities[id]?.state, state.kind != .tideWarden else { return nil }
+        let condition = Condition(state.condition), health = Double(condition.health)
+        guard let kind = Self.animals[state.kind] else {
+            return Target(name: "\(state.kind)".prefix(1).uppercased() + "\(state.kind)".dropFirst(), detail: nil, health: health)
+        }
+        let look = AnimalLook(state.detail), word = look.isYoung ? "young \(kind.word)" : kind.word
+        let name = word.prefix(1).uppercased() + word.dropFirst()
+        guard look.isTame else { return Target(name: name, detail: nil, health: health) }
+        guard kind == .wolf, let power = condition.power else { return Target(name: "Tame \(word)", detail: look.isSitting ? "It stays here." : "It follows its owner.", health: nil) }
+        return Target(name: "\(condition.character.name) \(word)", detail: "\(power.name). \(look.isSitting ? "It stays here." : condition.character.about)", health: nil)
+    }
 
     // MARK: World pictures
 
@@ -708,7 +732,7 @@ final class GameSession {
                         (place, yaw, speed) = (pose.position, pose.yaw, walks[rider]?.speed ?? 0)
                     }
                 }
-                shapes += AnimalFigures.shapes(kind, look: AnimalLook(pose.detail), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
+                shapes += AnimalFigures.shapes(kind, look: AnimalLook(pose.detail), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed, light: light)
             case .fishingFloat:
                 shapes += AnimalFigures.fishingFloat(position: pose.position, seconds: seconds, hasFish: isHurt, light: light)
             case .tideling:
@@ -718,6 +742,9 @@ final class GameSession {
                                              action: Int(pose.detail >> 1 & 3), isHurt: isHurt, light: self.light(at: pose.position + [0, 2.5, 0]))
             case .tideRock: shapes += ReefFigures.rock(position: pose.position, seconds: phase, light: light)
             case .spore: shapes += CreatureFigures.spore(position: pose.position, seconds: phase, light: light)
+            }
+            if [.gloomcap, .rattlekin, .duskwing, .tideling].contains(pose.kind) {
+                shapes += ConditionFigures.effects(Condition(pose.condition), position: pose.position, height: pose.kind == .gloomcap ? 1.3 : 0.9, seconds: phase, light: light)
             }
         }
         return shapes
@@ -732,6 +759,8 @@ final class GameSession {
                            place: CGPoint(x: Double(place.x), y: Double(place.y)))
         }.sorted { $0.id < $1.id }
         if newTags != tags { tags = newTags }
+        let newTarget = findTarget(now)
+        if newTarget != target { target = newTarget }
         if isCreative != client.isCreative { isCreative = client.isCreative }
         if satchel != client.satchel { satchel = client.satchel }
         if vitals != client.vitals { vitals = client.vitals }

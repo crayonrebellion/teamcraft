@@ -53,6 +53,7 @@ struct MagicStatus: View {
 struct RunePanel: View {
     let session: GameSession
     @State private var slot: Int?
+    @State private var label = HoverLabel()
 
     private var tools: [(slot: Int, stack: ItemStack)] {
         session.satchel.slots.enumerated().compactMap { index, stack in stack.flatMap { $0.item.tool == nil ? nil : (index, $0) } }
@@ -74,7 +75,7 @@ struct RunePanel: View {
                             .overlay(Rectangle().strokeBorder(slot == tool.slot ? Color.amber : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
-                    .help(tool.stack.title)
+                    .itemName(tool.stack)
                 }
             }
             if let slot, let stack = session.satchel.slots[slot], let info = stack.item.tool {
@@ -88,6 +89,7 @@ struct RunePanel: View {
         .frame(width: 520)
         .fixedSize()
         .panel()
+        .showsItemNames(label)
         .onAppear { slot = tools.first?.slot }
         .onExitCommand { session.closePanel() }
     }

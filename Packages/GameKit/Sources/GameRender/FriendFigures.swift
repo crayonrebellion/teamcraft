@@ -7,8 +7,34 @@ extension AnimalFigures {
     /// The height of the seat on a horse. The feet of the rider figure are at this height.
     public static let seatHeight = 0.86
 
-    public static func shapes(_ kind: AnimalKind, look: AnimalLook, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
-                              light: SIMD4<Float>) -> [Shape] {
+    public static func shapes(_ kind: AnimalKind, look: AnimalLook, condition: Condition = Condition(), position: SIMD3<Double>, yaw: Float, seconds: Float,
+                              speed: Float, light: SIMD4<Float>) -> [Shape] {
+        var shapes = body(kind, look: look, position: position, yaw: yaw, seconds: seconds, speed: speed, light: light)
+        if look.isHurt {
+            // An animal is red for a moment after a hit.
+            for index in shapes.indices {
+                shapes[index].color = shapes[index].color * 0.35 + SIMD3(0.65, 0.04, 0.03)
+                shapes[index].glow = max(shapes[index].glow, 0.35)
+            }
+        }
+        if look.isTame, let power = condition.power { shapes += ConditionFigures.aura(power, look: look, position: position, seconds: seconds, light: light) }
+        return shapes + ConditionFigures.effects(condition, position: position, height: height(of: kind), seconds: seconds, light: light)
+    }
+
+    /// The height of an adult, for effects and labels.
+    public static func height(of kind: AnimalKind) -> Float {
+        switch kind {
+        case .bird: 0.4
+        case .puddleHen: 0.6
+        case .shellTortoise, .pig: 0.85
+        case .sheep, .woolback, .wolf: 1.05
+        case .cow: 1.4
+        case .horse: 1.7
+        }
+    }
+
+    private static func body(_ kind: AnimalKind, look: AnimalLook, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
+                             light: SIMD4<Float>) -> [Shape] {
         switch kind {
         case .woolback:
             return woolback(position: position, yaw: yaw, seconds: seconds, speed: speed, isYoung: look.isYoung, isBare: look.isBare,
@@ -135,7 +161,8 @@ extension AnimalFigures {
     private static func bird(_ figure: inout ShapeBuilder, _ look: AnimalLook, _ seconds: Float, _ speed: Float) -> Float {
         let main = pick([0x3F7FC4, 0xD9583F, 0xE8B93E, 0x4FA06B], look), belly = pick([0xF0D9B8, 0xF3E3D0, 0xFBF3D6, 0xD8EAC2], look)
         let wing = pick([0x2B5A93, 0x9B3A2C, 0x4B4238, 0x2F6F49], look), beak = Shape.color(0xF0A24A)
-        let hop: Float = look.isFlying ? sin(seconds * 12) * 0.03 : abs(sin(seconds * 8)) * 0.05 * min(speed, 1)
+        // A bird that sits hides its feet.
+        let hop: Float = look.isFlying ? sin(seconds * 12) * 0.03 : look.isSitting ? -0.09 : abs(sin(seconds * 8)) * 0.05 * min(speed, 1)
         let lean = turn(look.isFlying ? 0 : 0.35, [1, 0, 0]), base = SIMD3<Float>(0, 0.20 + hop, 0)
         func part(_ place: SIMD3<Float>, _ half: SIMD3<Float>, _ color: SIMD3<Float>) { figure.add(base + lean.act(place), half, color, rotation: lean) }
         part([0, 0, 0], [0.085, 0.08, 0.13], main)
@@ -150,8 +177,10 @@ extension AnimalFigures {
                 figure.add(middle + tip.act([side * 0.08, 0, 0.015]), [0.085, 0.012, 0.06], wing * 0.8, rotation: tip)
             } else {
                 part([side * 0.095, 0.01, 0.04], [0.014, 0.055, 0.12], wing)
-                figure.add([side * 0.04, 0.06 + hop, 0.01], [0.01, 0.06, 0.01], beak)
-                figure.add([side * 0.04, 0.01 + hop, -0.02], [0.022, 0.01, 0.04], beak)
+                if !look.isSitting {
+                    figure.add([side * 0.04, 0.06 + hop, 0.01], [0.01, 0.06, 0.01], beak)
+                    figure.add([side * 0.04, 0.01 + hop, -0.02], [0.022, 0.01, 0.04], beak)
+                }
             }
         }
         let head = base + SIMD3<Float>(0, 0.13, -0.13)
@@ -159,6 +188,7 @@ extension AnimalFigures {
         figure.add(head + [0, -0.02, -0.095], [0.022, 0.018, 0.035], beak)
         for side in [Float(-1), 1] { figure.add(head + [side * 0.071, 0.015, -0.025], [0.006, 0.017, 0.017], dark) }
         if look.breed % 4 == 1 { figure.add(head + [0, 0.09, 0.02], [0.012, 0.035, 0.05], main * 0.8) }
+        if look.isTame { figure.add(head + [0, -0.075, 0.015], [0.066, 0.016, 0.062], ownerColor(look)) }
         return 0.45
     }
 
@@ -169,9 +199,19 @@ extension AnimalFigures {
         let mane = pick([0x2C2320, 0xC9BCA6, 0x17151A, 0xF4E8CC, 0x4A464C, 0xD9A05A], look)
         let sock = pick([0x2C2320, 0xD6CAB6, 0xE9E4DC, 0xF4E8CC, 0x5C585C, 0xEEE4D4], look)
         let gallop = min(max(speed - 5, 0) / 5, 1), bounce = abs(sin(seconds * (3 + min(speed, 12) * 0.35))) * 0.05 * min(speed / 3, 1)
-        legs(&figure, x: 0.17, front: -0.42, back: 0.44, hip: 0.84, half: 0.075, color: coat, foot: dark, footHeight: 0.10, seconds: seconds, speed: speed * 1.2, pace: 4)
-        for (z, side) in [(Float(-0.42), Float(1)), (0.44, -1)] where speed < 0.3 { figure.add([side * 0.17, 0.18, z], [0.080, 0.10, 0.080], sock) }
-        let b = SIMD3<Float>(0, bounce, 0)
+        if look.isSitting {
+            // The horse lies on the ground, and its legs are below its body.
+            for side in [Float(-1), 1] {
+                figure.add([side * 0.20, 0.09, -0.52], [0.07, 0.08, 0.24], coat)
+                figure.add([side * 0.20, 0.07, -0.80], [0.075, 0.07, 0.06], dark)
+                figure.add([side * 0.27, 0.13, 0.36], [0.07, 0.12, 0.26], coat * 0.92)
+                figure.add([side * 0.28, 0.07, 0.06], [0.07, 0.065, 0.06], dark)
+            }
+        } else {
+            legs(&figure, x: 0.17, front: -0.42, back: 0.44, hip: 0.84, half: 0.075, color: coat, foot: dark, footHeight: 0.10, seconds: seconds, speed: speed * 1.2, pace: 4)
+            for (z, side) in [(Float(-0.42), Float(1)), (0.44, -1)] where speed < 0.3 { figure.add([side * 0.17, 0.18, z], [0.080, 0.10, 0.080], sock) }
+        }
+        let b = SIMD3<Float>(0, look.isSitting ? -0.70 : bounce, 0)
         figure.add([0, 1.00, 0.02] + b, [0.25, 0.23, 0.60], coat)
         figure.add([0, 0.80, 0.02] + b, [0.20, 0.04, 0.46], coat * 0.85)
         // The neck goes up and to the front, and it goes lower when the horse runs.
@@ -191,7 +231,7 @@ extension AnimalFigures {
             face([side * 0.128, 0.03, -0.12], [0.008, 0.036, 0.040], Shape.color(0xF6F2E8))
             face([side * 0.132, 0.03, -0.13], [0.008, 0.030, 0.024], dark)
         }
-        let tail = turn(-0.25 - gallop * 0.9 + sin(seconds * 2.1) * 0.10, [1, 0, 0])
+        let tail = turn((look.isSitting ? -1.2 : -0.25) - gallop * 0.9 + sin(seconds * 2.1) * 0.10, [1, 0, 0])
         figure.add([0, 1.16, 0.62] + b + tail.act([0, -0.28, 0.02]), [0.055, 0.30, 0.055], mane, rotation: tail)
         if look.isTame, !look.isYoung {
             // A tame horse has a saddle and a blanket in the color of its owner.
@@ -200,7 +240,7 @@ extension AnimalFigures {
             figure.add([0, 1.255, 0.06] + b, [0.20, 0.03, 0.21], leather)
             figure.add([0, 1.31, 0.25] + b, [0.17, 0.05, 0.035], leather * 1.25)
             figure.add([0, 1.31, -0.13] + b, [0.07, 0.05, 0.035], leather * 1.25)
-            for side in [Float(-1), 1] { figure.add([side * 0.27, 0.86, 0.0] + b, [0.015, 0.16, 0.035], leather) }
+            for side in [Float(-1), 1] where !look.isSitting { figure.add([side * 0.27, 0.86, 0.0] + b, [0.015, 0.16, 0.035], leather) }
             face([0, -0.02, -0.25], [0.129, 0.125, 0.018], leather)
         }
         return 1.9

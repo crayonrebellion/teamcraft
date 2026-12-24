@@ -28,12 +28,15 @@ These keys always stay the same:
 
 | Button | Action |
 |---|---|
-| Left button | Attack. Hold it to dig. |
-| Left button with a stick on your wolf | Change the breed of the wolf |
+| Left button | Attack an animal, a monster, or a player. Hold it to dig. |
+| Left button on your tame animal | Tell it to stay, or to follow you again |
+| Left button with a stick on your tame animal | Change its breed |
 | Right button | Build, eat, drink, open a chest, or use a door |
-| Right button on an animal | Feed it, ride it, or tell a wolf to stay |
+| Right button on an animal | Feed it, ride a horse, or tell a wolf or a bird to stay |
 
 Hold Shift to build on a block that has its own use, such as a chest.
+
+When you look at an animal or a monster, its name and its health are below the center of the screen. For your wolf, you see its character and its power.
 
 ## Controller
 
@@ -53,6 +56,7 @@ Hold Shift to build on a block that has its own use, such as a chest.
 
 ## Satchel
 
+- Move the pointer to an item to see its name. The label also shows the energy of food, and the damage and the uses of a tool. This works in the satchel, in a chest, and in the recipe list.
 - Click an item, and then click its new place.
 - Hold Option for the second click to move one half of the items.
 - Select an item, and then select **Drop** to put it on the ground.

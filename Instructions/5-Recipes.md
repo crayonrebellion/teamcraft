@@ -109,6 +109,8 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Omelet | 1 Egg, 1 Cap Slice |
 | Berry Tart | 2 Grain, 3 Berries, 1 Egg |
 | Grilled Fin | 1 Glimmerfin, 1 Stick |
+| 3 Roast Meat | 3 Raw Meat, 1 Coal |
+| 3 Roast Poultry | 3 Raw Poultry, 1 Coal |
 
 ## At a kettle
 

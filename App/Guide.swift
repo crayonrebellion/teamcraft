@@ -38,10 +38,10 @@ final class Guide {
             return self?.hasOpenedMap == true && $0.panel == .none
         })
         let friend = Step(title: "Find an animal friend", hint: {
-            "Right-click a wild horse with apples from the trees, or a wild wolf with bones. Rattlekin and gravel have bones. A tame horse can carry you, and a tame wolf protects you."
+            "Right-click a wild horse with apples, a wild wolf with bones, or a wild bird with grain seeds. A tame animal follows you. Hit it to make it stay. Nobody can hurt it."
         }, isDone: { session in
             session.client.horse != nil || session.client.entities.values.contains {
-                [.horse, .wolf].contains($0.state.kind) && AnimalLook($0.state.detail).isTame && session.isNear($0.state.position, 8)
+                [.horse, .wolf, .bird].contains($0.state.kind) && AnimalLook($0.state.detail).isTame && session.isNear($0.state.position, 8)
             }
         })
         if isCreative {

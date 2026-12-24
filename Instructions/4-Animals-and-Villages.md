@@ -1,32 +1,73 @@
 # 4. Animals and villages
 
-## Wolves
+## Tame animals
 
-1. Get bones from rattlekin, gravel, or chests.
-2. Right-click a wild wolf with a bone. It becomes tame after one to three bones.
+You can tame wolves, horses, and birds. Right-click the wild animal with its food one to three times.
 
-A tame wolf has a collar in your color. It can do these things:
+| Animal | Food | Where you get the food |
+|---|---|---|
+| Wolf | Bones | Rattlekin, gravel, and chests |
+| Horse | Apples | Trees and chests |
+| Bird | Grain seeds | Tall grass and chests |
 
-- It follows you, and it comes to you when you are far away.
-- It attacks monsters near you.
-- It attacks a monster that you hit. It waits for your first hit before it attacks the Tide Warden.
-- It attacks a player that you hit, but only if the host permits damage between players.
+A tame animal has a band in your color, and it follows you. Nobody can hurt it.
 
 | Action | Result |
 |---|---|
-| Right-click your wolf | It stays, or it follows you again |
-| Left-click your wolf with a stick | It changes to the next of its eight breeds |
-| Right-click two tame wolves with bones | They have a young wolf |
+| Left-click your animal | It stays, or it follows you again |
+| Left-click your animal with a stick | It changes to its next breed |
+| Right-click your horse | You ride it |
+| Right-click your wolf or your bird | It stays, or it follows you again |
+| Right-click two tame animals with their food | They have a young animal |
 
-Only the owner can give these commands to a wolf.
+- Only the owner can give these commands.
+- A wolf has 8 breeds, a horse has 6, and a bird has 4.
+- An animal that follows you comes to you when you are far away.
+
+Birds fly away when you come near. Hold the seeds and approach slowly.
+
+## Wolves
+
+A tame wolf protects you:
+
+- It attacks monsters near you.
+- It attacks a monster or a wild animal that you hit. It waits for your first hit before it attacks the Tide Warden.
+- It attacks a player that you hit, but only if the host permits damage between players.
+
+Each wolf has one character and one power. You see them in the chat when the wolf becomes tame. Look at the wolf to see them again.
+Small lights around the wolf have the color of its power.
+
+| Character | How the wolf follows you |
+|---|---|
+| Loyal | It walks at your side |
+| Brave | It runs in front of you |
+| Playful | It runs in circles around you |
+| Shy | It follows from a distance |
+| Careful | It stays behind your back |
+| Curious | It looks at everything near you |
+| Bouncy | It hops while it follows you |
+| Lazy | It waits, and then it runs to you |
+
+| Power | What it does | Color |
+|---|---|---|
+| Fire Bite | The target burns for four seconds | Orange |
+| Frost Bite | The target is slow for four seconds | Light blue |
+| Storm Bite | Lightning hits up to three other monsters near the target | Yellow |
+| Kind Heart | The wolf gives you health | Pink |
+| Stone Paws | The bite throws the target back and stops it for a moment | Brown |
+| Shadow Jump | The wolf jumps to the target at once, and it bites harder | Purple |
+| Lucky Nose | The wolf finds items, and its targets leave two times more items | Green |
+| Light Shield | You get only half of the damage when the wolf is near you | White |
+
+Hold a bone or a stick to call your wolf to you.
 
 ## Horses
 
-1. Get apples from trees or chests.
-2. Right-click a wild horse with an apple. It becomes tame after one to three apples.
-3. Right-click the tame horse to ride it.
-4. Press W two times and hold it to go fast.
-5. Press Shift to leave the horse.
+1. Right-click your tame horse to ride it.
+2. Press W two times and hold it to go fast.
+3. Press Shift to leave the horse.
+
+A horse that stays lies on the ground. It follows you again after you ride it.
 
 ## Other animals
 
@@ -40,9 +81,9 @@ More food helps a young animal to grow faster.
 | Pig | Berries | Cap slices | It leaves them on the ground |
 | Puddle hen | Grain seeds | Eggs | It leaves them on the ground |
 | Shell tortoise | Berries | Fiber | It leaves it on the ground |
-| Bird | Grain seeds | Nothing | It flies away when you come near |
+| Bird | Grain seeds | Nothing | It can be your friend |
 
-Players and creatures cannot hurt animals.
+You can also hunt wild animals for meat. See [Hunt](3-Survival.md#hunt).
 
 ## Where the animals live
 

@@ -1,6 +1,20 @@
 import Foundation
 import GameCore
 
+/// The effects of the bites of special wolves.
+struct Ailments {
+    var burn = 0.0, freeze = 0.0, stun = 0.0
+    /// The player who gets the points.
+    var by: UInt16 = 0
+
+    /// Returns the damage from the fire.
+    mutating func step(_ time: Double) -> Float {
+        let damage = burn > 0 ? Float(time * 1.5) : 0
+        (burn, freeze, stun) = (max(burn - time, 0), max(freeze - time, 0), max(stun - time, 0))
+        return damage
+    }
+}
+
 struct Creature {
     var kind: CreatureKind
     var body: PlayerBody
@@ -14,6 +28,7 @@ struct Creature {
     var input = MoveInput()
     var goal: BlockPosition?
     var warden: WardenState?
+    var ailments = Ailments()
 }
 
 struct Spore {
@@ -57,6 +72,12 @@ extension GameHost {
         if stepNumber % (3 * 40) == 0 { for number in players.keys.sorted() { trySpawn(near: number) } }
         for id in creatures.keys.sorted() {
             guard var creature = creatures[id] else { continue }
+            creature.health -= creature.ailments.step(time)
+            if creature.health <= 0, creature.kind != .tideWarden {
+                creatures[id] = nil
+                reward(creature, creature.ailments.by)
+                continue
+            }
             let isKept = step(&creature, time)
             creatures[id] = isKept ? creature : nil
         }
@@ -151,6 +172,13 @@ extension GameHost {
         creature.thinkDelay -= time
         creature.hurtTime = max(creature.hurtTime - time, 0)
         let toTarget = Float(atan2(offset.x, -offset.z))
+        creature.body.speedFactor = creature.ailments.freeze > 0 ? 0.35 : 1
+        if creature.ailments.stun > 0 {
+            creature.input = MoveInput()
+            creature.attackDelay = max(creature.attackDelay, 0.3)
+            for _ in 0..<3 { creature.body.step(creature.input, yaw: creature.yaw, world: HostBlocks { self.block(at: $0) }, time: time / 3) }
+            return true
+        }
 
         switch creature.kind {
         case .gloomcap:
@@ -263,6 +291,7 @@ extension GameHost {
     }
 
     func attack(_ id: UInt32, _ number: UInt16) {
+        guard creatures[id] != nil else { return hitAnimal(id, number) }
         guard let player = players[number], player.vitals.isAlive, let creature = creatures[id],
               stepNumber - player.lastAttack >= 18 else { return }
         let offset = creature.body.position - player.pose.position, distance = length(offset)
@@ -274,22 +303,28 @@ extension GameHost {
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
             sendSatchel(number)
         }
-        strike(id, player.heldItem?.tool?.damage ?? 1.5, from: player.pose.position, push: 9, by: number)
+        strike(id, player.heldItem?.tool?.damage ?? 2, from: player.pose.position, push: 9, by: number)
     }
 
     /// Hurts a creature. The player gets the glimmer, also when a wolf bites for the player.
-    func strike(_ id: UInt32, _ damage: Float, from position: SIMD3<Double>, push: Double, by number: UInt16) {
+    func strike(_ id: UInt32, _ damage: Float, from position: SIMD3<Double>, push: Double, by number: UInt16, isLucky: Bool = false) {
         guard var creature = creatures[id] else { return }
         let isWarden = creature.kind == .tideWarden, offset = creature.body.position - position
-        if isWarden { damageWarden(&creature, damage, by: number) } else { creature.health -= damage }
+        if isWarden { damageWarden(&creature, damage, by: number) } else { creature.health -= Fight.damage(damage, health: creature.kind.health) }
         creature.hurtTime = 0.3
         if !isWarden { creature.body.velocity += offset / max(length(offset), 0.5) * [push, 0, push] + [0, push / 2, 0] }
         creatures[id] = creature.health > 0 ? creature : nil
         if creature.health <= 0 {
-            if isWarden { finishWarden(creature) } else { addGlimmer(creature.kind.glimmer, to: number) }
-            for stack in creature.kind.drops(random: .random(in: 0..<1)) {
-                addDrop(stack, at: creature.body.position + [0, 0.5, 0])
-            }
+            if isWarden { finishWarden(creature) }
+            reward(creature, number, isLucky: isLucky)
+        }
+    }
+
+    /// Gives the points, and puts the items on the ground.
+    private func reward(_ creature: Creature, _ number: UInt16, isLucky: Bool = false) {
+        if creature.kind != .tideWarden { addGlimmer(creature.kind.glimmer, to: number) }
+        for _ in 0..<(isLucky ? 2 : 1) {
+            for stack in creature.kind.drops(random: .random(in: 0..<1)) { addDrop(stack, at: creature.body.position + [0, 0.5, 0]) }
         }
     }
 
@@ -379,7 +414,9 @@ extension GameHost {
                 detail |= warden.action.rawValue << 1 | UInt16(min(max(creature.health / warden.strength, 0), 1) * 200) << 8
             }
             return EntityState(id: id, kind: kind, detail: detail, position: creature.body.position,
-                               yaw: creature.yaw)
+                               yaw: creature.yaw, condition: Condition(
+                                   health: creature.health / (creature.warden?.strength ?? creature.kind.health), isBurning: creature.ailments.burn > 0,
+                                   isFrozen: creature.ailments.freeze > 0, isStunned: creature.ailments.stun > 0).value)
         } + spores.map { EntityState(id: $0.key, kind: $0.value.isRock ? .tideRock : .spore, detail: 0, position: $0.value.position, yaw: 0) }
     }
 }

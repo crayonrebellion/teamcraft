@@ -115,6 +115,9 @@ public enum HeldItem {
         if item == .thing(.apple) {
             return [([0, 0.09, 0], [0.09, 0.085, 0.09], color, 0), ([0, 0.20, 0], [0.013, 0.035, 0.013], wood, 0), ([0.04, 0.21, 0], [0.035, 0.012, 0.022], Shape.color(0x6FAE4F), 0)]
         }
+        if [.thing(.rawMeat), .thing(.roastMeat), .thing(.rawPoultry), .thing(.roastPoultry)].contains(item) {
+            return [([0, 0.16, 0], [0.05, 0.10, 0.11], color, 0), ([0, 0.03, 0], [0.022, 0.06, 0.022], Shape.color(0xF6F0E2), 0)]
+        }
         guard let tool = item.tool, item != .thing(.shears) else {
             return [([0, 0.10, 0], [0.09, 0.11, 0.03], color, item.effect == nil ? 0 : 0.4), ([0, 0.23, 0], [0.04, 0.03, 0.025], color * 0.6, 0)]
         }

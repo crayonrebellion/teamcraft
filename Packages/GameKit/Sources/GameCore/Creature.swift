@@ -13,10 +13,10 @@ public enum CreatureKind: UInt8, CaseIterable, Sendable, Codable {
 
     public var health: Float {
         switch self {
-        case .gloomcap: 14
-        case .rattlekin: 8
-        case .duskwing: 6
-        case .tideling: 12
+        case .gloomcap: 24
+        case .rattlekin: 16
+        case .duskwing: 12
+        case .tideling: 20
         case .tideWarden: 260
         }
     }

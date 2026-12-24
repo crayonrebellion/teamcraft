@@ -14,6 +14,7 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case wellHeart, tidePearl, tideScale, vial
     case mendingDraught, swiftDraught, leapDraught, nightDraught, shellDraught, tideDraught
     case apple, bone, milk
+    case rawMeat, roastMeat, rawPoultry, roastPoultry
 }
 
 /// The use of a tool. The level is from 1 (wood) to 5 (starglass).
@@ -103,6 +104,9 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         case .berryTart: 12
         case .glimmerfin: 1
         case .grilledFin: 8
+        case .rawMeat, .rawPoultry: 2
+        case .roastMeat: 10
+        case .roastPoultry: 8
         default: nil
         }
     }

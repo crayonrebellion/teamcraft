@@ -30,13 +30,17 @@ Hold the food and right-click.
 | Food | Energy | How to get it |
 |---|---|---|
 | Berry Tart | 12 | Kiln |
+| Roast Meat | 10 | Kiln: 3 raw meat and 1 coal |
 | Omelet | 9 | Kiln |
 | Grilled Fin | 8 | Kiln |
+| Roast Poultry | 8 | Kiln: 3 raw poultry and 1 coal |
 | Loaf | 7 | Kiln |
 | Roasted Cap | 7 | Kiln |
 | Milk | 6 | A cow and a vial |
 | Apple | 4 | Trees and village chests |
 | Berries | 3 | Berry bushes |
+| Raw Meat | 2 | Cows, pigs, sheep, and other animals |
+| Raw Poultry | 2 | Puddle hens and birds |
 | Cap Slice | 1 | Gloomcaps and pigs |
 | Glimmerfin | 1 | Fishing |
 
@@ -87,6 +91,19 @@ One day in the game is 20 minutes, and the night is approximately 8 of these min
 - Right-click a bedroll to make it your home.
 - When all players use a bedroll at night, the morning comes.
 - Put lanterns near your house. Creatures do not appear near a strong light.
+
+## Hunt
+
+1. Left-click a wild animal to hit it. A blade does more damage than your hand.
+2. Follow the animal, because it runs away after a hit.
+3. Walk over the meat to collect it.
+4. Make roast meat in a kiln.
+
+- Each animal and each monster needs three hits or more, also with the best blade.
+- A wild wolf attacks you when you hit it.
+- An animal that you do not hit slowly gets its health back.
+- Animals leave items only in a survival world. Young animals leave nothing.
+- You cannot hurt a tame animal.
 
 ## Creatures of the dark
 

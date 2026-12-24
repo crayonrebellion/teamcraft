@@ -33,6 +33,7 @@ import GameCore
     #expect(natural.contains(.berryBush) && natural.contains(.glowKelp))
     var items = Set(CreatureKind.allCases.flatMap { $0.drops(random: 0) + $0.drops(random: 0.99) }.map(\.item))
     // The host tests confirm the gifts of the animals, the crops, and the fish.
+    items.formUnion(AnimalKind.allCases.flatMap { $0.drops(random: 0) }.map(\.item))
     items.formUnion(AnimalKind.allCases.compactMap(\.gift?.item) + [.thing(.grain), .thing(.glimmerfin), .thing(.tidePearl)])
     var last = -1
     while items.count != last {

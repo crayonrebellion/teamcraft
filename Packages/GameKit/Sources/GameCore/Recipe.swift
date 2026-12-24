@@ -121,6 +121,8 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.thing(.leapDraught), at: .kettle, thing(.vial, 1), block(.seaFan, 2), thing(.sparkDust, 1))
         add(.thing(.tideDraught), at: .kettle, thing(.vial, 1), block(.glowKelp, 2))
         add(.thing(.shellDraught), at: .kettle, thing(.vial, 1), thing(.tideScale, 1), block(.roseCoral, 1))
+        add(.thing(.roastMeat), 3, at: .kiln, thing(.rawMeat, 3), thing(.coal, 1))
+        add(.thing(.roastPoultry), 3, at: .kiln, thing(.rawPoultry, 3), thing(.coal, 1))
         return list
     }
 }

@@ -306,7 +306,8 @@ extension GameHost {
 
     func hurt(_ number: UInt16, _ amount: Float, _ reason: String) {
         guard amount > 0, settings.mode == .survival, players[number]?.vitals.isAlive == true else { return }
-        players[number]!.vitals.damage(players[number]!.effects[.shell] != nil ? amount / 2 : amount)
+        let part: Float = (players[number]!.effects[.shell] != nil ? 0.5 : 1) * (hasShield(number) ? 0.5 : 1)
+        players[number]!.vitals.damage(amount * part)
         if !players[number]!.vitals.isAlive { faint(number, reason) }
     }
 
@@ -382,7 +383,7 @@ extension GameHost {
             changedChests = []
             let open = Set(players.values.compactMap(\.openChest))
             chests = chests.filter { open.contains($0.key) }
-            try store.saveDetail("animals 1", data: animalData)
+            try store.saveDetail("animals 2", data: animalData)
             try store.saveDetail("animals 0", data: nil)
             guard areDropsChanged else { return }
             var writer = ByteWriter()

@@ -49,6 +49,7 @@ struct StackView: View {
 /// The satchel, the open chest, and the recipes.
 struct SatchelPanel: View {
     let session: GameSession
+    @State var label = HoverLabel()
     @State private var source: ItemPlace?
     @State private var search = ""
     @State private var showsOnlyPossible = false
@@ -85,6 +86,7 @@ struct SatchelPanel: View {
         }
         .fixedSize()
         .panel()
+        .showsItemNames(label)
         .onExitCommand { session.closePanel() }
     }
 
@@ -105,7 +107,7 @@ struct SatchelPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(source == place ? Color.amber : .clear, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
-                .help(stack?.title ?? "")
+                .itemName(stack)
                 .accessibilityLabel(stack.map { "\($0.count) \($0.title)" } ?? "Empty place")
             }
         }
@@ -158,7 +160,7 @@ private struct RecipeRow: View {
         let hasStation = session.stations.contains(recipe.station)
         let isReady = hasStation && session.satchel.canMake(recipe)
         HStack(spacing: 10) {
-            StackView(stack: recipe.result).frame(width: 42, height: 42)
+            StackView(stack: recipe.result).frame(width: 42, height: 42).itemName(recipe.result)
             VStack(alignment: .leading, spacing: 2) {
                 Text(recipe.result.item.name).font(.system(.callout, weight: .bold))
                 ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, part in

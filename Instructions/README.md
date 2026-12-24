@@ -6,8 +6,8 @@ These pages show all the options of the game.
 |---|---|
 | [1. Start and join](1-Start-and-Join.md) | Install the app, make a world, and play together |
 | [2. Controls](2-Controls.md) | Keys, mouse, controller, satchel, and map |
-| [3. Survival](3-Survival.md) | Health, food, tools, ore, farms, night, and creatures |
-| [4. Animals and villages](4-Animals-and-Villages.md) | Wolves, horses, other animals, apples, and village chests |
+| [3. Survival](3-Survival.md) | Health, food, tools, ore, farms, the hunt, night, and creatures |
+| [4. Animals and villages](4-Animals-and-Villages.md) | Wolves, horses, birds, other animals, apples, and village chests |
 | [5. Recipes](5-Recipes.md) | All items that you can make |
 | [6. Circuits](6-Circuits.md) | Wires, switches, gates, and pushers |
 | [7. Magic and the Underglow](7-Magic-and-the-Underglow.md) | Runes, drinks, wells, and the Tide Warden |
@@ -24,7 +24,10 @@ Make a **creative** world, and then do these steps:
 4. Press E, and click the apple, the bone, and the stick. They go into your bar.
 5. Right-click a wild horse with the apple until it is tame. Right-click it again to ride.
 6. Press Shift to leave the horse.
-7. Right-click a wild wolf with the bone until it is tame.
-8. Left-click the wolf with the stick to change its breed.
+7. Left-click the horse to make it stay. Left-click it again, and it follows you.
+8. Right-click a wild wolf with the bone until it is tame. The chat shows its character and its power.
+9. Left-click the wolf with the stick to change its breed. This also works for the horse.
+10. Right-click a wild bird with grain seeds until it is tame.
+11. Move the pointer to an item in the satchel or in a chest to see its name.
 
-To see the wolf protect you, use a **survival** world at night. Creative worlds have no monsters.
+Use a **survival** world for the hunt and for fights. Creative worlds have no monsters, and animals leave no meat there.

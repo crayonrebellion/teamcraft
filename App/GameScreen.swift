@@ -24,7 +24,10 @@ struct GameOverlay: View {
     var body: some View {
         ZStack {
             if session.panel == .none || session.panel == .chat { nameTags }
-            if session.panel == .none { Pointer() }
+            if session.panel == .none {
+                Pointer()
+                if let target = session.target { TargetView(target: target).offset(y: 58) }
+            }
             if session.panel == .none || session.panel == .chat {
                 VStack {
                     ZStack(alignment: .top) {
@@ -92,6 +95,29 @@ struct GameOverlay: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+}
+
+/// The name and the health of the animal or the creature in front of the player.
+private struct TargetView: View {
+    let target: GameSession.Target
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(target.name).font(.system(.callout, weight: .bold)).foregroundStyle(target.health == nil ? Color.amber : .white)
+            if let detail = target.detail { Text(detail).font(.caption).foregroundStyle(Color.mist) }
+            if let health = target.health {
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(.black.opacity(0.55))
+                    Rectangle().fill(health > 0.35 ? Color(hex: 0x7DBB6A) : Color(hex: 0xE0604C)).frame(width: max(130 * health, 3))
+                }
+                .frame(width: 130, height: 8)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color.night.opacity(0.72), in: .rect(cornerRadius: 3))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -209,8 +235,8 @@ private struct PausePanel: View {
                     row(keys.name(.sneak), "Sneak or sink")
                     row("\(keys.name(.run)), or \(keys.name(.forward)) two times", "Run")
                     if session.isCreative { row("\(keys.name(.fly)), or \(keys.name(.jump)) two times", "Fly") }
-                    row("Left button", "Dig or attack")
-                    row("Right button", "Build or use")
+                    row("Left button", "Dig, attack, or tell a pet to stay")
+                    row("Right button", "Build, use, feed, or ride")
                     row(keys.name(.inventory), session.isCreative ? "Blocks" : "Satchel")
                     row(keys.name(.map), "Map")
                     row(keys.name(.chat), "Chat")
@@ -240,9 +266,10 @@ private struct PausePanel: View {
 private struct BlockPanel: View {
     let session: GameSession
     @State private var search = ""
+    @State private var label = HoverLabel()
 
     /// The items that are useful in a creative world. Most of them are for animals.
-    private static let things: [Thing] = [.apple, .bone, .stick, .grain, .grainSeed, .berries, .shears]
+    private static let things: [Thing] = [.apple, .bone, .stick, .grain, .grainSeed, .berries, .shears, .ironBlade]
 
     private var items: [Item] {
         let blocks = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map { Item.block($0.kind) }
@@ -275,6 +302,7 @@ private struct BlockPanel: View {
                             .background(Color.mist.opacity(0.08), in: .rect(cornerRadius: 3))
                         }
                         .buttonStyle(.plain)
+                        .itemName(ItemStack(item))
                     }
                 }
             }
@@ -282,6 +310,7 @@ private struct BlockPanel: View {
         }
         .fixedSize()
         .panel()
+        .showsItemNames(label)
         .onExitCommand { session.panel = .none }
     }
 }

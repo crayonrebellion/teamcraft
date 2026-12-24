@@ -80,6 +80,10 @@ extension TexturePainter {
         case .apple: 0xD8322F
         case .bone: 0xF0EBDC
         case .milk: 0xF7F4EA
+        case .rawMeat: 0xD9535A
+        case .roastMeat: 0x9A5A34
+        case .rawPoultry: 0xF0B7A6
+        case .roastPoultry: 0xC98542
         default: 0xFFFFFF
         }
     }
@@ -231,6 +235,23 @@ extension TexturePainter {
             for (x, y) in [(Float(10), Float(40)), (18, 48), (38, 10), (46, 18)] { square(x, y, x + 10, y + 10, main) }
             square(12, 48, 18, 50, 0xC9C0A8)
             square(20, 56, 26, 58, 0xC9C0A8)
+        case .rawMeat, .roastMeat:
+            // A thick piece with a light edge and a bone.
+            square(12, 16, 52, 48, 0xF3DCC8)
+            square(16, 12, 48, 52, 0xF3DCC8)
+            square(16, 18, 48, 46, main)
+            square(20, 16, 44, 48, main)
+            square(36, 24, 44, 32, 0xF6F0E2)
+            square(38, 26, 42, 30, 0xC9B9A2)
+            for (x, y) in [(Float(20), Float(24)), (24, 38), (32, 34)] { square(x, y, x + 8, y + 3, thing == .rawMeat ? 0xF08A8A : 0x6B3A22) }
+        case .rawPoultry, .roastPoultry:
+            square(20, 12, 48, 36, main)
+            square(16, 16, 52, 32, main)
+            square(24, 36, 40, 42, main)
+            square(22, 16, 30, 22, thing == .rawPoultry ? 0xFBDDD2 : 0xE8B26A)
+            square(20, 42, 28, 48, 0xF6F0E2)
+            square(14, 46, 22, 54, 0xF6F0E2)
+            square(10, 50, 16, 58, 0xF6F0E2)
         case .shears:
             line(18, 50, 44, 14, width: 3.2, main)
             line(46, 50, 20, 14, width: 3.2, 0xB9AFA4)

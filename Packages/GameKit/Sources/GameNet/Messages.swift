@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 6
+    public static let version: UInt16 = 7
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -75,6 +75,8 @@ public struct EntityState: Sendable, Equatable {
     public var detail: UInt16
     public var position: SIMD3<Double>
     public var yaw: Float
+    /// The health and the condition of a living object.
+    public var condition: UInt16 = 0
 }
 
 public enum ClientMessage: Sendable, Equatable {
@@ -107,7 +109,7 @@ public enum ClientMessage: Sendable, Equatable {
     case engrave(slot: UInt8, rune: Rune)
     /// Hits a different player.
     case hitPlayer(UInt16)
-    /// Changes the look of a tame wolf.
+    /// Changes the look of a tame animal.
     case changeBreed(UInt32)
     /// Leaves the horse.
     case dismount
@@ -163,6 +165,7 @@ extension ByteWriter {
         write(value.id)
         write(value.kind.rawValue)
         write(value.detail)
+        write(value.condition)
         write(value.position.x)
         write(value.position.y)
         write(value.position.z)
@@ -195,9 +198,9 @@ extension ByteReader {
     }
 
     mutating func readEntity() throws -> EntityState {
-        let id = try read(UInt32.self), number = try read(UInt8.self), detail = try read(UInt16.self)
+        let id = try read(UInt32.self), number = try read(UInt8.self), detail = try read(UInt16.self), condition = try read(UInt16.self)
         guard let kind = EntityKind(rawValue: number) else { throw DataError.incorrect("object") }
-        return EntityState(id: id, kind: kind, detail: detail, position: try readPosition(), yaw: try readFloat())
+        return EntityState(id: id, kind: kind, detail: detail, position: try readPosition(), yaw: try readFloat(), condition: condition)
     }
 
     mutating func readPose() throws -> PlayerPose {

@@ -1,4 +1,4 @@
-/// The friendly animals. Players feed them, and they cannot be hurt.
+/// The animals. Players feed them, and they can hunt wild animals. Nobody can hurt a tame animal.
 /// Saved worlds contain these numbers. Add new cases only at the end.
 public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
     /// A hill animal with thick wool.
@@ -45,9 +45,44 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
         }
     }
 
-    public var canBeTame: Bool { self == .horse || self == .wolf }
+    public var canBeTame: Bool { self == .horse || self == .wolf || self == .bird }
 
-    /// The number of different looks. A stick changes the look of a tame wolf.
+    /// The name in a sentence.
+    public var word: String {
+        switch self {
+        case .puddleHen: "puddle hen"
+        case .shellTortoise: "shell tortoise"
+        default: "\(self)"
+        }
+    }
+
+    public var health: Float {
+        switch self {
+        case .bird: 6
+        case .puddleHen: 8
+        case .sheep, .pig: 16
+        case .woolback, .cow: 20
+        case .wolf: 22
+        case .shellTortoise, .horse: 26
+        }
+    }
+
+    /// The items that an adult animal leaves after a hunt.
+    public func drops(random: Float) -> [ItemStack] {
+        let more: UInt16 = random < 0.5 ? 0 : 1
+        return switch self {
+        case .cow: [ItemStack(.thing(.rawMeat), 3 + more)]
+        case .pig: [ItemStack(.thing(.rawMeat), 2 + more)]
+        case .sheep, .woolback: [ItemStack(.thing(.rawMeat), 1 + more), ItemStack(.thing(.wool), 1)]
+        case .horse: [ItemStack(.thing(.rawMeat), 2)]
+        case .puddleHen: [ItemStack(.thing(.rawPoultry), 1 + more)]
+        case .bird: [ItemStack(.thing(.rawPoultry), 1)]
+        case .shellTortoise: [ItemStack(.thing(.rawMeat), 1), ItemStack(.thing(.fiber), 1 + more)]
+        case .wolf: [ItemStack(.thing(.bone), 1 + more)]
+        }
+    }
+
+    /// The number of different looks. A stick changes the look of a tame animal.
     public var breedCount: UInt8 {
         switch self {
         case .woolback, .puddleHen, .shellTortoise: 1
@@ -75,14 +110,15 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
 
 /// The visible properties of an animal. They fit in the detail of its state.
 public struct AnimalLook: Sendable, Equatable {
-    public var isYoung = false, isBare = false, isHappy = false, isTame = false, isSitting = false, isFighting = false, isFlying = false
+    public var isYoung = false, isBare = false, isHappy = false, isTame = false, isSitting = false, isFighting = false, isFlying = false, isHurt = false
     /// The number of the look, from 0 to 15.
     public var breed: UInt8 = 0
     /// The color number of the collar, from 0 to 7.
     public var ownerColor: UInt8 = 0
 
     public init(isYoung: Bool = false, isBare: Bool = false, isHappy: Bool = false, isTame: Bool = false, isSitting: Bool = false,
-                isFighting: Bool = false, isFlying: Bool = false, breed: UInt8 = 0, ownerColor: UInt8 = 0) {
+                isFighting: Bool = false, isFlying: Bool = false, isHurt: Bool = false, breed: UInt8 = 0, ownerColor: UInt8 = 0) {
+        self.isHurt = isHurt
         (self.isYoung, self.isBare, self.isHappy, self.isTame) = (isYoung, isBare, isHappy, isTame)
         (self.isSitting, self.isFighting, self.isFlying, self.breed, self.ownerColor) = (isSitting, isFighting, isFlying, breed, ownerColor)
     }
@@ -90,13 +126,13 @@ public struct AnimalLook: Sendable, Equatable {
     public init(_ detail: UInt16) {
         func bit(_ index: UInt16) -> Bool { detail >> index & 1 == 1 }
         (isYoung, isBare, isHappy, isTame) = (bit(0), bit(1), bit(2), bit(3))
-        (isSitting, isFighting, isFlying) = (bit(4), bit(5), bit(6))
+        (isSitting, isFighting, isFlying, isHurt) = (bit(4), bit(5), bit(6), bit(7))
         breed = UInt8(detail >> 8 & 15)
         ownerColor = UInt8(detail >> 12 & 7)
     }
 
     public var detail: UInt16 {
-        let flags = [isYoung, isBare, isHappy, isTame, isSitting, isFighting, isFlying]
+        let flags = [isYoung, isBare, isHappy, isTame, isSitting, isFighting, isFlying, isHurt]
         return flags.enumerated().reduce(UInt16(breed & 15) << 8 | UInt16(ownerColor & 7) << 12) { $0 | ($1.element ? 1 << UInt16($1.offset) : 0) }
     }
 }

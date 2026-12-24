@@ -113,6 +113,10 @@ final class Sounds {
                     play(sound, session, at: place, volume: 0.6)
                 }
             case .woolback, .puddleHen, .shellTortoise, .sheep, .cow, .pig, .bird, .horse, .wolf:
+                if AnimalLook(state.detail).isHurt {
+                    newHurt.insert(id)
+                    if !hurt.contains(id) { play(Self.voice(state.kind), session, at: place, volume: 0.7) }
+                }
                 let isFighting = state.kind == .wolf && AnimalLook(state.detail).isFighting
                 if Double.random(in: 0..<1) < time / (isFighting ? 1 : 22) { play(Self.voice(state.kind), session, at: place, volume: 0.5) }
             case .spore, .tideRock:
