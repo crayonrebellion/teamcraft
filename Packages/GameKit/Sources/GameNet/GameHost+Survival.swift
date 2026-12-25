@@ -105,7 +105,7 @@ extension GameHost {
             if isOre, tool?.rune == .bounty, Float.random(in: 0..<1) < Float(tool!.runeLevel) * 0.3 { stack.count += 1 }
             // The player walks to the item to get it.
             addDrop(stack, at: position)
-            if isOre || broken.kind == .grainCrop { addGlimmer(Glimmer.points(for: kind, state: broken.state), to: number) }
+            if isOre || broken.kind.isCrop { addGlimmer(Glimmer.points(for: kind, state: broken.state), to: number) }
         }
         if kind == .gloomNest { addGlimmer(Glimmer.points(for: kind, state: 0), to: number) }
         if tool != nil, BlockDefinition.of(kind).hardness > 0.2 {

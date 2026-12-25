@@ -70,9 +70,9 @@ public enum WolfCharacter: UInt8, CaseIterable, Sendable, Codable {
 
     public var about: String {
         switch self {
-        case .loyal: "It walks at your side."
-        case .brave: "It runs in front of you."
-        case .playful: "It runs in circles around you."
+        case .loyal: "It walks at your right side."
+        case .brave: "It walks at your left side and is always ready."
+        case .playful: "It runs from side to side behind you."
         case .shy: "It follows from a distance."
         case .careful: "It stays behind your back."
         case .curious: "It looks at everything near you."

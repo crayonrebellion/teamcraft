@@ -9,15 +9,19 @@ public enum Explorer {
         0xF2A33A, 0x2FA7A0, 0xE0604C, 0x7D6BD6, 0x6FAE4F, 0xE07FA8, 0x4C8FD9, 0xEAD9A8,
     ]
 
+    /// The eyes and the head of a player who sits are lower by this distance.
+    public static let sittingDrop = 0.31
+
     /// The walk value increases with the distance that the player moves.
     public static func shapes(position: SIMD3<Double>, yaw: Float, pitch: Float, color: Int, walk: Float,
-                              speed: Float, isSneaking: Bool, isRiding: Bool = false, seconds: Float, held: Item? = nil, worn: [Item?] = [], light: SIMD4<Float>) -> [Shape] {
+                              speed: Float, isSneaking: Bool, isRiding: Bool = false, isSitting: Bool = false, seconds: Float, held: Item? = nil, worn: [Item?] = [], light: SIMD4<Float>) -> [Shape] {
         var figure = ShapeBuilder(origin: position, yaw: yaw, light: light)
         let bright = Shape.color(colors[((color % colors.count) + colors.count) % colors.count])
         let coat = Shape.color(0x3E5660), skin = Shape.color(0xE9C6A0), dark = Shape.color(0x232A33)
         let boot = Shape.color(0x6B4B43), leaf = Shape.color(0x8FA65A), crown = Shape.color(0x778F4C)
-        let strength = isRiding ? 0 : min(speed / 4, 1), swing = sin(walk * 2.4) * 0.7 * strength
-        let low: Float = isSneaking ? -0.14 : 0
+        let strength = isRiding || isSitting ? 0 : min(speed / 4, 1), swing = sin(walk * 2.4) * 0.7 * strength
+        // The feet of the figure stand on the seat, so the body of a player who sits is lower.
+        let low: Float = isSitting ? -Float(sittingDrop) : isSneaking ? -0.14 : 0
         func turn(_ angle: Float) -> simd_quatf { simd_quatf(angle: angle, axis: [1, 0, 0]) }
         /// Adds a box that turns around a joint, such as a shoulder.
         func limb(_ joint: SIMD3<Float>, _ angle: Float, _ place: SIMD3<Float>, _ half: SIMD3<Float>, _ color: SIMD3<Float>) {
@@ -38,6 +42,13 @@ public enum Explorer {
                 figure.add([side * 0.20, 0.42, -0.13], [0.09, 0.09, 0.20], trousers)
                 figure.add([side * 0.33, 0.27, -0.26], [0.075, 0.17, 0.085], trousers)
                 figure.add([side * 0.33, 0.07, -0.30], [0.085, 0.07, 0.14], boots)
+                continue
+            }
+            if isSitting {
+                // The upper legs lie on the seat, and the lower legs hang in front of it.
+                figure.add([side * 0.125, 0.10, -0.20], [0.095, 0.095, 0.24], trousers)
+                figure.add([side * 0.125, -0.14, -0.38], [0.09, 0.18, 0.085], trousers * 0.92)
+                figure.add([side * 0.125, -0.40, -0.42], [0.10, 0.07, 0.14], boots)
                 continue
             }
             limb(hip, side * swing, [0, -0.13, 0], [0.095, 0.15, 0.095], trousers)

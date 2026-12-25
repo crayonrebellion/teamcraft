@@ -33,6 +33,11 @@ public enum BlockKind: UInt16, CaseIterable, Sendable, Codable {
     case blossomLog, blossomLeaves, blossomPlanks, blossomSeedling, rosepetal, starflower
     case giantLog, giantLeaves, giantPlanks, giantSeedling, fern
     case glowcapStem, glowcapTop, smallGlowcap
+    // The furniture and the food plants of version 0.6.
+    case amberChair, silverChair, needleChair, blossomChair, giantChair
+    case amberTable, silverTable, needleTable, blossomTable, giantTable
+    case sofa, rug, fairyLights, fireplace, coldFireplace, floorLamp, hangingLamp, bookshelf, flowerPot, painting
+    case carrotCrop, potatoCrop, tomatoCrop, cornCrop, strawberryCrop, pumpkinCrop
 
     /// Soil with a cover of living plants.
     public var isTurf: Bool { [.turf, .snowTurf, .amberTurf, .silverTurf, .blossomTurf, .mossTurf, .glowTurf].contains(self) }
@@ -242,6 +247,32 @@ public struct BlockDefinition: Sendable {
         case .glowcapStem: .init(kind, "Glowcap Stem", hardness: 1, tool: .axe)
         case .glowcapTop: .init(kind, "Glowcap", light: [6, 11, 13], hardness: 0.8, tool: .axe)
         case .smallGlowcap: .init(kind, "Small Glowcap", .plant, solid: false, opacity: 0, light: [3, 7, 8], hardness: 0.1)
+        case .amberChair: part(kind, "Amberwood Chair", hardness: 1, tool: .axe)
+        case .silverChair: part(kind, "Silverwood Chair", hardness: 1, tool: .axe)
+        case .needleChair: part(kind, "Needlewood Chair", hardness: 1, tool: .axe)
+        case .blossomChair: part(kind, "Blossomwood Chair", hardness: 1, tool: .axe)
+        case .giantChair: part(kind, "Giantwood Chair", hardness: 1, tool: .axe)
+        case .amberTable: part(kind, "Amberwood Table", hardness: 1, tool: .axe)
+        case .silverTable: part(kind, "Silverwood Table", hardness: 1, tool: .axe)
+        case .needleTable: part(kind, "Needlewood Table", hardness: 1, tool: .axe)
+        case .blossomTable: part(kind, "Blossomwood Table", hardness: 1, tool: .axe)
+        case .giantTable: part(kind, "Giantwood Table", hardness: 1, tool: .axe)
+        case .sofa: part(kind, "Sofa", hardness: 1, tool: .axe)
+        case .rug: part(kind, "Rug", solid: false, hardness: 0.3)
+        case .fairyLights: part(kind, "Fairy Lights", solid: false, light: [11, 9, 6], hardness: 0.2)
+        case .fireplace: part(kind, "Fireplace", light: [15, 10, 5], hardness: 3, tool: .pick)
+        case .coldFireplace: part(kind, "Cold Fireplace", hardness: 3, tool: .pick)
+        case .floorLamp: part(kind, "Floor Lamp", light: [14, 12, 8], hardness: 0.5)
+        case .hangingLamp: part(kind, "Hanging Lamp", solid: false, light: [14, 12, 8], hardness: 0.5)
+        case .bookshelf: .init(kind, "Bookshelf", hardness: 2, tool: .axe)
+        case .flowerPot: part(kind, "Flower Pot", solid: false, hardness: 0.2)
+        case .painting: part(kind, "Painting", solid: false, hardness: 0.3)
+        case .carrotCrop: plant(kind, "Carrot Plant")
+        case .potatoCrop: plant(kind, "Potato Plant")
+        case .tomatoCrop: plant(kind, "Tomato Plant")
+        case .cornCrop: plant(kind, "Corn Plant")
+        case .strawberryCrop: plant(kind, "Strawberry Plant")
+        case .pumpkinCrop: plant(kind, "Pumpkin Plant")
         default: shaped(kind)
         }
     }

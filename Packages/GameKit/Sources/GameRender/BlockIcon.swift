@@ -13,7 +13,7 @@ public enum BlockIcon {
         let isCutout = kind.isCutout
         let s = CGFloat(size), unit = CGRect(x: 0, y: 0, width: 1, height: 1)
         if BlockDefinition.of(kind).shape == .plant {
-            guard let picture = picture(kind == .grainCrop ? .grain3 : faces.side, isCutout: true, shade: 1) else { return nil }
+            guard let picture = picture(kind.isCrop ? faces.side.next(3) : faces.side, isCutout: true, shade: 1) else { return nil }
             context.draw(picture, in: CGRect(x: s * 0.08, y: s * 0.06, width: s * 0.84, height: s * 0.84))
             return context.makeImage()
         }
@@ -43,13 +43,13 @@ public enum BlockIcon {
         let block = Block(kind, state: kind.isDoor ? 0 : [.ladder, .pusher, .puller].contains(kind) ? 2 : 0)
         var boxes = block.boxes
         if kind.isFence { boxes = [1, 3].flatMap { d in [UInt8(5), 11].map { BlockBox(from: [7, $0, 0], to: [9, $0 + 3, 6], .main).turned(to: d) } } + boxes }
+        if kind == .sofa { boxes += [Furniture.sofaArm(side: -1), Furniture.sofaArm(side: 1)] }
         if block.isWire { boxes += (0..<4).map { BlockBox(from: [7, 0, 0], to: [9, 1, 6], .dark).turned(to: $0) } }
-        // The left side of the picture shows the side with positive z.
-        func far(_ box: BlockBox) -> Int { Int(box.low.x) - Int(box.high.z) - Int(box.low.y) }
+        if [.painting, .fairyLights].contains(kind) { return drawFront(boxes, of: block, in: context, size: size) }
         func point(_ a: CGFloat, _ b: CGFloat, _ h: CGFloat) -> CGPoint {
             CGPoint(x: 0.5 + 0.44 * (a - b), y: 0.02 + 0.22 * (a + b) + 0.48 * h)
         }
-        for box in boxes.sorted(by: { far($0) > far($1) }) {
+        for box in fromBack(boxes) {
             let faces = TextureID.faces(of: block, box.part)
             func v(_ value: UInt8) -> CGFloat { CGFloat(value) / 16 }
             let a0 = 1 - v(box.high.z), a1 = 1 - v(box.low.z), b0 = v(box.low.x), b1 = v(box.high.x), h0 = v(box.low.y), h1 = v(box.high.y)
@@ -69,6 +69,29 @@ public enum BlockIcon {
                 context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
                 context.restoreGState()
             }
+        }
+    }
+
+    /// The order in which no box covers a box that is nearer. The left side of the picture shows the side with positive z.
+    private static func fromBack(_ boxes: [BlockBox]) -> [BlockBox] {
+        func isBehind(_ a: BlockBox, _ b: BlockBox) -> Bool { a.low.x >= b.high.x || a.high.z <= b.low.z || a.high.y <= b.low.y }
+        var rest = boxes, result: [BlockBox] = []
+        while !rest.isEmpty {
+            let next = rest.indices.first { i in rest.indices.allSatisfy { $0 == i || !isBehind(rest[$0], rest[i]) || isBehind(rest[i], rest[$0]) } }
+            result.append(rest.remove(at: next ?? 0))
+        }
+        return result
+    }
+
+    /// Draws a flat object on a wall from the front.
+    private static func drawFront(_ boxes: [BlockBox], of block: Block, in context: CGContext, size: CGFloat) {
+        for box in boxes.sorted(by: { $0.high.z < $1.high.z }) {
+            guard let picture = picture(TextureID.faces(of: block, box.part).side, isCutout: false, shade: 1) else { continue }
+            let unit = size / 16
+            context.saveGState()
+            context.clip(to: CGRect(x: CGFloat(box.low.x) * unit, y: CGFloat(box.low.y) * unit, width: CGFloat(box.high.x - box.low.x) * unit, height: CGFloat(box.high.y - box.low.y) * unit))
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: size, height: size))
+            context.restoreGState()
         }
     }
 

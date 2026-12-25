@@ -134,7 +134,8 @@ public enum Treasure {
              (.thing(.copperAxe), 1, 1), (.thing(.shears), 1, 1), (.thing(.sparkDust), 2, 6), (.thing(.copperShovel), 1, 1)]
         case 4: // A store for food
             [(.thing(.apple), 3, 8), (.thing(.grain), 4, 12), (.thing(.grainSeed), 4, 10), (.thing(.egg), 1, 4), (.thing(.berries), 3, 8),
-             (.thing(.bone), 2, 5), (.thing(.loaf), 2, 4), (.block(.amberSeedling), 1, 3), (.thing(.fishingRod), 1, 1)]
+             (.thing(.bone), 2, 5), (.thing(.loaf), 2, 4), (.block(.amberSeedling), 1, 3), (.thing(.fishingRod), 1, 1),
+             (.thing(.carrot), 2, 5), (.thing(.potato), 2, 5), (.thing(.tomato), 2, 5), (.thing(.corn), 2, 5), (.thing(.strawberry), 2, 5), (.thing(.pumpkin), 1, 2)]
         case 5: // The study of a person who made drinks
             [(.thing(.vial), 2, 5), (.thing(.starglass), 1, 3), (.thing(.duskDust), 2, 5), (.thing(.sparkDust), 3, 8), (.thing(.mendingDraught), 1, 2),
              (.thing(.swiftDraught), 1, 1), (.thing(.nightDraught), 1, 1), (.thing(.shellDraught), 1, 1), (.block(.bluebell), 2, 4)]

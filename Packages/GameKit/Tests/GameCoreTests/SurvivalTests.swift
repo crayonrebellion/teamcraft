@@ -43,7 +43,8 @@ import GameCore
         let tools: [ToolInfo?] = [nil] + items.compactMap(\.tool)
         for kind in natural {
             for tool in tools {
-                for random in [Float(0), 0.7, 0.99] {
+                // The values from 0.79 give each of the wild food plants.
+                for random in [Float(0), 0.7, 0.79, 0.81, 0.83, 0.85, 0.87, 0.89, 0.99] {
                     items.formUnion(Mining.drops(from: kind, with: tool, random: random).map(\.item))
                 }
             }

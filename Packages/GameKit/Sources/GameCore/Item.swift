@@ -25,6 +25,9 @@ public enum Thing: UInt16, CaseIterable, Sendable, Codable {
     case nameTag
     /// A cord that pulls an animal.
     case leash
+    // The food plants of version 0.6 and their meals.
+    case carrot, potato, tomato, corn, strawberry, pumpkin
+    case bakedPotato, roastedCorn, vegetableStew, pumpkinPie, fruitSalad
 }
 
 /// One part of the armor of a player. The level is 1 (copper), 2 (iron), or 3 (starglass).
@@ -165,6 +168,12 @@ public struct Item: RawRepresentable, Hashable, Sendable, Codable {
         case .roastMeat: 10
         case .roastPoultry: 8
         case .honeycomb: 5
+        case .carrot, .tomato, .corn, .strawberry: 3
+        case .potato, .pumpkin: 2
+        case .bakedPotato, .roastedCorn: 8
+        case .vegetableStew: 14
+        case .pumpkinPie: 13
+        case .fruitSalad: 11
         default: nil
         }
     }
@@ -253,6 +262,9 @@ public enum Mining {
         if broken.kind == .grainCrop, broken.state >= Farming.ripeStage {
             return [ItemStack(.thing(.grain), random < 0.5 ? 2 : 3), ItemStack(.thing(.grainSeed), random < 0.4 ? 2 : 1)]
         }
+        if let crop = Farming.crops.first(where: { $0.plant == broken.kind }) {
+            return [ItemStack(.thing(crop.food), broken.state < Farming.ripeStage ? 1 : 2 + UInt16(random * 3))]
+        }
         if broken.kind == .beeHive { return [ItemStack(.thing(.honeycomb), random < 0.5 ? 2 : 3), ItemStack(.block(.emptyHive))] }
         // A green apple is not ready.
         if broken.kind == .hangingApple, broken.state != 0 { return [] }
@@ -281,6 +293,7 @@ public enum Mining {
         case .stone: return [ItemStack(.block(.rubble))]
         case .hangingApple: return [ItemStack(.thing(.apple))]
         case .dimLantern: return [ItemStack(.block(.lantern))]
+        case .coldFireplace: return [ItemStack(.block(.fireplace))]
         case .turf, .snowTurf, .tilledSoil, .amberTurf, .silverTurf, .blossomTurf, .mossTurf, .glowTurf: return [ItemStack(.block(.soil))]
         case .clay: return some(.clayLump, 3, 4)
         case .coalOre: return some(.coal, 1, 3)
@@ -288,8 +301,10 @@ public enum Mining {
         case .ironOre: return some(.ironLump, 1, 2)
         case .sparkOre: return some(.sparkDust, 3, 5)
         case .starglassOre: return some(.starglass, 1, 2)
-        case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.78 ? [ItemStack(.thing(.grainSeed))] : []
-        case .dryGrass, .fern: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.7 ? [ItemStack(.thing(.grainSeed))] : []
+        case .tallGrass: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.78 ? [ItemStack(.thing(.grainSeed))]
+            : random < 0.90 ? [ItemStack(.thing(Farming.wildFood(random: (random - 0.78) / 0.12)))] : []
+        case .dryGrass, .fern: return random < 0.6 ? some(.fiber, 1, 1) : random < 0.7 ? [ItemStack(.thing(.grainSeed))]
+            : random < 0.82 ? [ItemStack(.thing(Farming.wildFood(random: (random - 0.7) / 0.12)))] : []
         case .emberVein: return some(.coal, 1, 2)
         case .grainCrop: return [ItemStack(.thing(.grainSeed))]
         // Old bones are in the gravel.

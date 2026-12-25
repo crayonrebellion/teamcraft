@@ -9,6 +9,8 @@ struct Breath {
     var power: WolfPower
     /// The player who flies on the dragon.
     var by: UInt16
+    /// A dragon with three heads has three breaths, and each of them is weaker.
+    var strength: Float = 1
     var age = 0.0
     /// A breath hits each monster and each animal one time.
     var hits: Set<UInt32> = []
@@ -47,8 +49,9 @@ extension GameHost {
         dragon.yaw = Float(atan2(offset.x, -offset.z))
         dragon.isFighting = dragon.growlTime > Self.growlLength
         guard dragon.isFighting else { return true }
-        run(&dragon, to: armed.pose.position, near: 3, isFast: true)
-        if length(offset) < 4.4, dragon.attackDelay == 0 {
+        let scale = AnimalKind.dragonScale(breed: dragon.breed)
+        run(&dragon, to: armed.pose.position, near: 3 * scale, isFast: true)
+        if length(offset) < 1.4 + 3 * scale, dragon.attackDelay == 0 {
             dragon.attackDelay = 1.3
             hurt(armed.number, AnimalKind.dragon.strength, "The dragon did not like the blade.")
         }
@@ -113,12 +116,16 @@ extension GameHost {
         guard let player = players[number], player.vitals.isAlive, let id = player.horse, let dragon = animals[id], dragon.kind == .dragon,
               let power = dragon.power, stepNumber - player.lastBreath >= 50 else { return }
         players[number]!.lastBreath = stepNumber
-        let view = player.viewDirection, chest = player.pose.position + [0, 2.4, 0]
+        let scale = AnimalKind.dragonScale(breed: dragon.breed), isTriple = AnimalKind.dragonHeads(breed: dragon.breed) == 3
+        let center = player.viewDirection, chest = player.pose.position + [0, 2.4 * scale, 0]
         // The breath starts at the mouth. When a block is between the body and the mouth, it starts in front of this block.
-        var far = 0.0
-        while far < 3.2, block(at: cell(chest + view * (far + 0.4)))?.definition.isSolid == false { far += 0.4 }
-        breaths[nextEntity] = Breath(position: chest + view * far, velocity: view * 20, yaw: player.pose.yaw, power: power, by: number)
-        nextEntity &+= 1
+        for angle in isTriple ? [-0.16, 0, 0.16] : [0.0] {
+            let view = SIMD3(center.x * cos(angle) - center.z * sin(angle), center.y, center.z * cos(angle) + center.x * sin(angle))
+            var far = 0.0
+            while far < 3.2 * scale, block(at: cell(chest + view * (far + 0.4)))?.definition.isSolid == false { far += 0.4 }
+            breaths[nextEntity] = Breath(position: chest + view * far, velocity: view * 20, yaw: player.pose.yaw + Float(angle), power: power, by: number, strength: isTriple ? 0.5 : 1)
+            nextEntity &+= 1
+        }
     }
 
     func stepBreaths(time: Double) {
@@ -195,7 +202,7 @@ extension GameHost {
     private func help(plantAt place: BlockPosition) {
         guard let plant = block(at: place), Farming.isGrowing(plant), !isGuarded(place) else { return }
         switch plant.kind {
-        case .grainCrop: setBlock(Block(.grainCrop, state: plant.state + 1), at: place)
+        case _ where plant.kind.isCrop: setBlock(Block(plant.kind, state: plant.state + 1), at: place)
         case .hangingApple: setBlock(Block(.hangingApple), at: place)
         case .emptyHive: break
         default: growTree(plant.kind, at: place)
@@ -212,7 +219,7 @@ extension GameHost {
             }
             return
         }
-        let damage: Float = breath.power == .fire || breath.power == .storm ? 9 : 6, push = breath.power == .stone ? 18.0 : 5
+        let damage: Float = (breath.power == .fire || breath.power == .storm ? 9 : 6) * breath.strength, push = breath.power == .stone ? 18.0 : 5
         let reach = breath.power == .storm ? 4.0 : 2.4
         for (id, creature) in creatures where !breath.hits.contains(id) && length(creature.body.position + [0, 0.9, 0] - center) < reach {
             breath.hits.insert(id)

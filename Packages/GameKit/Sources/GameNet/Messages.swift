@@ -2,7 +2,7 @@ import GameCore
 
 public enum Protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    public static let version: UInt16 = 10
+    public static let version: UInt16 = 11
     public static let largestClientMessage = 16 * 1024
     public static let largestHostMessage = 1024 * 1024
     public static let largestPlayerCount = 8
@@ -33,9 +33,10 @@ public struct PlayerPose: Sendable, Equatable {
     public var isFlying: Bool
     public var isOnGround: Bool
     public var isRunning: Bool
+    public var isSitting: Bool
 
     public init(position: SIMD3<Double>, yaw: Float = 0, pitch: Float = 0, isSneaking: Bool = false,
-                isFlying: Bool = false, isOnGround: Bool = false, isRunning: Bool = false) {
+                isFlying: Bool = false, isOnGround: Bool = false, isRunning: Bool = false, isSitting: Bool = false) {
         self.position = position
         self.yaw = yaw
         self.pitch = pitch
@@ -43,6 +44,7 @@ public struct PlayerPose: Sendable, Equatable {
         self.isFlying = isFlying
         self.isOnGround = isOnGround
         self.isRunning = isRunning
+        self.isSitting = isSitting
     }
 }
 
@@ -232,7 +234,7 @@ extension ByteWriter {
         write(value.yaw)
         write(value.pitch)
         let flags = (value.isSneaking ? 1 : 0) | (value.isFlying ? 2 : 0) | (value.isOnGround ? 4 : 0)
-            | (value.isRunning ? 8 : 0)
+            | (value.isRunning ? 8 : 0) | (value.isSitting ? 16 : 0)
         write(UInt8(flags))
     }
 }
@@ -280,7 +282,7 @@ extension ByteReader {
         let position = try readPosition()
         let yaw = try readFloat(), pitch = try readFloat(), flags = try read(UInt8.self)
         return PlayerPose(position: position, yaw: yaw, pitch: pitch, isSneaking: flags & 1 != 0, isFlying: flags & 2 != 0,
-                          isOnGround: flags & 4 != 0, isRunning: flags & 8 != 0)
+                          isOnGround: flags & 4 != 0, isRunning: flags & 8 != 0, isSitting: flags & 16 != 0)
     }
 }
 

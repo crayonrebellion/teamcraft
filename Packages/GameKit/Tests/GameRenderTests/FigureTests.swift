@@ -27,8 +27,8 @@ private let light = SIMD4<Float>(1, 0, 0, 0)
 
 // MARK: Dragons
 
-private func dragon(_ motion: DragonMotion, isFlying: Bool = true, seconds: Float = 1) -> [Shape] {
-    AnimalFigures.shapes(.dragon, look: AnimalLook(isFlying: isFlying), position: .zero, yaw: 0, seconds: seconds, speed: 8, motion: motion, light: light)
+private func dragon(_ motion: DragonMotion, breed: UInt8 = 0, isFlying: Bool = true, seconds: Float = 1) -> [Shape] {
+    AnimalFigures.shapes(.dragon, look: AnimalLook(isFlying: isFlying, breed: breed), position: .zero, yaw: 0, seconds: seconds, speed: 8, motion: motion, light: light)
 }
 
 @Test func dragonIsTwoTimesLargerAndHasWideWings() {
@@ -37,7 +37,20 @@ private func dragon(_ motion: DragonMotion, isFlying: Bool = true, seconds: Floa
     // The dragon of version 1.4 was approximately 3.5 blocks long, and its wings were 3.5 blocks wide.
     #expect(long > 6.4, "\(long)")
     #expect(wide > 7, "\(wide)")
-    #expect(closed < 2, "The wings lie on the body: \(closed)")
+    #expect(closed < 2.2, "The wings lie on the body: \(closed)")
+}
+
+@Test func eachTypeOfDragonHasItsOwnBodyAndSize() {
+    var counts: Set<Int> = [], heights: Set<Double> = []
+    for breed in 0..<AnimalKind.dragon.breedCount {
+        let shapes = dragon(DragonMotion(), breed: breed, isFlying: false)
+        counts.insert(shapes.count)
+        heights.insert(AnimalFigures.seatHeight(of: .dragon, breed: breed))
+        #expect(shapes.allSatisfy { $0.position.x.isFinite && $0.position.y.isFinite && $0.position.z.isFinite })
+        #expect(shapes.map(\.position.y).min()! > -0.1, "Type \(breed) goes into the ground")
+    }
+    #expect(counts.count == 7 && heights.count == 7)
+    #expect(AnimalKind.dragonHeads(breed: 1) == 3)
 }
 
 @Test func dragonMovesSmoothly() {
@@ -63,15 +76,15 @@ private func dragon(_ motion: DragonMotion, isFlying: Bool = true, seconds: Floa
     #expect(largest < 0.35, "One part moved \(largest) blocks in one picture")
 }
 
-@Test func headOfTheDragonStaysBelowTheViewOfItsRider() {
+@Test(arguments: UInt8(0)..<7) func headOfTheDragonStaysBelowTheViewOfItsRider(_ breed: UInt8) {
     var motion = DragonMotion(), place = SIMD3<Double>(0, 50, 0)
     // The rider looks straight ahead and holds the key to go up.
     for step in 0..<240 {
         place += [0, 7.0 / 60, -12.0 / 60]
         motion.update(position: place, yaw: 0, isFlying: true, isRidden: true, view: 0, now: Double(step) / 60)
     }
-    let eye = AnimalFigures.seatHeight(of: .dragon) + PlayerBody.eyeHeight
-    for shape in dragon(motion) where shape.position.z < -2 && abs(shape.position.x) < 0.5 {
-        #expect(shape.position.y + 0.3 < eye - 0.1 * -shape.position.z, "\(shape.position)")
+    let eye = AnimalFigures.seatHeight(of: .dragon, breed: breed) + PlayerBody.eyeHeight
+    for shape in dragon(motion, breed: breed) where shape.position.z < -2 && abs(shape.position.x) < 0.5 {
+        #expect(shape.position.y + 0.3 < eye - 0.1 * -shape.position.z, "\(shape.position), the eye is at \(eye)")
     }
 }

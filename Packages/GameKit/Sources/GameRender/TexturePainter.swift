@@ -25,7 +25,10 @@ struct TexturePainter {
     /// The pictures with fully clear parts.
     private static let cutouts: Set<TextureID> = Set(BlockDefinition.all.filter {
         $0.shape == .plant || $0.tool == .shears || $0.kind == .glass
-    }.map { TextureID.faces(of: $0.kind).side } + [.grain0, .grain1, .grain2, .grain3])
+    }.flatMap { definition in
+        let side = TextureID.faces(of: definition.kind).side
+        return definition.kind.isCrop ? (0..<4).map { side.next($0) } : [side]
+    })
 
     /// Gives each square of pixels one color.
     mutating func makePixels(_ count: Int, isCutout: Bool) {
@@ -292,6 +295,7 @@ struct TexturePainter {
     mutating func draw(_ id: TextureID) {
         let greens: [UInt32] = [0x86A35F, 0x789A5C, 0x97B06B, 0x6B8F5E, 0xA9BB74]
         let snows: [UInt32] = [0xF4F8FA, 0xDCE9F0, 0xE8F0F2, 0xCFDFEA]
+        if drawFurniture(id) || drawCrop(id) { return }
         switch id {
         case .stone: stone(0x7C8486, [0x8B9391, 0x6C7579, 0x99A09B, 0x747C82])
         case .darkstone: stone(0x454B5C, [0x525869, 0x3A4051, 0x5B5E72, 0x3F4A58])
@@ -711,6 +715,7 @@ struct TexturePainter {
         case .thornbush:
             for _ in 0..<16 { line(32, 60, between(8, 56), between(16, 44), width: 1.4, 0x8A6A48) }
             for _ in 0..<30 { dab(between(10, 54), between(16, 46), 2.4, 1.8, Self.hex(0xA7A860), soft: 0.2) }
+        default: break
         }
     }
 }

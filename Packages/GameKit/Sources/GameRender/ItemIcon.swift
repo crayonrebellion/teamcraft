@@ -42,6 +42,7 @@ extension TexturePainter {
         if let tool = Item.thing(thing).tool, thing != .shears {
             return [0xCF9A5B, 0x8D9490, 0xD98450, 0xD9CFC4, 0xA98CF0][Int(tool.tier) - 1]
         }
+        if let food = foodColor(thing) { return food }
         return switch thing {
         case .stick: 0x9C7450
         case .fiber: 0x97B06B
@@ -129,6 +130,7 @@ extension TexturePainter {
             }
             return
         }
+        if drawFood(thing) { return }
         switch thing {
         case .stick:
             line(16, 50, 48, 14, width: 3.2, 0x7E573C)

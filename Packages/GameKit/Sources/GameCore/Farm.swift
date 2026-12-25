@@ -83,7 +83,7 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
     }
 
     /// The largest distance from which a player can touch or hit the animal. A dragon is large, so its center is far away.
-    public var reach: Double { self == .dragon ? 7.5 : 5 }
+    public var reach: Double { self == .dragon ? 9 : 5 }
 
     /// The damage when a wild animal hits a pet that attacks it.
     public var strength: Float {
@@ -187,6 +187,21 @@ public enum AnimalKind: UInt8, CaseIterable, Sendable, Codable {
         }
     }
 
+    /// The size of each type of dragon. The number 1 is a dragon that is approximately 8 blocks long.
+    public static func dragonScale(breed: UInt8) -> Double {
+        let sizes = [1, 1.15, 1.05, 0.85, 0.7, 1.35, 1.2]
+        return sizes[Int(breed) % sizes.count]
+    }
+
+    /// The Cinder dragon has three heads.
+    public static func dragonHeads(breed: UInt8) -> Int { breed % 7 == 1 ? 3 : 1 }
+
+    /// The name of each type of dragon.
+    public static func dragonName(breed: UInt8) -> String {
+        let names = ["Ember", "Cinder", "Rime", "Gale", "Bloom", "Crag", "Moss"]
+        return names[Int(breed) % names.count]
+    }
+
     /// The breath of a wild dragon with this look.
     public static func dragonPower(breed: UInt8) -> WolfPower {
         let powers: [WolfPower] = [.fire, .fire, .frost, .storm, .healing, .stone, .forest]
@@ -266,9 +281,22 @@ public struct AnimalCoat: Sendable, Equatable {
 public enum Farming {
     public static let ripeStage: UInt8 = 3
 
+    /// The food plants, without the grain. A player plants the food, and a ripe plant gives more of it.
+    public static let crops: [(plant: BlockKind, food: Thing)] = [(.carrotCrop, .carrot), (.potatoCrop, .potato), (.tomatoCrop, .tomato),
+                                                                  (.cornCrop, .corn), (.strawberryCrop, .strawberry), (.pumpkinCrop, .pumpkin)]
+
+    /// The plant that grows from this item on tilled soil, or nil.
+    public static func crop(from item: Item?) -> BlockKind? {
+        guard let thing = item?.thing else { return nil }
+        return thing == .grainSeed ? .grainCrop : crops.first { $0.food == thing }?.plant
+    }
+
+    /// Wild grass sometimes hides a food plant. The random value is from 0 to less than 1.
+    static func wildFood(random: Float) -> Thing { crops[min(Int(random * Float(crops.count)), crops.count - 1)].food }
+
     public static func isGrowing(_ block: Block) -> Bool {
         switch block.kind {
-        case .grainCrop: block.state < ripeStage
+        case _ where block.kind.isCrop: block.state < ripeStage
         case .amberSeedling, .silverSeedling, .needleSeedling, .blossomSeedling, .giantSeedling: true
         case .hangingApple: block.state != 0
         case .emptyHive: true
@@ -283,7 +311,7 @@ public enum Farming {
         case _ where block.kind.isTurf: return Block(.soil)
         // Two plants of the Underglow grow below water.
         case .glowKelp, .seaFan: return nil
-        case .bedroll, .hangingApple: return .air
+        case .bedroll, .hangingApple, .rug, .fairyLights, .flowerPot, .painting: return .air
         case .snow, .ice: return Block(.air)
         default: return definition.shape == .plant || definition.tool == .axe || definition.tool == .shears ? .air : nil
         }
@@ -292,7 +320,7 @@ public enum Farming {
     /// True when a plant can stand on this ground.
     public static func canStand(_ plant: BlockKind, on ground: BlockKind) -> Bool {
         switch plant {
-        case .grainCrop: ground == .tilledSoil
+        case _ where plant.isCrop: ground == .tilledSoil
         case .thornbush, .dryGrass: [.sand, .redSand, .soil].contains(ground) || ground.isTurf
         case .emberBloom: [.emberRock, .ash, .soil].contains(ground) || ground.isTurf
         case .glowKelp, .seaFan: ground == .reefSand || ground == .reefStone || ground == .sand

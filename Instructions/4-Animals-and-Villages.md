@@ -32,6 +32,7 @@ A tame animal has a band in your color, and it follows you. No player can hurt i
 - A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 7.
 - A young animal has its own coat. The coat is a mix of the coats of its two parents.
 - Each pet has its own place near you. When you stop, your pets stand apart from each other.
+- Your pets walk next to you or behind you. They do not walk in front of you.
 - An animal that follows you comes to you when you are far away.
 
 ## Give your pet a name
@@ -96,9 +97,9 @@ Small lights around the wolf have the color of its power.
 
 | Character | How the wolf follows you |
 |---|---|
-| Loyal | It walks at your side |
-| Brave | It runs in front of you |
-| Playful | It runs in circles around you |
+| Loyal | It walks at your right side |
+| Brave | It walks at your left side and is always ready |
+| Playful | It runs from side to side behind you |
 | Shy | It follows from a distance |
 | Careful | It stays behind your back |
 | Curious | It looks at everything near you |
@@ -132,9 +133,23 @@ You can ride a horse or a dragon with the cat on your head. Press Shift one time
 Dragons are rare. Each type lives in its own area, and the area decides the breath. See [Where the animals live](#where-the-animals-live).
 
 - Do not hold a blade near a wild dragon. It growls, and then it attacks. It becomes calm when you put the blade away.
-- A dragon is approximately 8 blocks long, and its open wings are approximately 9 blocks wide. Give it sufficient space.
+- A dragon needs much space. The table shows the size of each type in comparison with the fire dragon Ember, which is approximately 8 blocks long.
 - A tame dragon follows you and fights for you.
 - When you fall from a high place, your dragon flies to you and catches you.
+
+There are seven types of dragons. Each type has its own body and its own size.
+
+| Type | Area | What it looks like | Size |
+|---|---|---|---|
+| Ember | Ember Land | Red, with a crown and a tail of flames | 1 |
+| Cinder | Ember Land | Black, with **three heads** that all breathe fire | 1.15 |
+| Rime | Needlewood, Snowfield | White and blue, with long ice spikes | 1.05 |
+| Gale | Highlands | Violet and thin, with a very long tail and yellow lightning horns | 0.85 |
+| Bloom | Blossom Valley | Small and green, with petals and flowers | 0.7 |
+| Crag | Red Canyon | A rock giant with horns and a heavy tail | 1.35 |
+| Moss | Giant Woods | Green, with branches on its head, mushrooms, and two tails | 1.2 |
+
+A young dragon has the body of one parent and a mix of the colors of both parents. A click with a stick changes the type of your dragon, so its body and its size also change.
 
 To fly:
 
@@ -224,8 +239,10 @@ Press J to see the nearest village. Each house can have a chest, and you can tak
 |---|---|
 | Home | Apples, bones, bread, wool, sticks, lanterns, cord, copper, vials |
 | Smithy | Iron, copper, coal, spark dust, shears, and tools |
-| Store | Apples, grain, seeds, eggs, berries, bones, bread, a fishing rod |
+| Store | Apples, grain, seeds, eggs, berries, bones, bread, a fishing rod, carrots, potatoes, tomatoes, corn, strawberries, pumpkins |
 | Study | Vials, starglass, dusk dust, spark dust, and drinks |
+
+Homes have furniture, and the study has bookshelves. The fields have grain and two other food plants.
 
 The chest of a home always has an apple or a bone. Each chest gets its items only one time.
 
@@ -255,6 +272,14 @@ This table shows all the offers that a villager can have:
 | Farmer | 8 grain | 1 giantwood seedling |
 | Farmer | 1 copper bar | 2 milk |
 | Farmer | 10 fiber | 3 apples |
+| Farmer | 8 grain seeds | 4 carrots |
+| Farmer | 6 carrots | 5 potatoes |
+| Farmer | 6 potatoes | 5 tomatoes |
+| Farmer | 6 tomatoes | 5 corn |
+| Farmer | 6 corn | 5 strawberries |
+| Farmer | 8 strawberries | 3 pumpkins |
+| Farmer | 3 pumpkins | 2 pumpkin pies |
+| Farmer | 8 fiber | 1 flower pot |
 | Smith | 10 coal | 3 copper bars |
 | Smith | 8 copper bars | 4 iron bars |
 | Smith | 5 copper bars | 1 copper vest |
@@ -272,6 +297,7 @@ This table shows all the offers that a villager can have:
 | Smith | 2 iron bars and 2 coal | 1 iron boots |
 | Smith | 4 starglass and 4 iron bars | 1 starglass blade |
 | Smith | 4 coal and 1 copper bar | 4 lanterns |
+| Smith | 6 coal | 4 fairy lights |
 | Fisher | 2 cord | 2 glimmerfin |
 | Fisher | 12 sticks | 3 glimmerfin |
 | Fisher | 3 cord and 3 sticks | 1 fishing rod |
@@ -299,6 +325,8 @@ This table shows all the offers that a villager can have:
 | Animal Keeper | 8 berries | 2 honeycomb |
 | Animal Keeper | 2 copper bars | 1 shears |
 | Animal Keeper | 8 wool and 3 starglass | 1 starglass pet armor |
+| Animal Keeper | 6 carrots | 4 wool |
+| Animal Keeper | 4 wool | 3 rugs |
 | Scholar | 2 dusk dust | 1 mending draught |
 | Scholar | 3 dusk dust | 1 swift draught |
 | Scholar | 3 dusk dust and 2 spark dust | 1 leap draught |
@@ -314,5 +342,6 @@ This table shows all the offers that a villager can have:
 | Scholar | 4 glowcaps | 1 night draught |
 | Scholar | 2 honeycomb | 1 mending draught |
 | Scholar | 1 starglass | 2 name tags |
+| Scholar | 12 fiber | 1 bookshelf |
 
 Nobody can hurt a villager.

@@ -16,6 +16,7 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Workbench | 6 Any Planks, 2 Stick |
 | 3 Blossomwood Planks | 1 Blossomwood Log |
 | 3 Giantwood Planks | 1 Giantwood Log |
+| Fruit Salad | 2 Strawberry, 2 Berries, 1 Apple |
 
 ## At a workbench
 
@@ -113,6 +114,25 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Starglass Pet Armor | 5 Starglass, 2 Wool, 2 Cord |
 | Bee Hive | 6 Any Planks, 2 Honeycomb |
 | Leash | 4 Cord |
+| Amberwood Chair | 3 Amberwood Planks, 2 Stick |
+| Amberwood Table | 4 Amberwood Planks, 2 Stick |
+| Silverwood Chair | 3 Silverwood Planks, 2 Stick |
+| Silverwood Table | 4 Silverwood Planks, 2 Stick |
+| Needlewood Chair | 3 Needlewood Planks, 2 Stick |
+| Needlewood Table | 4 Needlewood Planks, 2 Stick |
+| Blossomwood Chair | 3 Blossomwood Planks, 2 Stick |
+| Blossomwood Table | 4 Blossomwood Planks, 2 Stick |
+| Giantwood Chair | 3 Giantwood Planks, 2 Stick |
+| Giantwood Table | 4 Giantwood Planks, 2 Stick |
+| Sofa | 3 Any Planks, 3 Wool |
+| 2 Rug | 2 Wool |
+| 6 Fairy Lights | 1 Cord, 1 Glass, 1 Copper Bar |
+| Fireplace | 5 Clay Brick, 2 Any Planks, 2 Coal |
+| Floor Lamp | 1 Lantern, 2 Stick, 1 Wool |
+| Hanging Lamp | 1 Lantern, 1 Cord, 1 Wool |
+| Bookshelf | 4 Any Planks, 6 Fiber |
+| 2 Flower Pot | 2 Brick, 1 Any Flower |
+| Painting | 4 Stick, 1 Wool, 1 Any Flower |
 
 ## At a kiln
 
@@ -130,6 +150,9 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Grilled Fin | 1 Glimmerfin, 1 Stick |
 | 3 Roast Meat | 3 Raw Meat, 1 Coal |
 | 3 Roast Poultry | 3 Raw Poultry, 1 Coal |
+| 3 Baked Potato | 3 Potato, 1 Coal |
+| 3 Roasted Corn | 3 Corn, 1 Coal |
+| Pumpkin Pie | 1 Pumpkin, 2 Grain, 1 Egg |
 
 ## At a kettle
 
@@ -141,3 +164,4 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Leap Draught | 1 Vial, 2 Sea Fan, 1 Spark Dust |
 | Tide Draught | 1 Vial, 2 Glow Kelp |
 | Shell Draught | 1 Vial, 1 Tide Scale, 1 Rose Coral |
+| Vegetable Stew | 1 Carrot, 1 Potato, 1 Tomato |

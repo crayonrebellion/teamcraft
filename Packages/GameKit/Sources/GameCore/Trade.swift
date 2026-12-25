@@ -127,6 +127,19 @@ public struct Trade: Sendable, Equatable, Identifiable {
             (.scholar, [block(.smallGlowcap, 4)], thing(.nightDraught, 1)),
             (.scholar, [thing(.honeycomb, 2)], thing(.mendingDraught, 1)),
             (.scholar, [thing(.starglass, 1)], thing(.nameTag, 2)),
+            // The offers of version 0.6.
+            (.farmer, [thing(.grainSeed, 8)], thing(.carrot, 4)),
+            (.farmer, [thing(.carrot, 6)], thing(.potato, 5)),
+            (.farmer, [thing(.potato, 6)], thing(.tomato, 5)),
+            (.farmer, [thing(.tomato, 6)], thing(.corn, 5)),
+            (.farmer, [thing(.corn, 6)], thing(.strawberry, 5)),
+            (.farmer, [thing(.strawberry, 8)], thing(.pumpkin, 3)),
+            (.farmer, [thing(.pumpkin, 3)], thing(.pumpkinPie, 2)),
+            (.farmer, [thing(.fiber, 8)], block(.flowerPot, 1)),
+            (.keeper, [thing(.carrot, 6)], thing(.wool, 4)),
+            (.keeper, [thing(.wool, 4)], block(.rug, 3)),
+            (.smith, [thing(.coal, 6)], block(.fairyLights, 4)),
+            (.scholar, [thing(.fiber, 12)], block(.bookshelf, 1)),
         ]
         return rows.enumerated().map { index, row in
             let price = row.1.map { Ingredient(options: [$0.0], count: $0.1, name: $0.0.name) }

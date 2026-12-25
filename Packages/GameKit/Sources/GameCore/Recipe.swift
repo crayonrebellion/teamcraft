@@ -136,6 +136,32 @@ public struct Recipe: Sendable, Equatable, Identifiable {
         add(.block(.blossomPlanks), 3, at: .hands, block(.blossomLog, 1))
         add(.block(.giantPlanks), 3, at: .hands, block(.giantLog, 1))
         add(.thing(.leash), at: .workbench, thing(.cord, 4))
+
+        // The furniture and the meals of version 0.6.
+        let furniture: [(BlockKind, BlockKind, BlockKind)] = [(.amberPlanks, .amberChair, .amberTable), (.silverPlanks, .silverChair, .silverTable),
+                                                              (.needlePlanks, .needleChair, .needleTable), (.blossomPlanks, .blossomChair, .blossomTable),
+                                                              (.giantPlanks, .giantChair, .giantTable)]
+        for (wood, chair, table) in furniture {
+            add(.block(chair), at: .workbench, block(wood, 3), thing(.stick, 2))
+            add(.block(table), at: .workbench, block(wood, 4), thing(.stick, 2))
+        }
+        func flowers(_ count: UInt16) -> Ingredient {
+            Ingredient(options: [.block(.sunpetal), .block(.bluebell), .block(.rosepetal), .block(.starflower)], count: count, name: "Any Flower")
+        }
+        add(.block(.sofa), at: .workbench, planks(3), thing(.wool, 3))
+        add(.block(.rug), 2, at: .workbench, thing(.wool, 2))
+        add(.block(.fairyLights), 6, at: .workbench, thing(.cord, 1), block(.glass, 1), thing(.copperBar, 1))
+        add(.block(.fireplace), at: .workbench, block(.clayBrick, 5), planks(2), thing(.coal, 2))
+        add(.block(.floorLamp), at: .workbench, block(.lantern, 1), thing(.stick, 2), thing(.wool, 1))
+        add(.block(.hangingLamp), at: .workbench, block(.lantern, 1), thing(.cord, 1), thing(.wool, 1))
+        add(.block(.bookshelf), at: .workbench, planks(4), thing(.fiber, 6))
+        add(.block(.flowerPot), 2, at: .workbench, thing(.brick, 2), flowers(1))
+        add(.block(.painting), at: .workbench, thing(.stick, 4), thing(.wool, 1), flowers(1))
+        add(.thing(.bakedPotato), 3, at: .kiln, thing(.potato, 3), thing(.coal, 1))
+        add(.thing(.roastedCorn), 3, at: .kiln, thing(.corn, 3), thing(.coal, 1))
+        add(.thing(.pumpkinPie), at: .kiln, thing(.pumpkin, 1), thing(.grain, 2), thing(.egg, 1))
+        add(.thing(.vegetableStew), at: .kettle, thing(.carrot, 1), thing(.potato, 1), thing(.tomato, 1))
+        add(.thing(.fruitSalad), at: .hands, thing(.strawberry, 2), thing(.berries, 2), thing(.apple, 1))
         return list
     }
 }

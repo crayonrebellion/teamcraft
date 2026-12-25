@@ -41,8 +41,11 @@ These keys always stay the same:
 | Right button on a fence when you lead an animal | Tie the animal to the fence |
 | Right button on a villager | Trade |
 | Right button on a full bee hive | Take the honeycomb |
+| Right button on a chair or a sofa | Sit. Press a movement key, Space, or Shift to stand. |
+| Right button on a fireplace | Stop the fire, or light it again |
+| Right button with a stick on furniture | Change its color or its picture |
 
-Hold Shift to build on a block that has its own use, such as a chest.
+Hold Shift to build on a block that has its own use, such as a chest or a chair.
 
 When you look at an animal or a monster, its name and its health are below the center of the screen. For your wolf, cat, or dragon, you see its character and its power.
 

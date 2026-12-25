@@ -207,14 +207,14 @@ extension TerrainGenerator {
         put(c.x, y + 3, c.z, Block(.lantern))
     }
 
-    private static func wood(_ biome: Biome) -> (log: BlockKind, planks: BlockKind, fence: BlockKind, door: BlockKind) {
+    private static func wood(_ biome: Biome) -> (log: BlockKind, planks: BlockKind, fence: BlockKind, door: BlockKind, chair: BlockKind, table: BlockKind) {
         switch biome {
-        case .silverGrove, .marsh: (.silverLog, .silverPlanks, .silverFence, .silverDoor)
-        case .blossomValley: (.blossomLog, .blossomPlanks, .amberFence, .amberDoor)
-        case .giantWoods: (.giantLog, .giantPlanks, .needleFence, .needleDoor)
-        case .glowcapHollow: (.silverLog, .silverPlanks, .silverFence, .silverDoor)
-        case .needlewood, .snowfield: (.needleLog, .needlePlanks, .needleFence, .needleDoor)
-        default: (.amberLog, .amberPlanks, .amberFence, .amberDoor)
+        case .silverGrove, .marsh: (.silverLog, .silverPlanks, .silverFence, .silverDoor, .silverChair, .silverTable)
+        case .blossomValley: (.blossomLog, .blossomPlanks, .amberFence, .amberDoor, .blossomChair, .blossomTable)
+        case .giantWoods: (.giantLog, .giantPlanks, .needleFence, .needleDoor, .giantChair, .giantTable)
+        case .glowcapHollow: (.silverLog, .silverPlanks, .silverFence, .silverDoor, .silverChair, .silverTable)
+        case .needlewood, .snowfield: (.needleLog, .needlePlanks, .needleFence, .needleDoor, .needleChair, .needleTable)
+        default: (.amberLog, .amberPlanks, .amberFence, .amberDoor, .amberChair, .amberTable)
         }
     }
 
@@ -287,11 +287,22 @@ extension TerrainGenerator {
             for (u, y, v) in [(Int32(2), 0, Int32(0)), (2, 0, -1), (2, 1, 0)] { set(u, y, v, Block(wood.log)) }
         case .study:
             set(-2, 0, 2, Block(.kettle))
+            set(2, 0, 0, Block(.bookshelf))
+            set(2, 1, 0, Block(.bookshelf))
             set(0, 0, 2, Block(.pearlLamp))
         default:
             set(-2, 0, 2, Block(.bedroll))
             set(-2, 0, 1, Block(.bedroll))
-            if plot.random >> 12 & 1 == 0 { set(2, 0, 0, Block(.workbench)) }
+            if plot.random >> 12 & 1 == 0 {
+                set(2, 0, 0, Block(.workbench))
+            } else {
+                set(2, 0, 0, Block(wood.table))
+                set(2, 1, 0, Block(.flowerPot, state: UInt8(plot.random >> 13 & 7)))
+                set(2, 0, -1, Block(wood.chair, state: turned(0) | UInt8(plot.random >> 16 & 7) << 2))
+            }
+            set(0, 0, 2, Block(.fireplace, state: turned(2)))
+            for u in Int32(-1)...1 { set(u, 0, 1, Block(.rug, state: UInt8(plot.random >> 19 & 7))) }
+            for u in Int32(-2)...2 { set(u, 3, 2, Block(.fairyLights, state: turned(2) | UInt8(plot.random >> 22 & 7) << 3)) }
         }
     }
 
@@ -303,7 +314,10 @@ extension TerrainGenerator {
                 for depth in 2...5 { set(u, -depth, v, Block(.soil)) }
                 for height in 0..<6 { set(u, height, v, .air) }
                 set(u, -1, v, Block(isEdge ? wood.log : v == 0 ? .water : .tilledSoil))
-                if !isEdge, v != 0 { set(u, 0, v, Block(.grainCrop, state: UInt8(1 + mix % 3))) }
+                // Each field has grain on one side of the water, and two different food plants on the other side.
+                let kinds = Farming.crops.count, first = Int(plot.random >> 5) % kinds
+                let crop: BlockKind = v > 0 ? .grainCrop : Farming.crops[(first + (u < 0 ? 0 : 1 + Int(plot.random >> 9) % (kinds - 1))) % kinds].plant
+                if !isEdge, v != 0 { set(u, 0, v, Block(crop, state: UInt8(1 + mix % 3))) }
                 if abs(u) == 4, abs(v) == 4 {
                     set(u, 0, v, Block(wood.fence))
                     set(u, 1, v, Block(.lantern))

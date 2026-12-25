@@ -20,7 +20,7 @@ extension GameHost {
     /// One half of the free space that a pet needs.
     private static func radius(_ animal: Animal) -> Double {
         let size = switch animal.kind {
-        case .dragon: 3.2
+        case .dragon: 3.2 * AnimalKind.dragonScale(breed: animal.breed)
         case .horse: 1.15
         case .cat: 0.6
         case .bird: 0.4
@@ -40,13 +40,20 @@ extension GameHost {
             let followers = pets.filter { !$0.value.isSitting && !$0.value.isFallen }
             for kind in [AnimalKind.bird, .dragon, .wolf, .cat] {
                 let group = followers.filter { $0.value.kind == kind }
-                for (index, pet) in group.enumerated() { result[pet.key, default: PetPlace(goal: owner.pose.position)].turn = Double(index) / Double(group.count) * 2 * .pi }
+                for (index, pet) in group.enumerated() {
+                    // Dragons in the air use the half circle from the right side to the left side, behind their owner.
+                    let part = kind == .dragon ? Double(index) / Double(max(group.count - 1, 1)) / 2 : Double(index) / Double(group.count)
+                    result[pet.key, default: PetPlace(goal: owner.pose.position)].turn = part * 2 * .pi
+                }
             }
             for (id, pet) in followers where pet.kind != .bird && !pet.body.isFlying {
                 let size = Self.radius(pet), turn = result[id]?.turn ?? 0, center = owner.pose.position
                 let (wish, isFixed) = wish(of: pet, owner, turn, size)
+                let yaw = Double(owner.pose.yaw), front = SIMD3(sin(yaw), 0, -cos(yaw))
                 func isFree(_ place: SIMD3<Double>, _ part: Double) -> Bool {
-                    flat(place, center) > (1 + size * 0.35) * part && taken.allSatisfy { flat(place, $0.0) >= (size + $0.1) * part }
+                    // A pet with a fixed place never stands in front of its owner.
+                    (!isFixed || ((place - center) * front).sum() < flat(place, center) * 0.5)
+                        && flat(place, center) > (1 + size * 0.35) * part && taken.allSatisfy { flat(place, $0.0) >= (size + $0.1) * part }
                 }
                 var place = PetPlace(goal: wish, turn: turn)
                 if !isFree(wish, isFixed ? 1 : 0.85) {
@@ -89,13 +96,17 @@ extension GameHost {
         guard pet.kind.isFighter, pet.youth == 0 else { return near(pet.isWalking ? 2.6 : 4.5) }
         switch pet.character {
         case .loyal: return (center + right * (1.7 + more), true)
-        case .brave: return (center + front * (6 + more), true)
+        case .brave: return (center - right * (1.7 + more), true)
         case .playful:
-            let angle = Double(stepNumber) / 45 + turn
-            return (center + [cos(angle) * (3 + more), 0, sin(angle) * (3 + more)], true)
+            // It runs from one side to the other side, behind its owner.
+            let angle = (1 - cos(Double(stepNumber) / 90 + turn)) / 2 * .pi
+            return (center + (right * cos(angle) - front * sin(angle)) * (3 + more), true)
         case .shy: return near(pet.isWalking ? 6 : 8)
         case .careful: return (center - front * (2.4 + more), true)
-        case .curious: return (center + pet.wish, true)
+        case .curious:
+            // Its place is at a side or behind its owner. A place in front moves to the back.
+            let ahead = (pet.wish * front).sum()
+            return (center + pet.wish - front * (ahead > 0 ? ahead * 2 : 0), true)
         case .bouncy: return near(2.8 + more)
         case .lazy: return near(pet.isWalking ? 2.8 : 12)
         }

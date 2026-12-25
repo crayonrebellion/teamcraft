@@ -116,6 +116,26 @@ func wolvesStandAtDifferentPlaces(_ character: WolfCharacter?) async throws {
     for (index, wolf) in wolves.enumerated() where await game.host.look(wolf)!.character != .bouncy { #expect(far(places[index], await game.host.look(wolf)!.body.position) < 0.7, "Wolf \(index) does not stand") }
 }
 
+@Test(arguments: WolfCharacter.allCases)
+func petsDoNotWalkInFrontOfTheirOwner(_ character: WolfCharacter) async throws {
+    let (game, mia) = try await TestGame.plan()
+    let wolf = await game.host.addAnimal(.wolf, at: game.place + [-6, 0, 0.5]), dragon = await game.host.addAnimal(.dragon, at: game.place + [-7, 0, -4])
+    let bird = await game.host.addAnimal(.bird, at: game.place + [-6, 0, 1])
+    for id in [wolf, dragon, bird] { await game.host.own(id, "Mia") }
+    for id in [wolf, dragon] { await game.host.setWolf(id, .fire, character) }
+    // The player walks to positive x, waits, and looks in the same direction.
+    for index in 0..<120 {
+        let place = game.place + [min(Double(index) * 0.15 - 5, 5), 0, 0]
+        mia.move(to: PlayerPose(position: place, yaw: .pi / 2, pitch: 0, isSneaking: false, isFlying: false, isOnGround: true))
+        await game.step(3)
+        guard index > 30 else { continue }
+        for id in [wolf, dragon, bird] {
+            let pet = await game.host.look(id)!, offset = pet.body.position - place
+            #expect(offset.x < 1 || offset.x < abs(offset.z), "\(pet.kind) \(character) is in front at \(offset)")
+        }
+    }
+}
+
 @Test func birdsAndDragonsUseDifferentAngles() async throws {
     let (game, _) = try await TestGame.plan()
     for _ in 0..<4 { await game.host.own(await game.host.addAnimal(.bird, at: game.place + [6, 0, 6]), "Mia") }

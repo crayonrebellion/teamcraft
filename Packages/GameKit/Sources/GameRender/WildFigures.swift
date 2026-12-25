@@ -50,8 +50,9 @@ extension AnimalFigures {
             plate([0, 1.34 + y, -0.66], [0.14, 0.13, 0.19], 0.9, -0.55)
         case .dragon:
             let y: Float = look.isSitting ? -0.55 : 0
-            plate([0, 0.96 + y, -0.44], [0.36, 0.25, 0.14])
-            plate([0, 0.94 + y, 0.52], [0.31, 0.22, 0.14], 0.82)
+            let wide = dragonGirth(look.breed)
+            plate([0, 0.96 + y, -0.44], [0.36 * wide, 0.25, 0.14])
+            plate([0, 0.94 + y, 0.52], [0.31 * wide, 0.22, 0.14], 0.82)
             // The plates on the neck follow its joints.
             for (index, size) in [(1, Float(0.17)), (2, 0.155)] {
                 let way = neck[index + 1] - neck[index]
@@ -59,7 +60,7 @@ extension AnimalFigures {
             }
         default: break
         }
-        return scaled(figure, isYoung: look.isYoung, size: kind == .dragon ? dragonSize : 1)
+        return scaled(figure, isYoung: look.isYoung, size: size(of: kind, breed: look.breed))
     }
 
     /// Turns the figure on its side. A small honeycomb above it shows the food that helps.

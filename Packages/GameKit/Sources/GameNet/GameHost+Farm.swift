@@ -110,9 +110,9 @@ extension GameHost {
                 growing.remove(position)
                 continue
             }
-            if plant.kind == .grainCrop {
+            if plant.kind.isCrop {
                 guard Double.random(in: 0..<1) < (hasWater(near: position) || settings.weather != .clear ? 1.0 / 35 : 1.0 / 80) else { continue }
-                setBlock(Block(.grainCrop, state: plant.state + 1), at: position)
+                setBlock(Block(plant.kind, state: plant.state + 1), at: position)
             } else if plant.kind == .emptyHive {
                 if Double.random(in: 0..<1) < 1.0 / 240 { setBlock(Block(.beeHive), at: position) }
             } else if plant.kind == .hangingApple {
@@ -156,8 +156,8 @@ extension GameHost {
             setBlock(.air, at: above)
             setBlock(Block(.tilledSoil), at: position)
             _ = players[number]!.satchel.useTool(at: player.selectedSlot)
-        } else if item == .thing(.grainSeed), ground.kind == .tilledSoil, space.isAir {
-            setBlock(Block(.grainCrop), at: above)
+        } else if let crop = Farming.crop(from: item), ground.kind == .tilledSoil, space.isAir {
+            setBlock(Block(crop), at: above)
             _ = players[number]!.satchel.take(1, from: player.selectedSlot)
         } else if item == .thing(.berries), Farming.canStand(.berryBush, on: ground.kind), space.isAir, player.vitals.energy >= Vitals.limit {
             setBlock(Block(.berryBush), at: above)

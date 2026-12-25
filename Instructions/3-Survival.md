@@ -31,9 +31,14 @@ Hold the food and right-click.
 
 | Food | Energy | How to get it |
 |---|---|---|
+| Vegetable Stew | 14 | Kettle: 1 carrot, 1 potato, and 1 tomato |
+| Pumpkin Pie | 13 | Kiln: 1 pumpkin, 2 grain, and 1 egg |
 | Berry Tart | 12 | Kiln |
+| Fruit Salad | 11 | By hand: 2 strawberries, 2 berries, and 1 apple |
 | Roast Meat | 10 | Kiln: 3 raw meat and 1 coal |
 | Omelet | 9 | Kiln |
+| Baked Potato | 8 | Kiln: 3 potatoes and 1 coal give 3 |
+| Roasted Corn | 8 | Kiln: 3 corn and 1 coal give 3 |
 | Grilled Fin | 8 | Kiln |
 | Roast Poultry | 8 | Kiln: 3 raw poultry and 1 coal |
 | Loaf | 7 | Kiln |
@@ -41,7 +46,9 @@ Hold the food and right-click.
 | Milk | 6 | A cow and a vial |
 | Apple | 4 | Trees and village chests |
 | Honeycomb | 5 | Bee hives |
+| Carrot, tomato, corn, strawberry | 3 | Fields, tall grass, and farmers |
 | Berries | 3 | Berry bushes |
+| Potato, pumpkin | 2 | Fields, tall grass, and farmers |
 | Raw Meat | 2 | Cows, pigs, sheep, and other animals |
 | Raw Poultry | 2 | Puddle hens and birds |
 | Cap Slice | 1 | Gloomcaps and pigs |
@@ -93,9 +100,33 @@ Ore that is lower in this table is deeper in the ground.
 2. Right-click the tilled soil with grain seeds. Tall grass gives these seeds.
 3. Wait until the grain is ripe, and then break it.
 
-- Grain grows faster when water is within four blocks, or when it rains.
+You can also plant six other foods: carrots, potatoes, tomatoes, corn, strawberries, and pumpkins.
+
+1. Find the food. Tall grass and ferns sometimes give it. The fields and the food stores of villages also have it, and farmers trade it.
+2. Right-click the tilled soil with the food. You plant the food itself, so it needs no seeds.
+3. Wait until the plant is ripe, and then break it. You get 2 to 4 pieces of the food.
+
+- A plant that is not ripe gives only 1 piece. Keep some food to plant it again.
+- All plants grow faster when water is within four blocks, or when it rains.
 - Right-click soil with berries to plant a bush. Your energy must be full, because you eat the berries if it is not.
 - Leaves sometimes give a seedling. Put it on soil to get a new tree.
+
+## Furniture
+
+Make furniture at a workbench. The [recipe page](5-Recipes.md) shows the items that you need. In a creative world, the furniture is at the start of the list.
+
+| Furniture | What it does |
+|---|---|
+| Chair, sofa | Right-click it to sit. Sofas that stand together make one long sofa. |
+| Table | You can put a lamp or a flower pot on it |
+| Fireplace | It gives light. Right-click it to stop the fire or to light it again. |
+| Fairy lights | They give light. They hang on a wall or below a ceiling. |
+| Floor lamp, hanging lamp | They give light. A hanging lamp needs a ceiling. |
+| Rug, flower pot, bookshelf | They make a room nice |
+| Painting | It hangs on a wall |
+
+- Hold a **stick** and right-click the furniture to change its color or its picture. Each piece has eight looks.
+- Tables, fireplaces, and bookshelves have only one look. Each type of wood has its own chair and table.
 
 ## Bee hives
 

@@ -5,7 +5,7 @@ import simd
 /// The sheep, the cow, the pig, the bird, the horse, and the wolf. All of them are made from boxes.
 extension AnimalFigures {
     /// The height of the seat on a horse or a dragon. The feet of the rider figure are at this height.
-    public static func seatHeight(of kind: AnimalKind) -> Double { kind == .dragon ? 2.2 : 0.86 }
+    public static func seatHeight(of kind: AnimalKind, breed: UInt8 = 0) -> Double { kind == .dragon ? 2.35 * AnimalKind.dragonScale(breed: breed) - 0.15 : 0.86 }
 
     public static func shapes(_ kind: AnimalKind, look: AnimalLook, coat: AnimalCoat = AnimalCoat(), condition: Condition = Condition(), position: SIMD3<Double>, yaw: Float, seconds: Float,
                               speed: Float, motion: DragonMotion? = nil, isRidden: Bool = false, light: SIMD4<Float>) -> [Shape] {
@@ -14,21 +14,22 @@ extension AnimalFigures {
         let seconds = look.isFallen ? 0 : seconds, speed = look.isFallen ? 0 : speed
         // A figure without a saved movement shows one usual moment.
         let motion = look.isFallen ? DragonMotion() : motion ?? DragonMotion(seconds: seconds, isFlying: look.isFlying)
-        func figure(_ look: AnimalLook) -> [Shape] {
-            body(kind, look: look, coat: coat, position: position, yaw: yaw, seconds: seconds, speed: speed, motion: motion, isRidden: isRidden, light: light)
+        func figure(_ look: AnimalLook, paint: UInt8? = nil) -> [Shape] {
+            body(kind, look: look, paint: paint ?? look.breed, coat: coat, position: position, yaw: yaw, seconds: seconds, speed: speed, motion: motion, isRidden: isRidden, light: light)
         }
         var shapes = figure(look)
         if let mate = coat.mate, mate != look.breed {
             var other = look
-            other.breed = mate
-            shapes = mixed(shapes, figure(other), coat.pattern)
+            // The types of dragons have different bodies, so only the colors change.
+            if kind != .dragon { other.breed = mate }
+            shapes = mixed(shapes, figure(other, paint: mate), coat.pattern)
         }
         if coat.armor > 0 {
             let neck = kind == .dragon ? dragonNeck(look, motion, isAngry: look.isFighting || coat.isGrowling, isRidden: isRidden, seconds: seconds) : []
             shapes += armor(kind, look, coat.armor, neck: neck, position: position, yaw: yaw, light: light)
         }
-        if kind == .dragon { shapes = tilted(shapes, motion, position: position, yaw: yaw, isYoung: look.isYoung) }
-        if look.isFallen { return lying(shapes, position: position, yaw: yaw, height: height(of: kind), light: light) }
+        if kind == .dragon { shapes = tilted(shapes, motion, position: position, yaw: yaw, size: size(of: kind, breed: look.breed) * (look.isYoung ? 0.55 : 1)) }
+        if look.isFallen { return lying(shapes, position: position, yaw: yaw, height: height(of: kind, breed: look.breed), light: light) }
         if look.isHurt {
             // An animal is red for a moment after a hit.
             for index in shapes.indices {
@@ -36,13 +37,13 @@ extension AnimalFigures {
                 shapes[index].glow = max(shapes[index].glow, 0.35)
             }
         }
-        if look.isTame, let power = condition.power { shapes += ConditionFigures.aura(power, look: look, position: position, size: kind == .dragon ? dragonSize : 1, seconds: seconds, light: light) }
-        return shapes + ConditionFigures.effects(condition, position: position, height: height(of: kind), seconds: seconds, light: light)
+        if look.isTame, let power = condition.power { shapes += ConditionFigures.aura(power, look: look, position: position, size: size(of: kind, breed: look.breed), seconds: seconds, light: light) }
+        return shapes + ConditionFigures.effects(condition, position: position, height: height(of: kind, breed: look.breed), seconds: seconds, light: light)
     }
 
     /// The height of the neck, where a leash starts.
-    public static func neckHeight(of kind: AnimalKind, isYoung: Bool) -> Double {
-        let height = switch kind { case .horse: 1.15; case .dragon: 2.0; case .cow: 0.95; case .bird: 0.25; case .cat: 0.4; default: 0.6 }
+    public static func neckHeight(of kind: AnimalKind, breed: UInt8 = 0, isYoung: Bool) -> Double {
+        let height = switch kind { case .horse: 1.15; case .dragon: 2.0 * AnimalKind.dragonScale(breed: breed); case .cow: 0.95; case .bird: 0.25; case .cat: 0.4; default: 0.6 }
         return isYoung ? height * 0.6 : height
     }
 
@@ -63,7 +64,7 @@ extension AnimalFigures {
     }
 
     /// The height of an adult, for effects and labels.
-    public static func height(of kind: AnimalKind) -> Float {
+    public static func height(of kind: AnimalKind, breed: UInt8 = 0) -> Float {
         switch kind {
         case .bird: 0.4
         case .puddleHen: 0.6
@@ -71,13 +72,13 @@ extension AnimalFigures {
         case .sheep, .woolback, .wolf: 1.05
         case .cat: 0.6
         case .villager: 1.8
-        case .dragon: 1.8 * dragonSize
+        case .dragon: 1.8 * size(of: kind, breed: breed)
         case .cow: 1.4
         case .horse: 1.7
         }
     }
 
-    private static func body(_ kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
+    private static func body(_ kind: AnimalKind, look: AnimalLook, paint: UInt8, coat: AnimalCoat, position: SIMD3<Double>, yaw: Float, seconds: Float, speed: Float,
                              motion: DragonMotion, isRidden: Bool, light: SIMD4<Float>) -> [Shape] {
         switch kind {
         case .woolback:
@@ -98,12 +99,12 @@ extension AnimalFigures {
         case .bird: height = bird(&figure, look, seconds, speed)
         case .horse: height = horse(&figure, look, seconds, speed)
         case .cat: height = cat(&figure, look, seconds, speed)
-        case .dragon: height = dragon(&figure, look, coat, motion, isRidden: isRidden, seconds, speed)
+        case .dragon: height = dragon(&figure, look, paint: paint, coat, motion, isRidden: isRidden, seconds, speed)
         case .villager: height = villager(&figure, look, coat, seconds, speed)
         default: height = wolf(&figure, look, seconds, speed)
         }
         if look.isHappy { addHappySparks(&figure, height: height, seconds: seconds) }
-        return scaled(figure, isYoung: look.isYoung, size: kind == .dragon ? dragonSize : 1)
+        return scaled(figure, isYoung: look.isYoung, size: size(of: kind, breed: look.breed))
     }
 
     static let dark = Shape.color(0x1C1E24)

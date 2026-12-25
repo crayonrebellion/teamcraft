@@ -75,6 +75,8 @@ final class GameSession {
 
     @ObservationIgnored private(set) var now = 0.0
     @ObservationIgnored let sounds = Sounds()
+    /// The chair or the sofa that the player uses now.
+    @ObservationIgnored private(set) var seat: BlockPosition?
     /// The block that the player digs now.
     var digTarget: BlockPosition? { digging?.position }
 
@@ -313,6 +315,7 @@ final class GameSession {
         if let seed = client.seed { map.load(seed: seed, world: client.worldName) }
         if let place = client.newPlace {
             client.newPlace = nil
+            seat = nil
             let move = place.position - body.position
             if isPlaced, (move * move).sum() > 200 * 200 {
                 // The new area is not in memory yet, so the loading panel shows again.
@@ -333,7 +336,7 @@ final class GameSession {
         let newMount = mountKind(of: client.number)
         body.speedFactor = (isActive(.swift) ? 1.4 : 1) * (newMount == .horse ? 1.9 : 1)
         body.jumpFactor = (isActive(.leap) ? 1.35 : 1) * (newMount == .horse ? 1.3 : 1)
-        body.extraHeight = newMount.map(AnimalFigures.seatHeight) ?? 0
+        body.extraHeight = seatHeight(of: client.number)
         body.flightLook = newMount == .dragon ? direction : nil
         body.fallLimit = client.hasSoftFall ? 5 : nil
         if newMount == .horse { body.isFlying = false }
@@ -349,7 +352,7 @@ final class GameSession {
         let blend = physicsTime * 60
         feet = previousPosition + (body.position - previousPosition) * blend
         eyeDrop *= exp(-time * 14)
-        let sneak = input.sneak && !body.isFlying ? 0.18 : 0
+        let sneak = seat != nil ? Explorer.sittingDrop : input.sneak && !body.isFlying ? 0.18 : 0
         // The view becomes a small amount wider when the player runs.
         let runs = input.sprint && input.forward > 0 && state == .playing
         viewWidth += ((runs ? 1 : 0) - viewWidth) * min(time * 8, 1)
@@ -429,6 +432,12 @@ final class GameSession {
         client.riders[number].flatMap { client.entities[$0]?.state.kind }.flatMap { Self.animals[$0] }
     }
 
+    /// The height of the seat, or zero for a player who walks.
+    private func seatHeight(of number: UInt16) -> Double {
+        guard let state = client.riders[number].flatMap({ client.entities[$0]?.state }), let kind = Self.animals[state.kind] else { return 0 }
+        return AnimalFigures.seatHeight(of: kind, breed: AnimalLook(state.detail).breed)
+    }
+
     private func isUnderwater(_ camera: Camera) -> Bool {
         let p = camera.position
         return client.block(x: Int32(p.x.rounded(.down)), y: Int32((p.y + 0.1).rounded(.down)),
@@ -453,6 +462,7 @@ final class GameSession {
 
     private func moveBody(_ time: Double) {
         guard state == .playing else { return }
+        checkSeat()
         physicsTime += time
         while physicsTime >= 1.0 / 60 {
             physicsTime -= 1.0 / 60
@@ -471,7 +481,34 @@ final class GameSession {
             nextPose = lastFrame + 0.05
             client.move(to: PlayerPose(position: body.position, yaw: yaw, pitch: pitch, isSneaking: input.sneak,
                                        isFlying: body.isFlying, isOnGround: body.isOnGround,
-                                       isRunning: input.sprint && input.forward > 0))
+                                       isRunning: input.sprint && input.forward > 0, isSitting: seat != nil))
+        }
+    }
+
+    /// Puts the player on a chair or a sofa.
+    private func sit(at place: BlockPosition, _ block: Block) {
+        guard client.horse == nil, let (position, angle) = Furniture.seat(on: block, at: place) else { return }
+        let above = client.block(x: place.x, y: place.y + 1, z: place.z)
+        // A seat has space for one player.
+        let isTaken = client.players.values.contains { player in
+            let pose = player.pose(at: now), offset = pose.position - position
+            return pose.isSitting && (offset * offset).sum() < 0.3
+        }
+        guard above?.definition.isSolid == false, !isTaken else { return }
+        actions = []
+        body.place(at: position)
+        body.isFlying = false
+        (previousPosition, yaw, pitch) = (position, angle, 0)
+        seat = place
+        sounds.play(.make, self, volume: 0.25)
+    }
+
+    /// The player stands up with each movement key, and when somebody removes the seat.
+    private func checkSeat() {
+        guard let place = seat else { return }
+        let move = input, isThere = client.block(x: place.x, y: place.y, z: place.z)?.kind.isSeat == true
+        if move.forward != 0 || move.side != 0 || move.jump || move.sneak || body.isFlying || client.horse != nil || !isThere || !isNear(SIMD3(Double(place.x) + 0.5, Double(place.y) + 0.5, Double(place.z) + 0.5), 1) {
+            seat = nil
         }
     }
 
@@ -566,19 +603,20 @@ final class GameSession {
         var best: (id: UInt32, distance: Double)?
         let hidden = Set(client.heads.values)
         for (id, entity) in client.entities where kinds.contains(entity.state.kind) && id != client.horse && !hidden.contains(id) {
-            let isLarge = entity.state.kind == .tideWarden || entity.state.kind == .dragon, reach = isLarge ? 6.0 : 4.5
+            let isLarge = entity.state.kind == .tideWarden || entity.state.kind == .dragon, reach = isLarge ? 6.5 : 4.5
             let (width, low, high) = Self.size(of: entity.state.kind)
             let pose = entity.pose(at: now), front = SIMD3(sin(Double(pose.yaw)), 0, -cos(Double(pose.yaw)))
             // The body of a dragon is long and narrow, so the line can hit its front, its middle, or its back.
-            let isDragon = pose.kind == .dragon, scale = isDragon && AnimalLook(pose.detail).isYoung ? 0.55 : 1
+            let isDragon = pose.kind == .dragon, look = AnimalLook(pose.detail)
+            let scale = isDragon ? AnimalKind.dragonScale(breed: look.breed) * (look.isYoung ? 0.55 : 1) : 1
             for place in isDragon ? [0, 1.5, -1.4] : [0.0] {
                 var offset = pose.position + front * (place * scale) - eye
                 // The line can hit a tall animal at each height of its body.
                 offset.y += min(max(-offset.y, low * scale), high * scale)
                 let along = (offset * line).sum()
-                guard along > 0, along < min(limit + (isLarge ? 1.7 : 0.5), reach), along < best?.distance ?? .infinity else { continue }
+                guard along > 0, along < min(limit + (isLarge ? 1.7 * max(scale, 1) : 0.5), reach), along < best?.distance ?? .infinity else { continue }
                 let side = offset - line * along
-                if (side * side).sum() < width * width * scale { best = (id, along) }
+                if (side * side).sum() < width * width * scale * scale { best = (id, along) }
             }
         }
         return best?.id
@@ -659,7 +697,20 @@ final class GameSession {
                 buttons = []
                 return client.use(hit.position)
             }
-            let isSeed = held?.item == .thing(.grainSeed) && kind == .tilledSoil
+            if Furniture.hasLooks(kind), held?.item == .thing(.stick) {
+                buttons = []
+                sounds.play(.rune, self, volume: 0.25)
+                return client.use(hit.position)
+            }
+            if kind.usualKind == .fireplace, !isSneaking {
+                buttons = []
+                return client.use(hit.position)
+            }
+            if kind.isSeat, !isSneaking, let block = client.block(x: hit.position.x, y: hit.position.y, z: hit.position.z) {
+                buttons = []
+                return sit(at: hit.position, block)
+            }
+            let isSeed = Farming.crop(from: held?.item) != nil && kind == .tilledSoil
             let isDigTool = held?.item.tool?.kind == .shovel && kind.canBeTilled
             let isBerry = held?.item == .thing(.berries) && vitals.energy >= Vitals.limit
             if isSeed || isDigTool || isBerry { return client.use(hit.position) }
@@ -734,7 +785,8 @@ final class GameSession {
             return Target(name: "\(state.kind)".prefix(1).uppercased() + "\(state.kind)".dropFirst(), detail: nil, health: health)
         }
         if kind == .villager { return Target(name: Job(rawValue: AnimalLook(state.detail).breed)?.name ?? "Villager", detail: "Right-click to trade.", health: nil) }
-        let look = AnimalLook(state.detail), word = look.isYoung ? "young \(kind.word)" : kind.word
+        let look = AnimalLook(state.detail), type = kind == .dragon ? "\(AnimalKind.dragonName(breed: look.breed)) dragon" : kind.word
+        let word = look.isYoung ? "young \(type)" : type
         let name = word.prefix(1).uppercased() + word.dropFirst()
         guard look.isTame else {
             let growls = AnimalCoat(state.coat).isGrowling
@@ -801,15 +853,15 @@ final class GameSession {
             if time > 0 { walk.speed += (min(distance / Float(time), 8) - walk.speed) * Float(min(time * 10, 1)) }
             walk.position = pose.position
             walks[number] = walk
-            let rides = client.riders[number] != nil, seat = mountKind(of: number).map(AnimalFigures.seatHeight) ?? 0
+            let rides = client.riders[number] != nil, seat = seatHeight(of: number)
             shapes += Explorer.shapes(
                 position: pose.position + [0, seat, 0], yaw: pose.yaw, pitch: pose.pitch, color: Int(player.color), walk: walk.distance,
-                speed: walk.speed, isSneaking: pose.isSneaking && !rides, isRiding: rides, seconds: Float(now - startTime), held: client.held[number],
+                speed: walk.speed, isSneaking: pose.isSneaking && !rides, isRiding: rides, isSitting: pose.isSitting && !rides, seconds: Float(now - startTime), held: client.held[number],
                 worn: client.worn[number] ?? [], light: light(at: pose.position + [0, 0.9, 0]))
             if let cat = client.heads[number], let state = client.entities[cat]?.state {
                 var look = AnimalLook(state.detail)
                 (look.isSitting, look.isFlying) = (true, false)
-                let top = seat + (pose.isSneaking && !rides ? 1.42 : 1.58)
+                let top = seat + (rides ? 1.58 : pose.isSitting ? 1.58 - Explorer.sittingDrop : pose.isSneaking ? 1.42 : 1.58)
                 shapes += AnimalFigures.shapes(.cat, look: look, coat: AnimalCoat(state.coat), position: pose.position + [0, top, 0], yaw: pose.yaw,
                                                seconds: Float(now - startTime), speed: 0, light: light(at: pose.position + [0, 1.5, 0]))
             }
@@ -850,7 +902,8 @@ final class GameSession {
                 var motion: DragonMotion?
                 if kind == .dragon {
                     var new = dragonMotions[id] ?? DragonMotion()
-                    new.update(position: place, yaw: yaw, isFlying: look.isFlying, isRidden: riders[id] != nil, view: riders[id] == client.number ? pitch : nil, now: now)
+                    new.update(position: place, yaw: yaw, isFlying: look.isFlying, isRidden: riders[id] != nil, view: riders[id] == client.number ? pitch : nil,
+                               pace: Float(1 / AnimalKind.dragonScale(breed: look.breed).squareRoot()), now: now)
                     (dragonMotions[id], motion, yaw) = (new, new, new.yaw)
                 }
                 shapes += AnimalFigures.shapes(kind, look: look, coat: AnimalCoat(pose.coat), condition: Condition(pose.condition), position: place, yaw: yaw, seconds: phase, speed: speed,
@@ -883,7 +936,7 @@ final class GameSession {
         for (id, lead) in client.leads where !hidden.contains(id) {
             guard let entity = client.entities[id], let kind = Self.animals[entity.state.kind] else { continue }
             let pose = entity.pose(at: now), look = AnimalLook(pose.detail)
-            let neck = pose.position + [0, AnimalFigures.neckHeight(of: kind, isYoung: look.isYoung), 0]
+            let neck = pose.position + [0, AnimalFigures.neckHeight(of: kind, breed: look.breed, isYoung: look.isYoung), 0]
             let start: SIMD3<Double>
             if lead.player == 0 {
                 start = SIMD3(Double(lead.fence.x) + 0.5, Double(lead.fence.y) + 0.8, Double(lead.fence.z) + 0.5)
@@ -900,7 +953,7 @@ final class GameSession {
 
     private func updateScreen(_ camera: Camera, _ now: Double, aspect: Float) {
         var newTags = client.players.compactMap { number, player -> NameTag? in
-            let head = player.pose(at: now).position + [0, 1.95 + (mountKind(of: number).map(AnimalFigures.seatHeight) ?? 0) + (client.heads[number] == nil ? 0 : 0.55), 0]
+            let head = player.pose(at: now).position + [0, 1.95 + seatHeight(of: number) + (client.heads[number] == nil ? 0 : 0.55), 0]
             let offset = head - camera.position
             guard (offset * offset).sum() < 96 * 96, let place = camera.screenPoint(head, aspect: aspect) else { return nil }
             return NameTag(id: UInt32(number), name: player.name, color: Int(player.color),
@@ -909,7 +962,7 @@ final class GameSession {
         let onHeads = Set(client.heads.values)
         for (id, name) in client.petNames.sorted(by: { $0.key < $1.key }) where client.horse != id && !onHeads.contains(id) {
             guard let entity = client.entities[id], let kind = Self.animals[entity.state.kind] else { continue }
-            let look = AnimalLook(entity.state.detail), height = Double(AnimalFigures.height(of: kind)) * (look.isYoung ? 0.6 : 1) + 0.3
+            let look = AnimalLook(entity.state.detail), height = Double(AnimalFigures.height(of: kind, breed: look.breed)) * (look.isYoung ? 0.6 : 1) + 0.3
             let head = entity.pose(at: now).position + [0, height, 0], offset = head - camera.position
             guard (offset * offset).sum() < 32 * 32, let place = camera.screenPoint(head, aspect: aspect) else { continue }
             // The numbers of the players are small, so these numbers are always different.

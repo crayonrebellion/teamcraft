@@ -394,6 +394,10 @@ extension GameHost {
             return tell(number, "The host guards this area.")
         }
         if kind?.isFence == true { return useFence(at: position, number) }
+        if let kind, Furniture.hasLooks(kind), player.heldItem?.item == .thing(.stick) {
+            // A stick changes the color or the picture.
+            return change(position) { Furniture.next(Block(kind, state: $0)).state }
+        }
         switch kind {
         case .dryWell: repairWell(at: position, number)
         case .glowWell: travel(from: position, number)
@@ -406,6 +410,9 @@ extension GameHost {
         case .amberDoor, .silverDoor, .needleDoor: toggleDoor(at: position)
         case .sparkSwitch: change(position) { $0 ^ 1 }
         case .timer: change(position) { ($0 + 8) & 31 }
+        case .fireplace, .coldFireplace:
+            guard let old = block(at: position) else { return }
+            setBlock(Block(old.kind == .fireplace ? .coldFireplace : .fireplace, state: old.state), at: position)
         default: _ = useItem(on: position, number)
         }
     }

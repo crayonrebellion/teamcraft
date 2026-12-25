@@ -34,5 +34,7 @@ Make a **creative** world, and then do these steps:
 14. Move the pointer to an item in the satchel or in a chest to see its name.
 15. Press E, and click the name tag and the leash. Right-click your pet with the name tag, and write a name.
 16. Right-click a cow with the leash, and walk. Then right-click a fence to tie the cow there.
+17. Go into a village home. Right-click the fireplace, and sit on a chair. Right-click a chair with a stick to change its color.
+18. Plant a carrot on tilled soil. Wait until it is ripe, and then break it.
 
 Use a **survival** world for the hunt and for fights. Creative worlds have no monsters, and animals leave no meat there.

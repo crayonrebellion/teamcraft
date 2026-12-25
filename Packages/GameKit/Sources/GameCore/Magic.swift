@@ -71,7 +71,7 @@ public enum Glimmer {
         case .sparkOre: 6
         case .starglassOre: 14
         case .gloomNest: 30
-        case .grainCrop: state >= Farming.ripeStage ? 1 : 0
+        case _ where kind.isCrop: state >= Farming.ripeStage ? 1 : 0
         default: 0
         }
     }

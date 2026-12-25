@@ -72,6 +72,13 @@ extension GameHost {
         (animals[id]!.owner, animals[id]!.ownerColor) = (player.profile.id, player.profile.color)
     }
 
+    /// The self-test starts a ride and removes an animal with these functions.
+    public func rideForTest(_ id: UInt32, _ number: UInt16) { mount(id, number) }
+    public func removeForTest(_ id: UInt32) {
+        for number in players.keys where players[number]!.horse == id { dismount(number) }
+        animals[id] = nil
+    }
+
     /// Tells a pet to stay at its place, or to follow again.
     public func stay(_ id: UInt32, _ number: UInt16) { changeStay(id, number) }
 
@@ -367,7 +374,9 @@ extension GameHost {
             animal.input.sneak = true
             return
         }
-        let angle = Double(stepNumber) / 40 + turn, goal = owner.pose.position + [cos(angle) * 1.8, 2.1, sin(angle) * 1.8], offset = goal - position
+        // The birds fly at the sides and behind their owner, so they do not cover the view.
+        let angle = Double(owner.pose.yaw) + 0.35 + turn / 2 + sin(Double(stepNumber) / 50) * 0.3
+        let goal = owner.pose.position + [cos(angle) * 1.8, 2.1, sin(angle) * 1.8], offset = goal - position
         let flat = distance(goal * [1, 0, 1], position * [1, 0, 1])
         animal.yaw = Float(atan2(offset.x, -offset.z))
         animal.input.forward = Float(min(flat / 5 + 0.1, 1))

@@ -6,7 +6,7 @@ import SwiftUI
 /// A self-test that runs only with special launch arguments. It uses a temporary world.
 ///   --demo-host <folder> --port <number>
 ///   --demo-join <folder> --port <number>
-/// The host can also have "--mode survival", "--tour yes", "--friends yes", "--hunt yes", "--plan yes", or "--wild yes".
+/// The host can also have "--mode survival", "--tour yes", "--friends yes", "--hunt yes", "--plan yes", "--wild yes", or "--home yes".
 enum Demo {
     private static func value(_ name: String) -> String? {
         let arguments = CommandLine.arguments
@@ -49,7 +49,7 @@ enum Demo {
                 return quit()
             }
             report.append("window visible \(NSApp.windows.first?.occlusionState.contains(.visible) ?? false)")
-            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil, value("--plan") == nil, value("--wild") == nil {
+            if let host = session.hosting?.host, !session.isCreative, value("--friends") == nil, value("--hunt") == nil, value("--plan") == nil, value("--wild") == nil, value("--home") == nil {
                 let gifts: [(Item, UInt16)] = [(.thing(.copperPick), 1), (.block(.lantern), 6), (.thing(.berries), 9), (.block(.amberPlanks), 32),
                                                (.thing(.cord), 4), (.thing(.stick), 12), (.thing(.copperBar), 7), (.thing(.starglass), 3)]
                 for (item, count) in gifts { await host.give(ItemStack(item, count), to: session.client.number) }
@@ -58,6 +58,7 @@ enum Demo {
             }
             if value("--plan") != nil { return await plan(session, folder, report) }
             if value("--wild") != nil { return await wild(session, folder, report) }
+            if value("--home") != nil { return await home(session, folder, report) }
             if value("--hunt") != nil { return await hunt(session, folder, report) }
             if value("--friends") != nil { return await friends(session, folder, report) }
             if value("--tour") != nil { return await tour(session, model, folder, report) }
@@ -819,6 +820,125 @@ enum Demo {
     }
 
     /// The app must quit outside of a task. The world does not save if the current task blocks the main actor.
+    /// Tests the chairs, the furniture, the food plants, the places of the pets, and a dragon with three heads.
+    private static func home(_ session: GameSession, _ folder: URL, _ first: [String]) async {
+        var report = first
+        guard let host = session.hosting?.host else { return }
+        let number = session.client.number, start = session.body.position + [0, 0.1, 0]
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func picture(_ name: String) { do { try session.savePicture(to: folder.appending(path: "home-\(name).png")) } catch { report.append("picture problem \(error)") } }
+        func look(at place: SIMD3<Double>) {
+            let offset = place - session.body.eye, flat = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+            (session.yaw, session.pitch) = (Float(atan2(offset.x, -offset.z)), Float(atan2(offset.y, flat)))
+        }
+        func click(_ place: SIMD3<Double>) async {
+            look(at: place)
+            await wait(0.08)
+            session.buttonDown(1)
+            await wait(0.12)
+            session.buttonUp(1)
+            await wait(0.45)
+        }
+        let base = BlockPosition(x: Int32(start.x.rounded(.down)), y: Int32(start.y.rounded(.down)), z: Int32(start.z.rounded(.down)))
+        func center(_ x: Int32, _ y: Double, _ z: Int32) -> SIMD3<Double> { SIMD3(Double(base.x + x) + 0.5, Double(base.y) + y, Double(base.z + z) + 0.5) }
+        func block(_ x: Int32, _ y: Int32, _ z: Int32) -> Block { session.client.block(x: base.x + x, y: base.y + y, z: base.z + z) ?? .air }
+        func hold(_ item: Item, _ count: UInt16) async {
+            await host.give(ItemStack(item, count), to: number)
+            for _ in 0..<20 where !session.bar.contains(where: { $0?.item == item }) { await wait(0.1) }
+            guard let slot = session.bar.firstIndex(where: { $0?.item == item }) else { return report.append("no \(item.name)") }
+            session.selectedSlot = slot
+            await wait(0.2)
+        }
+
+        await host.setPeaceful(true)
+        await host.setTime(0.4)
+        for x in Int32(-12)...12 { for z in Int32(-14)...12 { for y in Int32(-1)...12 { await host.edit(y == -1 ? Block(.turf) : .air, at: base + [x, y, z]) } } }
+        // The hand is empty, so the clicks use the furniture.
+        session.selectedSlot = session.slots.count - 1
+        await host.edit(Block(.amberChair), at: base + [0, 0, -2])
+        await host.edit(Block(.sofa, state: 1), at: base + [2, 0, 0])
+        await host.edit(Block(.fireplace), at: base + [-2, 0, -2])
+        await wait(0.8)
+        await click(center(0, 0.45, -2))
+        let seat = Furniture.seat(on: Block(.amberChair), at: base + [0, 0, -2])!
+        report.append("sits on the chair: \(session.seat != nil), distance to the seat \(((session.body.position - seat.position) * (session.body.position - seat.position)).sum().squareRoot())")
+        picture("chair")
+        await wait(1)
+        report.append("still sits after one second: \(session.seat != nil)")
+        session.keyDown(13)
+        await wait(0.5)
+        session.keyUp(13)
+        await wait(0.3)
+        report.append("stands after W: \(session.seat == nil), height \(session.body.position.y - Double(base.y))")
+        await host.movePlayer(number, to: start)
+        await wait(0.4)
+        await click(center(-2, 0.8, -2))
+        report.append("the fire stops: \(block(-2, 0, -2).kind == .coldFireplace)")
+        await click(center(-2, 0.8, -2))
+        report.append("the fire burns: \(block(-2, 0, -2).kind == .fireplace)")
+        await hold(.thing(.stick), 1)
+        await click(center(2, 0.45, 0))
+        report.append("the stick changes the color: \(block(2, 0, 0) == Block(.sofa, state: 1 | 1 << 2)), the player stands: \(session.seat == nil)")
+        await host.edit(Block(.tilledSoil), at: base + [1, -1, -1])
+        await hold(.thing(.pumpkin), 3)
+        await click(center(1, 0, -1))
+        report.append("a pumpkin grows: \(block(1, 0, -1).kind == .pumpkinCrop), pumpkins left \(session.satchel.count(of: .thing(.pumpkin)))")
+        await hold(.block(.fairyLights), 6)
+        await host.edit(Block(.stone), at: base + [0, 1, -3])
+        await wait(0.3)
+        await click(center(0, 1.5, -3))
+        report.append("fairy lights hang on the wall: \(block(0, 1, -2) == Block(.fairyLights))")
+
+        // Pets of each character stand near the player, and none of them is in front.
+        var pets: [UInt32] = []
+        for (index, kind) in [AnimalKind.wolf, .wolf, .wolf, .cat, .bird, .horse].enumerated() {
+            let id = await host.addAnimal(kind, at: start + [Double(index) - 3, 0, 5])
+            await host.setOwner(id, number)
+            pets.append(id)
+        }
+        (session.yaw, session.pitch) = (0, -0.1)
+        await wait(4)
+        let places = pets.compactMap { session.client.entities[$0]?.state.position }.map { $0 - session.body.position }
+        report.append("pets in front of the player: \(places.filter { -$0.z > abs($0.x) && -$0.z > 1 }.count) of \(places.count)")
+        picture("pets")
+        for id in pets { await host.stay(id, number) }
+
+        // Each type of dragon stands in front of the player, and the player rides three of them.
+        for breed in UInt8(0)..<7 {
+            let id = await host.addAnimal(.dragon, at: start + [0, 0, -9], breed: breed)
+            await wait(0.6)
+            look(at: start + [0, 1.6, -7])
+            picture("dragon-\(breed)")
+            guard [1, 4, 5].contains(breed) else {
+                await host.removeForTest(id)
+                continue
+            }
+            await host.setOwner(id, number)
+            await host.rideForTest(id, number)
+            await wait(0.5)
+            (session.yaw, session.pitch) = (0.4, 0.5)
+            session.keyDown(13)
+            await wait(1.6)
+            let height = session.body.position.y - start.y
+            session.pitch = -0.1
+            await wait(0.4)
+            picture("ride-\(breed)")
+            session.buttonDown(0)
+            await wait(0.25)
+            let balls = session.client.entities.values.filter { $0.state.kind == .breath }.count
+            session.buttonUp(0)
+            session.keyUp(13)
+            report.append("\(AnimalKind.dragonName(breed: breed)): rides \(session.client.ridesDragon), height \(height), breaths \(balls)")
+            await host.removeForTest(id)
+            await wait(0.3)
+            await host.movePlayer(number, to: start)
+            await wait(0.5)
+        }
+        report.append("save problem \(session.saveProblem ?? "none")")
+        try? report.joined(separator: "\n").write(to: folder.appending(path: "Mia.txt"), atomically: true, encoding: .utf8)
+        quit()
+    }
+
     private static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
     /// The new rules of version 1.4: name tags, leashes, offers, and the forest dragon.

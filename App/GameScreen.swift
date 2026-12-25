@@ -279,10 +279,13 @@ private struct BlockPanel: View {
 
     /// The items that are useful in a creative world. Most of them are for animals.
     private static let things: [Thing] = [.apple, .bone, .glimmerfin, .honeycomb, .rawPoultry, .grain, .grainSeed, .berries, .stick, .shears, .ironBlade,
-                                           .copperPetArmor, .ironPetArmor, .starglassPetArmor, .nameTag, .leash]
+                                           .copperPetArmor, .ironPetArmor, .starglassPetArmor, .nameTag, .leash,
+                                           .carrot, .potato, .tomato, .corn, .strawberry, .pumpkin, .bakedPotato, .roastedCorn, .vegetableStew, .pumpkinPie, .fruitSalad]
 
     private var items: [Item] {
-        let blocks = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map { Item.block($0.kind) }
+        let all = BlockDefinition.all.filter { $0.isBreakable && $0.kind.usualKind == $0.kind }.map(\.kind)
+        // The furniture comes before the other blocks.
+        let blocks = (all.filter(\.isFurniture) + all.filter { !$0.isFurniture }).map { Item.block($0) }
         return (Self.things.map { .thing($0) } + blocks).filter { search.isEmpty || ItemStack($0).title.localizedCaseInsensitiveContains(search) }
     }
 

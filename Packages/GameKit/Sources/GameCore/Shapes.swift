@@ -1,6 +1,10 @@
 /// One part of a block. The units are 1/16 of a block.
 public struct BlockBox: Sendable, Equatable {
-    public enum Part: UInt8, Sendable { case main, metal, dark, lit, front }
+    public enum Part: UInt8, Sendable {
+        case main, metal, dark, lit, front
+        /// The parts of furniture.
+        case cloth, wood, log, soot, flame, leaf, bulb0, bulb1, bulb2, bulb3
+    }
 
     public var low: SIMD3<UInt8>
     public var high: SIMD3<UInt8>
@@ -82,6 +86,7 @@ extension BlockKind {
         case .sparkLampLit: .sparkLamp
         case .pusherHead: .pusher
         case .dimLantern: .lantern
+        case .coldFireplace: .fireplace
         default: self
         }
     }
@@ -112,7 +117,7 @@ extension Block {
 private enum BoxTable {
     static let visible: [Int: [BlockBox]] = makeTable(boxes)
     static let walls: [Int: [BlockBox]] = makeTable { block in
-        block.kind.isFence ? [BlockBox(4, 0, 4, 12, 24, 12)] : nil
+        block.kind.isFence ? [BlockBox(4, 0, 4, 12, 24, 12)] : Furniture.walls(block)
     }
 
     static func makeTable(_ make: (Block) -> [BlockBox]?) -> [Int: [BlockBox]] {
@@ -153,7 +158,7 @@ private enum BoxTable {
             let steps = (0..<4).map { BlockBox(3, UInt8($0) * 4 + 1, 1, 13, UInt8($0) * 4 + 3, 2) }
             return ([BlockBox(2, 0, 0, 4, 16, 3), BlockBox(12, 0, 0, 14, 16, 3)] + steps).map { $0.turned(to: facing) }
         }
-        return CircuitBoxes.boxes(block)
+        return Furniture.boxes(block) ?? CircuitBoxes.boxes(block)
     }
 }
 
@@ -193,7 +198,11 @@ public enum Placement {
         // The direction from the empty side to the block that the player looks at.
         let wall = Direction.all.firstIndex(of: SIMD3(repeating: 0) &- hit.normal) ?? 0
         switch kind {
-        case .ladder: return wall < 4 ? UInt8(wall) : nil
+        case .ladder, .painting: return wall < 4 ? UInt8(wall) : nil
+        case .fairyLights: return wall <= 4 ? UInt8(wall) : nil
+        case .hangingLamp: return wall == 4 ? 0 : nil
+        case .fireplace: return facing
+        case _ where kind.isSeat: return facing
         case .sparkSwitch: return wall == 5 ? 0 : wall < 4 ? UInt8(wall + 1) << 1 : nil
         case .notGate, .andGate, .timer: return facing
         case .pusher, .puller: return UInt8(Direction.nearest(look))
@@ -205,7 +214,8 @@ public enum Placement {
     public static func isCorrect(_ block: Block) -> Bool {
         let limit: UInt8
         switch block.kind {
-        case .pusherHead, .sparkLampLit, .air, .water: return false
+        case .pusherHead, .sparkLampLit, .coldFireplace, .air, .water: return false
+        case .fairyLights: return block.state & 7 <= 4
         case .sparkSwitch: return block.state & 1 == 0 && block.state <= 8
         case .ladder, .notGate, .andGate, .timer: limit = 4
         case .pusher, .puller: limit = 6
@@ -214,7 +224,7 @@ public enum Placement {
             case .slab: limit = 3
             case .stairs: limit = 8
             case .slope: limit = 4
-            case nil: limit = block.kind.isDoor ? 4 : 1
+            case nil: limit = block.kind.isDoor ? 4 : Furniture.stateCount(of: block.kind) ?? 1
             }
         }
         return block.state < limit
@@ -223,10 +233,11 @@ public enum Placement {
     /// The direction to the block that holds this block, or nil when it stands alone.
     public static func supportDirection(of block: Block) -> Int? {
         switch block.kind {
-        case .ladder: return Int(block.state & 3)
+        case .ladder, .painting: return Int(block.state & 3)
+        case .fairyLights: return Int(min(block.state & 7, 4))
         case .sparkSwitch: return block.state >> 1 == 0 ? 5 : Int(block.state >> 1) - 1
-        case .sparkWire, .stepPlate, .notGate, .andGate, .timer: return 5
-        case .hangingApple: return 4
+        case .sparkWire, .stepPlate, .notGate, .andGate, .timer, .rug, .floorLamp, .flowerPot: return 5
+        case .hangingApple, .hangingLamp: return 4
         default:
             let shape = block.definition.shape
             return shape == .plant || shape == .mat || block.kind.isDoor ? 5 : nil
@@ -239,6 +250,8 @@ public enum Placement {
         guard let base = world.block(x: p.x, y: p.y, z: p.z) else { return true }
         if block.kind.isDoor, block.state & DoorState.upper != 0 { return base.kind == block.kind }
         if base.definition.shape == .cube { return base.definition.isSolid }
+        // Small things can stand on a table and on a fireplace.
+        if direction == 5, base.kind.isTable || base.kind.usualKind == .fireplace { return true }
         return direction == 5 && base.kind.form?.form == .slab && base.state >= 1
     }
 }

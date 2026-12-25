@@ -24,6 +24,25 @@ enum TextureID: UInt32, CaseIterable {
     case emberRock, emberVein, ash, emberBloom, redSand, redRock, orangeRock, paleRock, dryGrass
     case blossomLog, blossomRings, blossomLeaves, blossomPlanks, blossomSeedling, rosepetal, starflower
     case giantLog, giantRings, giantLeaves, giantPlanks, giantSeedling, fern, glowcapStem, glowcapTop, glowcapUnder, smallGlowcap
+    // The numbers of these pictures are the numbers of the colors.
+    case cloth0, cloth1, cloth2, cloth3, cloth4, cloth5, cloth6, cloth7
+    case rug0, rug1, rug2, rug3, rug4, rug5, rug6, rug7
+    case bulb0, bulb1, bulb2, bulb3, bulb4, bulb5, bulb6, bulb7
+    case painting0, painting1, painting2, painting3, painting4, painting5, painting6, painting7
+    case flame, soot, books, pottery, leafGreen
+    // The four steps of each food plant.
+    case carrot0, carrot1, carrot2, carrot3
+    case potato0, potato1, potato2, potato3
+    case tomato0, tomato1, tomato2, tomato3
+    case corn0, corn1, corn2, corn3
+    case strawberry0, strawberry1, strawberry2, strawberry3
+    case pumpkin0, pumpkin1, pumpkin2, pumpkin3
+
+    /// The picture after this one in the list, or after more steps.
+    func next(_ steps: Int) -> TextureID { TextureID(rawValue: rawValue + UInt32(steps))! }
+
+    /// The full picture gives light, so the faces of small boxes with this picture are bright.
+    var isLit: Bool { self == .sparkLit || self == .flame || (TextureID.bulb0.rawValue...TextureID.bulb7.rawValue).contains(rawValue) }
 
     /// The picture for one box of a block.
     static func faces(of block: Block, _ part: BlockBox.Part) -> (top: TextureID, side: TextureID, bottom: TextureID) {
@@ -35,11 +54,25 @@ enum TextureID: UInt32, CaseIterable {
         switch part {
         case .main:
             let faces = faces(of: block.kind)
+            if block.kind == .rug || block.kind == .painting {
+                let id = faces.top.next(Int(Furniture.look(of: block)))
+                return (id, id, id)
+            }
             guard block.kind.isDoor, block.state & DoorState.upper != 0 else { return faces }
             one = TextureID(rawValue: faces.side.rawValue + 1)!
         case .metal: one = .metal
         case .dark: one = .sparkDark
         case .front: one = .pusherFront
+        case .cloth: one = .cloth0.next(Int(Furniture.look(of: block)))
+        case .wood: one = .needlePlanks
+        case .log: one = .amberLog
+        case .soot: one = .soot
+        case .flame: one = .flame
+        case .leaf: one = .leafGreen
+        case .bulb0, .bulb1, .bulb2, .bulb3:
+            let index = Int(part.rawValue - BlockBox.Part.bulb0.rawValue), look = Int(Furniture.look(of: block))
+            // Each lamp has one color, and a line of fairy lights has up to four colors.
+            one = .bulb0.next(block.kind == .fairyLights ? Furniture.lightSets[look][index] : block.kind == .flowerPot ? 0 : look)
         case .lit: one = [.puller, .pusherHead].contains(block.kind) ? .pullerFront : .sparkLit
         }
         return (one, one, one)
@@ -159,6 +192,25 @@ enum TextureID: UInt32, CaseIterable {
         case .glowcapStem: all(.glowcapStem)
         case .glowcapTop: (.glowcapTop, .glowcapTop, .glowcapUnder)
         case .smallGlowcap: all(.smallGlowcap)
+        case .amberChair, .amberTable: all(.amberPlanks)
+        case .silverChair, .silverTable: all(.silverPlanks)
+        case .needleChair, .needleTable: all(.needlePlanks)
+        case .blossomChair, .blossomTable: all(.blossomPlanks)
+        case .giantChair, .giantTable: all(.giantPlanks)
+        case .sofa: all(.cloth0)
+        case .rug: all(.rug0)
+        case .fairyLights: all(.bulb0)
+        case .fireplace, .coldFireplace: all(.clayBrick)
+        case .floorLamp, .hangingLamp: all(.bulb0)
+        case .bookshelf: (.amberPlanks, .books, .amberPlanks)
+        case .flowerPot: all(.pottery)
+        case .painting: all(.painting0)
+        case .carrotCrop: all(.carrot0)
+        case .potatoCrop: all(.potato0)
+        case .tomatoCrop: all(.tomato0)
+        case .cornCrop: all(.corn0)
+        case .strawberryCrop: all(.strawberry0)
+        case .pumpkinCrop: all(.pumpkin0)
         default: kind.form.map { faces(of: $0.material) } ?? all(.stone)
         }
     }

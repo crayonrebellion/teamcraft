@@ -61,7 +61,7 @@ public enum Mesher {
             if block.light != .zero { flags |= Quad.glow }
             table[Int(block.kind.rawValue)] = Look(
                 shape: block.shape, isOpaque: block.shape == .cube && block.opacity == 15, isDark: block.shape == .parts && block.opacity == 15,
-                isCrop: block.kind == .grainCrop, flags: flags,
+                isCrop: block.kind.isCrop, flags: flags,
                 top: faces.top.rawValue, side: faces.side.rawValue, bottom: faces.bottom.rawValue)
         }
         return table
@@ -293,7 +293,7 @@ public enum Mesher {
 
         private func add(_ box: BlockBox, of block: Block, _ i: Int, _ y: Int, _ place: UInt32, _ mesh: inout ColumnMesh) {
             let faces = TextureID.faces(of: block, box.part)
-            let glow = faces.side == .sparkLit ? Quad.glow : 0
+            let glow = faces.side.isLit ? Quad.glow : 0
             for face in 0..<6 {
                 let axis = face >> 1, isPositive = face & 1 == 0
                 let depth = isPositive ? box.high[axis] : box.low[axis], isAtEdge = depth == (isPositive ? 16 : 0)
@@ -335,6 +335,14 @@ public enum Mesher {
                     for low in [UInt8(5), 11] {
                         add(BlockBox(from: [7, low, 0], to: [9, low + 3, 6], .main).turned(to: direction), of: block, i, y, place, &mesh)
                     }
+                }
+            } else if block.kind == .sofa {
+                // Only the two ends of a long sofa have an arm.
+                let facing = Int(block.state & 3)
+                for side in [-1, 1] {
+                    let other = blocks[i + steps[(facing + side + 4) % 4]]
+                    if other.kind == .sofa, other.state & 3 == block.state & 3 { continue }
+                    add(Furniture.sofaArm(side: side).turned(to: facing), of: block, i, y, place, &mesh)
                 }
             } else if block.isWire {
                 let part: BlockBox.Part = block.state > 0 ? .lit : .dark

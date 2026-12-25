@@ -54,6 +54,56 @@ func addParts(_ columns: inout [Int: Column], x: Double, z: Double, y: Int, side
     put(7, 0, -3, Block(.stepPlate))
 }
 
+/// Puts a room with all furniture, or a field with all food plants, in front of the camera.
+func addHome(_ columns: inout [Int: Column], isField: Bool, x: Double, z: Double, y: Int, side: Int, first: ColumnPosition) {
+    func put(_ dx: Int, _ dy: Int, _ dz: Int, _ block: Block) {
+        let p = BlockPosition(x: Int32(x) + Int32(dx), y: Int32(y + dy), z: Int32(z) + Int32(dz))
+        let i = Int(p.column.x - first.x) + Int(p.column.z - first.z) * side
+        columns[i]?[p.localX, Int(p.y), p.localZ] = block
+    }
+    for dz in -9...3 { for dx in -8...8 { for dy in 0...7 { put(dx, dy, dz, .air) }; put(dx, -1, dz, Block(isField ? .turf : .silverPlanks)) } }
+    if isField {
+        for (row, crop) in ([BlockKind.grainCrop] + Farming.crops.map(\.plant)).enumerated() {
+            for step in 0..<4 {
+                for place in 0..<2 {
+                    put(row * 2 - 6, -1, -2 - step * 2 + place, Block(.tilledSoil))
+                    put(row * 2 - 6, 0, -2 - step * 2 + place, Block(crop, state: UInt8(step)))
+                }
+            }
+        }
+        return
+    }
+    for dx in -6...6 {
+        for dy in 0...3 { put(dx, dy, -7, Block(dy == 0 ? .stoneBrick : .amberPlanks)) }
+        put(dx, 4, -7, Block(.amberLog))
+        for dz in -7...1 { put(dx, 4, dz, Block(.amberPlanks)) }
+    }
+    for dz in -7...1 { for dy in 0...3 { for dx in [-6, 6] { put(dx, dy, dz, Block(.clayBrick)) } } }
+    put(0, 0, -6, Block(.fireplace))
+    put(0, 1, -6, Block(.flowerPot, state: 1))
+    put(-1, 2, -6, Block(.painting, state: 4 << 2))
+    put(1, 2, -6, Block(.painting, state: 1 << 2))
+    for (i, dx) in [-5, -4, -3, 3, 4, 5].enumerated() { put(dx, 2, -6, Block(.painting, state: UInt8([0, 2, 3, 5, 6, 7][i]) << 2)) }
+    for dx in -5...5 { put(dx, 3, -6, Block(.fairyLights, state: UInt8(dx < 0 ? 0 : 1) << 3)) }
+    for dx in -4 ... -2 { put(dx, 0, -6, Block(.sofa, state: 1 << 2)) }
+    put(-5, 0, -4, Block(.sofa, state: 3 | 5 << 2))
+    put(-5, 0, -6, Block(.floorLamp))
+    for dz in -4 ... -3 { for dx in -1...1 { put(dx, 0, dz, Block(.rug, state: 5)) } }
+    put(2, 0, -6, Block(.bookshelf))
+    put(2, 1, -6, Block(.bookshelf))
+    for dx in 3...4 { put(dx, 0, -4, Block(.amberTable)) }
+    put(3, 1, -4, Block(.flowerPot, state: 3))
+    put(4, 1, -4, Block(.flowerPot, state: 6))
+    put(3, 0, -5, Block(.amberChair, state: 0 | 1 << 2))
+    put(4, 0, -3, Block(.needleChair, state: 2 | 3 << 2))
+    put(5, 0, -4, Block(.blossomChair, state: 1 | 5 << 2))
+    put(2, 0, -4, Block(.silverChair, state: 3 | 4 << 2))
+    put(4, 3, -4, Block(.hangingLamp))
+    put(-3, 3, -3, Block(.fairyLights, state: 4 | 1 << 3))
+    put(-2, 3, -3, Block(.fairyLights, state: 4 | 2 << 3))
+    put(5, 0, -6, Block(.floorLamp, state: 7))
+}
+
 func snapshot() throws {
     let generator = TerrainGenerator(seed: UInt32(number("seed", 42)))
     var x = number("x", .nan), z = number("z", .nan)
@@ -102,6 +152,7 @@ func snapshot() throws {
         }
     }
     if option("parts") == "yes" { made.withLock { addParts(&$0, x: x, z: z, y: ground.height, side: side, first: position(0)) } }
+    if let home = option("home") { made.withLock { addHome(&$0, isField: home == "field", x: x, z: z, y: ground.height, side: side, first: position(0)) } }
     let columns = made.withLock { $0 }
     let inner = (0..<(side * side)).filter { i in
         i % side > 0 && i % side < side - 1 && i / side > 0 && i / side < side - 1
@@ -223,19 +274,20 @@ func snapshot() throws {
         case "flight", "glide", "stand":
             // Six moments of one wing beat, or dragons that glide, turn, climb, and stand.
             for i in 0..<6 {
-                let column = Double(i % 3) - 1, row = Double(i / 3), far = group == "stand" ? 8 + row * 7 : 15 + row * 3
-                let p = place(far, column * (group == "stand" ? 6.5 : 11), group == "stand" ? 0 : 9 - row * 7)
+                let column = Double(i % 3) - 1, row = Double(i / 3), far = group == "stand" ? 9 + row * 8 : 15 + row * 3
+                let p = place(far, column * (group == "stand" ? 7.5 : 11), group == "stand" ? 0 : 9 - row * 7)
                 let motion = switch group {
                 case "flight": DragonMotion(seconds: Float(i) * 2 * .pi / 30, isFlying: true)
                 case "glide": DragonMotion(seconds: Float(i) * 0.5, isFlying: true, effort: 0.06, pitch: [0, 0.4, -0.45, 0, 0, 0.1][i], bank: [0, 0, 0, 0.5, -0.5, 0.3][i])
                 default: DragonMotion(seconds: 1, isFlying: false)
                 }
-                let look = AnimalLook(isYoung: group == "stand" && i == 5, isTame: i % 2 == 0, isSitting: group == "stand" && i == 3, isFlying: group != "stand", breed: UInt8(i), ownerColor: 1, isFallen: group == "stand" && i == 4)
+                let breed = UInt8(i + (option("last") == "yes" ? 1 : 0))
+                let look = AnimalLook(isYoung: group == "stand" && i == 5 && option("last") != "yes", isTame: i % 2 == 0, isSitting: group == "stand" && i == 3, isFlying: group != "stand", breed: breed, ownerColor: 1, isFallen: false)
                 let turn = Float(number("turn", group == "stand" ? 0.9 : 0.6)), yaw = camera.yaw + .pi + turn
                 shapes += AnimalFigures.shapes(.dragon, look: look, coat: AnimalCoat(armor: i == 2 ? 2 : 0), position: p, yaw: yaw, seconds: 1.3 + Float(i) * 0.4, speed: group == "stand" ? 0 : 10,
                                                motion: motion, isRidden: i == 0, light: light)
                 if i == 0 {
-                    shapes += Explorer.shapes(position: p + [0, AnimalFigures.seatHeight(of: .dragon), 0], yaw: yaw, pitch: 0, color: 1, walk: 0, speed: 0, isSneaking: false, isRiding: true, seconds: 1, light: light)
+                    shapes += Explorer.shapes(position: p + [0, AnimalFigures.seatHeight(of: .dragon, breed: breed), 0], yaw: yaw, pitch: 0, color: 1, walk: 0, speed: 0, isSneaking: false, isRiding: true, seconds: 1, light: light)
                 }
             }
         case "people":
@@ -264,6 +316,14 @@ func snapshot() throws {
             for (i, power) in [WolfPower.fire, .frost, .storm, .healing, .stone, .forest].enumerated() {
                 shapes += NightFigures.breath(power, position: place(5, (Double(i) - 2) * 1.8, 1.4), yaw: camera.yaw + .pi + 0.9, seconds: 1, light: light)
             }
+        }
+    }
+    if option("home") == "room" {
+        // One player sits on the red sofa, one sits on a chair, and one stands.
+        let base = SIMD3(Double(Int32(x)), Double(ground.height), Double(Int32(z))), light = SIMD4<Float>(0.4, 0.8, 0.65, 0.45)
+        for (i, seat) in [(-3, -6, Block(.sofa)), (5, -4, Block(.blossomChair, state: 1)), (-5, -4, Block(.sofa, state: 3))].enumerated() {
+            let p = BlockPosition(x: Int32(base.x) + Int32(seat.0), y: Int32(base.y), z: Int32(base.z) + Int32(seat.1)), place = Furniture.seat(on: seat.2, at: p)!
+            shapes += Explorer.shapes(position: place.position, yaw: place.yaw, pitch: 0, color: i, walk: 0, speed: 0, isSneaking: false, isSitting: true, seconds: 1, light: light)
         }
     }
     if option("place") == "arena" {
