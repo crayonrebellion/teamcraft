@@ -444,3 +444,31 @@ fn breath_of_a_mixed_dragon_has_its_coat() {
     assert_eq!((breath.detail >> 8, breath.coat), (0, coat.value()));
     assert_eq!(WolfPower::from_raw(breath.detail as u8), game.animal(dragon).power);
 }
+
+/// Opens copies of saved worlds. Never use the original files, because the host writes to them:
+/// `GLIMMER_WORLDS=<folder of copies> cargo test -p glimmer-net copies_of_saved_worlds -- --ignored --nocapture`
+#[test]
+#[ignore = "This check needs copies of saved worlds."]
+fn copies_of_saved_worlds_open() {
+    let folder = std::env::var("GLIMMER_WORLDS").expect("Set GLIMMER_WORLDS to a folder with copies.");
+    let mut count = 0;
+    for file in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "glimmer")) {
+        let settings = WorldStore::open(&file).unwrap().settings().unwrap().unwrap();
+        let animals = |game: &Game| -> Vec<_> {
+            let mut all: Vec<_> = game.host.animals.values().filter(|a| a.owner.is_some()).map(|a| (a.kind as u8, a.breed, a.coat.value(), a.name.clone())).collect();
+            all.sort();
+            all
+        };
+        let mut game = Game::with(GameHost::new(settings.clone(), Some(&file), "").unwrap());
+        let before = animals(&game);
+        let mixed = game.host.animals.values().filter(|a| a.coat.is_mixed(a.breed)).count();
+        println!("{}: {} animals, {} pets, {mixed} mixed", settings.name, game.host.animals.len(), before.len());
+        game.join("Mia");
+        game.step(40);
+        game.host.stop();
+        let next = Game::with(GameHost::new(settings, Some(&file), "").unwrap());
+        assert_eq!(animals(&next), before, "The pets are different after a restart.");
+        count += 1;
+    }
+    assert!(count > 0, "The folder has no worlds.");
+}
