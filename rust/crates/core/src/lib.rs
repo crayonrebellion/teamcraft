@@ -2,6 +2,7 @@
 //! This crate has no code for a window, for sound, or for a network.
 
 /// Makes an enumeration whose numbers follow each other without a gap.
+#[macro_export]
 macro_rules! numbered {
     ($(#[$about:meta])* $name:ident : $number:ty { $($(#[$note:meta])* $case:ident $(= $value:expr)?),* $(,)? }) => {
         $(#[$about])*

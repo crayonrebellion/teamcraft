@@ -1,0 +1,142 @@
+//! Draws one picture of the world to a PNG file without a window.
+//! Example: cargo run -p glimmer-render --example snapshot -- --seed 42 --new dragons --out picture.png
+
+use glam::{DVec3, Vec4};
+use glimmer_core::{BlockKind as K, *};
+use glimmer_render::figures::{explorer, *};
+use glimmer_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, rain};
+use rayon::prelude::*;
+use std::f32::consts::PI;
+use std::time::Instant;
+
+fn option(name: &str) -> Option<String> { std::env::args().skip_while(|a| *a != format!("--{name}")).nth(1) }
+fn number(name: &str, standard: f64) -> f64 { option(name).and_then(|v| v.parse().ok()).unwrap_or(standard) }
+
+struct Area { columns: Vec<Column>, first: ColumnPosition, side: i32, origin: BlockPosition }
+
+impl Area {
+    fn put(&mut self, x: i32, y: i32, z: i32, block: Block) {
+        let p = BlockPosition::new(self.origin.x + x, self.origin.y + y, self.origin.z + z);
+        let i = (p.column().x - self.first.x) + (p.column().z - self.first.z) * self.side;
+        self.columns[i as usize].set(p.local_x(), p.y, p.local_z(), block);
+    }
+
+    /// Puts a room with all furniture, or a field with all food plants, in front of the camera.
+    fn add_home(&mut self, is_field: bool) {
+        let b = |kind: K, state: u8| Block::with(kind, state);
+        for z in -9..=3 { for x in -8..=8 { for y in 0..=7 { self.put(x, y, z, Block::AIR); } self.put(x, -1, z, b(if is_field { K::Turf } else { K::SilverPlanks }, 0)); } }
+        if is_field {
+            for (row, crop) in [K::GrainCrop].into_iter().chain(farming::CROPS.iter().map(|c| c.0)).enumerate() {
+                for step in 0..4 { for place in 0..2 {
+                    self.put(row as i32 * 2 - 6, -1, -2 - step * 2 + place, b(K::TilledSoil, 0));
+                    self.put(row as i32 * 2 - 6, 0, -2 - step * 2 + place, b(crop, step as u8));
+                } }
+            }
+            return;
+        }
+        for x in -6..=6 {
+            for y in 0..=3 { self.put(x, y, -7, b(if y == 0 { K::StoneBrick } else { K::AmberPlanks }, 0)); }
+            self.put(x, 4, -7, b(K::AmberLog, 0));
+            for z in -7..=1 { self.put(x, 4, z, b(K::AmberPlanks, 0)); }
+        }
+        for z in -7..=1 { for y in 0..=3 { for x in [-6, 6] { self.put(x, y, z, b(K::ClayBrick, 0)); } } }
+        for (i, x) in [-5, -4, -3, 3, 4, 5].into_iter().enumerate() { self.put(x, 2, -6, b(K::Painting, [0, 2, 3, 5, 6, 7][i] << 2)); }
+        for x in -5..=5 { self.put(x, 3, -6, b(K::FairyLights, if x < 0 { 0 } else { 8 })); }
+        for x in -4..=-2 { self.put(x, 0, -6, b(K::Sofa, 1 << 2)); }
+        for z in -4..=-3 { for x in -1..=1 { self.put(x, 0, z, b(K::Rug, 5)); } }
+        for x in 3..=4 { self.put(x, 0, -4, b(K::AmberTable, 0)); }
+        for (x, y, z, kind, state) in [
+            (0, 0, -6, K::Fireplace, 0), (0, 1, -6, K::FlowerPot, 1), (-1, 2, -6, K::Painting, 16), (1, 2, -6, K::Painting, 4), (-5, 0, -4, K::Sofa, 23), (-5, 0, -6, K::FloorLamp, 0),
+            (2, 0, -6, K::Bookshelf, 0), (2, 1, -6, K::Bookshelf, 0), (3, 1, -4, K::FlowerPot, 3), (4, 1, -4, K::FlowerPot, 6), (3, 0, -5, K::AmberChair, 4), (4, 0, -3, K::NeedleChair, 14),
+            (5, 0, -4, K::BlossomChair, 21), (2, 0, -4, K::SilverChair, 19), (4, 3, -4, K::HangingLamp, 0), (-3, 3, -3, K::FairyLights, 12), (-2, 3, -3, K::FairyLights, 20), (5, 0, -6, K::FloorLamp, 7),
+        ] { self.put(x, y, z, b(kind, state)); }
+    }
+}
+
+fn main() {
+    let terrain = TerrainGenerator::new(number("seed", 42.0) as u32);
+    let spawn = terrain.spawn_point();
+    let (mut x, mut z) = (number("x", spawn.x as f64), number("z", spawn.z as f64));
+    match option("place").as_deref() {
+        Some("reef") => (x, z) = (underglow::CENTER.x as f64, 0.0),
+        Some("arena") => (x, z) = (underglow::BELL.x as f64, underglow::BELL.z as f64 + 14.0),
+        Some("village") => if let Some(v) = terrain.nearest_village(0, 0) { (x, z) = (v.center.x as f64 + number("dx", 0.0), v.center.z as f64 + number("dz", 30.0)) },
+        _ => {}
+    }
+    let (ground, is_reef) = (terrain.surface(x as i32, z as i32), underglow::contains_x(x));
+    let level = ground.height.max(world_size::SEA_LEVEL);
+    let y = number("y", if is_reef { 62.0 } else { level as f64 } + number("up", 9.0));
+    let (radius, center) = (number("radius", 6.0) as i32, BlockPosition::new(x as i32, 0, z as i32).column());
+    let (side, first) = (radius * 2 + 3, ColumnPosition::new(center.x - radius - 1, center.z - radius - 1));
+    let start = Instant::now();
+    let columns = (0..side * side).into_par_iter().map(|i| terrain.make_column(ColumnPosition::new(first.x + i % side, first.z + i / side))).collect();
+    let mut area = Area { columns, first, side, origin: BlockPosition::new(x as i32, ground.height, z as i32) };
+    if let Some(home) = option("home") { area.add_home(home == "field"); }
+    let terrain_time = start.elapsed();
+    let start = Instant::now();
+    let meshes: Vec<_> = (0..side * side).into_par_iter().filter(|i| i % side > 0 && i % side < side - 1 && i / side > 0 && i / side < side - 1).map(|i| {
+        let around: [&Column; 9] = std::array::from_fn(|n| &area.columns[(i + n as i32 % 3 - 1 + (n as i32 / 3 - 1) * side) as usize]);
+        (around[4].position, build_mesh(&LitRegion::new(&around)))
+    }).collect();
+    println!("terrain {terrain_time:?} for {} columns, light and meshes {:?} for {}", side * side, start.elapsed(), meshes.len());
+
+    let instance = wgpu::Instance::default();
+    let (adapter, device, queue) = pollster::block_on(Renderer::device(&instance, None)).unwrap();
+    println!("{:?}", adapter.get_info().name);
+    let start = Instant::now();
+    let mut renderer = Renderer::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+    println!("renderer {:?}", start.elapsed());
+    renderer.view_distance = radius as f32 * 32.0;
+    for (position, mesh) in meshes { renderer.set_mesh(mesh, position); }
+
+    let camera = Camera::new(DVec3::new(x + 0.5, y, z + 0.5), number("yaw", 30.0) as f32 * PI / 180.0, number("pitch", -12.0) as f32 * PI / 180.0);
+    let daylight = Daylight { time: number("time", 0.42) as f32, is_underglow: is_reef, clouds: number("clouds", 0.0) as f32, has_glimmer: option("glimmer").is_some(), ..Default::default() };
+    let forward = DVec3::new(camera.yaw.sin() as f64, 0.0, -camera.yaw.cos() as f64);
+    let (right, light) = (DVec3::new(-forward.z, 0.0, forward.x), Vec4::X);
+    let place = |far: f64, side: f64, rise: f64| (camera.position + forward * far + right * side).with_y(level as f64 + rise);
+    let mut shapes: Vec<Shape> = vec![];
+    let mut show = |kind: AnimalKind, look: AnimalLook, armor: u8, p: DVec3, turn: f32, speed: f32| {
+        shapes.extend(animal(kind, look, AnimalCoat { armor, ..Default::default() }, Condition::default(), &AnimalScene { position: p, yaw: camera.yaw + PI + turn, seconds: 1.3, speed, light, ..Default::default() }));
+    };
+    let look = AnimalLook::default();
+    match option("new").as_deref() {
+        Some("dragons") => for i in 0..7 {
+            let (far, across) = if i < 3 { (5.5, (i as f64 - 1.0) * 3.2) } else { (9.0, (i as f64 - 4.5) * 3.4) };
+            show(AnimalKind::Dragon, AnimalLook { is_tame: i == 1 || i == 4, is_sitting: i == 3, is_flying: i == 5, breed: i, owner_color: 1, ..look }, if i == 4 { 3 } else { 0 }, place(far, across, if i == 5 { 1.5 } else { 0.0 }), 0.8, 0.0);
+        },
+        Some("animals") => {
+            use AnimalKind as A;
+            for (i, (kind, far, across)) in [(A::Cow, 7.0, -4.0), (A::Horse, 7.0, -1.4), (A::Horse, 7.0, 1.6), (A::Cow, 7.0, 4.2), (A::Sheep, 4.4, -2.4), (A::Pig, 4.2, 0.1), (A::Bird, 3.0, 0.9), (A::Wolf, 4.2, 2.4), (A::Cat, 2.6, -0.8), (A::Woolback, 4.4, -1.0), (A::Villager, 5.0, 3.6)].into_iter().enumerate() {
+                show(kind, AnimalLook { breed: i as u8 % kind.breed_count(), is_tame: i % 3 == 2, ..look }, 0, place(far, across, 0.0), 0.8, 0.0);
+            }
+        }
+        Some("people") => for i in 0..5u8 {
+            show(AnimalKind::Villager, AnimalLook { is_happy: i == 2, breed: i, ..look }, 0, place(3.4, (i as f64 - 2.0) * 0.95, 0.0), 0.3, 0.0);
+        },
+        _ => {}
+    }
+    if option("new").as_deref() == Some("people") { for i in 0..5 { shapes.extend(shapes_for_player(&camera, place(5.4, (i as f64 - 2.0) * 1.4, 0.0), i)); } }
+    if option("home").as_deref() == Some("room") {
+        for (i, (dx, dz, block)) in [(-3, -6, Block::new(K::Sofa)), (5, -4, Block::with(K::BlossomChair, 1)), (-5, -4, Block::with(K::Sofa, 3))].into_iter().enumerate() {
+            let (position, yaw) = furniture::seat(block, BlockPosition::new(area.origin.x + dx, area.origin.y, area.origin.z + dz)).unwrap();
+            shapes.extend(explorer::shapes(position, yaw, 0.0, i as i32, 0.0, 0.0, false, false, true, 1.0, None, &[], Vec4::new(0.4, 0.8, 0.65, 0.45)));
+        }
+    }
+    if option("place").as_deref() == Some("arena") {
+        let bell = DVec3::new(underglow::BELL.x as f64 + 0.5, 60.0, underglow::BELL.z as f64);
+        for i in 0..4 { shapes.extend(reef::warden(bell + DVec3::new(i as f64 * 5.0 - 7.5, 0.0, -2.0), PI, 1.0, 1.0, i, false, light)); }
+        for i in 0..3 { shapes.extend(reef::tideling(bell + DVec3::new(i as f64 * 2.0 - 2.0, 0.0, 7.0), PI + 0.4, 1.0 + i as f32, false, light)); }
+    }
+    let mut overlays = if option("hand").is_some() { held::first_person(Some(Item::thing(Thing::CopperPick)), 1, &camera, 0.0, glam::Vec2::ZERO, light) } else { vec![] };
+    if daylight.clouds > 0.0 { overlays.extend(rain::shapes(&camera, 5.0, 420, |x, z| Some((terrain.surface(x, z).height, false)))); }
+
+    let picture = Picture { is_underwater: option("underwater").is_some(), shapes: &shapes, overlays: &overlays, ..Picture::new(camera, daylight) };
+    let (width, height) = (number("width", 1280.0) as u32, number("height", 720.0) as u32);
+    renderer.snapshot(&picture, width, height).unwrap();
+    let start = Instant::now();
+    let result = renderer.snapshot(&picture, width, height).unwrap();
+    println!("picture {:?}, {:?}", start.elapsed(), renderer.statistics);
+    result.save(option("out").unwrap_or("snapshot.png".into())).unwrap();
+}
+
+fn shapes_for_player(camera: &Camera, p: DVec3, i: i32) -> Vec<Shape> { explorer::shapes(p, camera.yaw + PI + 0.4, 0.0, i, 0.0, 0.0, false, false, false, 1.0, None, &[], Vec4::X) }
