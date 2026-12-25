@@ -8,6 +8,7 @@ pub mod mac;
 pub mod map;
 pub mod model;
 pub mod pad;
+pub mod pointer;
 pub mod screen;
 pub mod session;
 pub mod settings;

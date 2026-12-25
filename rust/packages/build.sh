@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Makes the programs for Windows and Linux in a container, and writes the zip files to ~/Downloads.
-# With "tests", it runs all the tests on Linux instead. The result is in the folder "packages/out".
+# With "linux" or "windows", it makes only that program. With "tests", it runs all the tests on Linux instead. The result is in the folder "packages/out".
 # Docker must run. The variable DOCKER_CONTEXT selects a different container system.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -8,7 +8,9 @@ version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
 short=${version%.0}
 make() { docker build -f packages/Dockerfile --target "$1" --output "type=local,dest=packages/out/$1" . }
 if [[ "${1:-}" == "tests" ]]; then make tests; exit; fi
-for system in linux windows; do
+systems=("$@")
+(( $# )) || systems=(linux windows)
+for system in $systems; do
   make $system
   work=$(mktemp -d) folder="Glimmerdeep $short"
   mkdir "$work/$folder"

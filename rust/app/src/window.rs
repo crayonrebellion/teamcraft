@@ -2,6 +2,7 @@
 
 use crate::game::Game;
 use crate::pad::Pad;
+use crate::pointer::{self, Pointer};
 use crate::screen::Screen;
 use crate::session::{LEFT, MIDDLE, Panel, RIGHT};
 use crate::settings;
@@ -15,12 +16,12 @@ use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
-use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
+use winit::window::{Cursor, CursorGrabMode, CursorIcon, CustomCursor, Fullscreen, Icon, Window, WindowId};
 
 /// Work for the main thread. The self-test sends it.
 pub type Work = Box<dyn FnOnce(&mut Game, &mut Screen) + Send>;
 
-struct View { window: Arc<Window>, surface: Surface<'static>, config: SurfaceConfiguration, screen: Screen, input: egui_winit::State }
+struct View { window: Arc<Window>, surface: Surface<'static>, config: SurfaceConfiguration, screen: Screen, input: egui_winit::State, clear_cursor: Option<Cursor> }
 
 pub struct App {
     pub game: Game,
@@ -28,6 +29,11 @@ pub struct App {
     pad: Pad,
     is_focused: bool,
     is_captured: bool,
+    /// The player controls the view with the places of the pointer, because the mouse gives no steps.
+    uses_places: bool,
+    pointer: Pointer,
+    /// The last place of the pointer in the window.
+    place: (f64, f64),
     is_full_screen: bool,
     /// The system did not give a picture the last time, for example because the window is not visible.
     is_hidden: bool,
@@ -61,12 +67,13 @@ fn open_view(event_loop: &ActiveEventLoop, game: &Game) -> Result<View, String> 
     config.present_mode = PresentMode::AutoVsync;
     surface.configure(&device, &config);
     let input = egui_winit::State::new(game.ctx.clone(), ViewportId::ROOT, &window, Some(window.scale_factor() as f32), None, Some(device.limits().max_texture_dimension_2d as usize));
-    Ok(View { window, surface, screen: Screen::new(device, queue, config.format), config, input })
+    let clear_cursor = CustomCursor::from_rgba(vec![0; 32 * 32 * 4], 32, 32, 0, 0).ok().map(|source| Cursor::Custom(event_loop.create_custom_cursor(source)));
+    Ok(View { window, surface, screen: Screen::new(device, queue, config.format), config, input, clear_cursor })
 }
 
 impl App {
     pub fn new(game: Game) -> Self {
-        Self { game, view: None, pad: Pad::default(), is_focused: true, is_captured: false, is_full_screen: false, is_hidden: false, last_pad: Instant::now(), problem: None, #[cfg(target_os = "macos")] ending: None }
+        Self { game, view: None, pad: Pad::default(), is_focused: true, is_captured: false, uses_places: false, pointer: Pointer::default(), place: (0.0, 0.0), is_full_screen: false, is_hidden: false, last_pad: Instant::now(), problem: None, #[cfg(target_os = "macos")] ending: None }
     }
 
     /// Opens the window, and returns when the player closes it.
@@ -95,8 +102,19 @@ impl App {
     fn capture_mouse(&mut self) {
         let Some(view) = &self.view else { return };
         let wanted = self.is_focused && self.game.is_controlling();
-        if wanted == self.is_captured { return; }
-        self.is_captured = wanted;
+        let uses_places = wanted && pointer::gives_places();
+        if wanted == self.is_captured && uses_places == self.uses_places { return; }
+        if self.uses_places { view.window.set_cursor(CursorIcon::Default); }
+        (self.is_captured, self.uses_places) = (wanted, uses_places);
+        if uses_places {
+            // Remote Desktop moves the pointer only when it has a picture and no lock, so the game gives it a clear picture.
+            view.window.set_cursor_visible(view.clear_cursor.is_some());
+            if let Some(cursor) = &view.clear_cursor { view.window.set_cursor(cursor.clone()); }
+            let _ = view.window.set_cursor_grab(CursorGrabMode::Confined);
+            let (x, y) = self.pointer.start(self.place, (view.config.width as f64, view.config.height as f64), self.game.now());
+            let _ = view.window.set_cursor_position(PhysicalPosition::new(x, y));
+            return;
+        }
         if wanted {
             // The pointer goes to the center, so a click cannot select a different window.
             let _ = view.window.set_cursor_position(PhysicalPosition::new(view.config.width / 2, view.config.height / 2));
@@ -122,6 +140,10 @@ impl App {
             let _ = view.window.set_cursor_position(PhysicalPosition::new(place.x * points, place.y * points));
         }
         view.input.egui_input_mut().events.extend(events);
+        if self.uses_places && let Some(session) = self.game.session() {
+            let (x, y) = self.pointer.turn((view.config.width as f64, view.config.height as f64), time);
+            session.look(x, y);
+        }
 
         let texture = match view.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(texture) => texture,
@@ -154,9 +176,22 @@ impl App {
         self.game.key(code, &event.logical_key, event.state == ElementState::Pressed, event.repeat) || self.is_captured
     }
 
+    /// Turns the view when the mouse gives only the place of the pointer.
+    fn follow(&mut self) {
+        let Some(view) = &self.view else { return };
+        let ((x, y), target) = self.pointer.moved(self.place, (view.config.width as f64, view.config.height as f64), self.game.now());
+        if let Some((x, y)) = target { let _ = view.window.set_cursor_position(PhysicalPosition::new(x, y)); }
+        if let Some(session) = self.game.session() { session.look(x, y); }
+    }
+
     /// Gives the events of the mouse to the player. Returns false when the interface must get the event.
     fn mouse(&mut self, event: &WindowEvent) -> bool {
         let is_captured = self.is_captured;
+        if let WindowEvent::CursorMoved { position, .. } = event {
+            self.place = (position.x, position.y);
+            if self.uses_places { self.follow(); }
+            return is_captured;
+        }
         let Some(session) = self.game.session() else { return false };
         match event {
             WindowEvent::MouseInput { state, button, .. } => {
@@ -168,7 +203,6 @@ impl App {
                 session.scroll(match delta { MouseScrollDelta::LineDelta(_, y) => *y as f64, MouseScrollDelta::PixelDelta(place) => place.y / 60.0 });
                 true
             }
-            WindowEvent::CursorMoved { .. } => is_captured,
             _ => false,
         }
     }
@@ -217,7 +251,7 @@ impl ApplicationHandler<Work> for App {
     }
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
-        if let DeviceEvent::MouseMotion { delta: (x, y) } = event && self.is_captured && let Some(session) = self.game.session() { session.look(x, y); }
+        if let DeviceEvent::MouseMotion { delta: (x, y) } = event && self.is_captured && !self.uses_places && let Some(session) = self.game.session() { session.look(x, y); }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {

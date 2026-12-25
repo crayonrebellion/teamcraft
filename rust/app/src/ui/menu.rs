@@ -108,7 +108,7 @@ impl Menu {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         strong(ui, &world.name, 15.0, MIST);
                         let mode = if world.mode == Mode::Survival { "Survival" } else { "Creative" };
-                        note(ui, format!("{mode}, {}", chrono::DateTime::<chrono::Local>::from(world.date).format("%-d %b %H:%M")));
+                        note(ui, format!("{mode}, {}", local_date(world.date)));
                     });
                     right(ui, |ui| {
                         if button(ui, "Play", false).clicked() { wanted = Some((world.clone(), true)); }
@@ -186,4 +186,13 @@ impl Menu {
             Dialog::Settings => {}
         }
     }
+}
+
+/// The date and the time in the time zone of the computer. Without a known time zone, it uses the world time (UTC).
+fn local_date(date: std::time::SystemTime) -> String {
+    use chrono::{DateTime, Local, Offset, TimeZone, Utc};
+    let date = DateTime::<Utc>::from(date);
+    // The usual conversion stops the game when the system gives no time zone. This one does not.
+    let offset = Local.offset_from_local_datetime(&date.naive_utc()).earliest().unwrap_or_else(|| Utc.fix());
+    date.with_timezone(&offset).format("%-d %b %H:%M").to_string()
 }

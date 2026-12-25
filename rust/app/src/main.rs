@@ -45,7 +45,10 @@ fn start() -> Result<(), String> {
         demo::start(name, folder, Box::new(move |work| { let _ = sender.send(work); }));
         return demo::run_without_window(Game::new(false), &receiver);
     }
-    let event_loop = EventLoop::<Work>::with_user_event().build().map_err(|e| e.to_string())?;
+    let mut builder = EventLoop::<Work>::with_user_event();
+    #[cfg(windows)]
+    winit::platform::windows::EventLoopBuilderExtWindows::with_msg_hook(&mut builder, glimmerdeep::pointer::watch);
+    let event_loop = builder.build().map_err(|e| e.to_string())?;
     if let Some((name, folder)) = test {
         let proxy = event_loop.create_proxy();
         demo::start(name, folder, Box::new(move |work| { let _ = proxy.send_event(work); }));
