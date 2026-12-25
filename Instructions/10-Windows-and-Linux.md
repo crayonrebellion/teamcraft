@@ -5,7 +5,6 @@ The versions from 0.7 are in the language Rust. Version 0.8 adds furniture, natu
 ## Play together
 
 - All players must have version 0.8. A player with an older version cannot join the game.
-- The host can use each of the two versions.
 - All computers must be in the same home network.
 - The controls are the same as on page [2. Controls](2-Controls.md). On Windows and Linux, the key **Alt** does the work of **Option**.
 
@@ -29,7 +28,8 @@ The versions from 0.7 are in the language Rust. Version 0.8 adds furniture, natu
 | Windows | `%APPDATA%\Glimmerdeep\Worlds` |
 | Linux | `~/.local/share/Glimmerdeep/Worlds` |
 
-- On a Mac, the two versions show the same worlds. Do not open one world in the two versions at the same time, because the versions then write over each other.
+- On a Mac, all versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
+- After you play a world in version 0.8, do not open it in an older version. The older version does not know the new blocks.
 - You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.glimmer`.
 
 ## Help
