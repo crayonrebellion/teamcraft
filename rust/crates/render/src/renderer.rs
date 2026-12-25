@@ -104,13 +104,23 @@ pub struct Renderer {
 struct Draw { column: ColumnPosition, origin: u32, range: Range<u32> }
 
 impl Renderer {
-    /// Selects the graphics device of the computer.
+    /// Selects the graphics device of the computer. If the best device does not start, the game tries the others.
     pub async fn device(instance: &Instance, surface: Option<&Surface<'_>>) -> Result<(Adapter, Device, Queue), String> {
         let options = RequestAdapterOptions { power_preference: PowerPreference::HighPerformance, compatible_surface: surface, ..Default::default() };
-        let adapter = instance.request_adapter(&options).await.map_err(|e| format!("The game did not find a graphics device: {e}"))?;
-        let descriptor = DeviceDescriptor { label: Some("Glimmerdeep"), required_features: adapter.features() & Features::DEPTH_CLIP_CONTROL, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
-        let (device, queue) = adapter.request_device(&descriptor).await.map_err(|e| format!("The graphics device did not start: {e}"))?;
-        Ok((adapter, device, queue))
+        let mut adapters: Vec<Adapter> = instance.request_adapter(&options).await.into_iter().collect();
+        let mut others = instance.enumerate_adapters(Backends::all()).await;
+        others.retain(|a| surface.is_none_or(|s| a.is_surface_supported(s)));
+        others.sort_by_key(|a| match a.get_info().device_type { DeviceType::DiscreteGpu => 0, DeviceType::IntegratedGpu => 1, DeviceType::VirtualGpu => 2, DeviceType::Other => 3, DeviceType::Cpu => 4 });
+        adapters.extend(others);
+        let mut problems = vec![];
+        for adapter in adapters {
+            let descriptor = DeviceDescriptor { label: Some("Glimmerdeep"), required_features: adapter.features() & Features::DEPTH_CLIP_CONTROL, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
+            match adapter.request_device(&descriptor).await {
+                Ok((device, queue)) => return Ok((adapter, device, queue)),
+                Err(problem) => { let info = adapter.get_info(); problems.push(format!("{} with {}: {problem}", info.name, info.backend)); }
+            }
+        }
+        Err(if problems.is_empty() { "The game did not find a graphics device.".into() } else { format!("No graphics device started.\n{}", problems.join("\n")) })
     }
 
     pub fn new(device: &Device, queue: &Queue, output: TextureFormat) -> Self {

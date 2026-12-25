@@ -36,6 +36,7 @@ Version 0.7 is a new version of the game in the language Rust. It has the same w
 
 - **The list does not show the game:** select **Enter an Address**. The host sees the address after Esc.
 - **The game is slow:** press Esc, select **Settings**, and make the view distance smaller.
+- **The game does not start, or it stops:** look at the file `last-problem.txt` in the folder that contains the folder `Worlds`.
 - **The mouse does not turn the view:** click **Continue** in the pause panel.
 
 ## Build

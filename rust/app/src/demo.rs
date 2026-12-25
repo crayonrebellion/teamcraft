@@ -32,7 +32,7 @@ impl Remote {
     fn run<R: Send + 'static>(&self, work: impl FnOnce(&mut Game, &mut Screen) -> R + Send + 'static) -> R {
         let (sender, receiver) = channel();
         (self.send)(Box::new(move |game, screen| { let _ = sender.send(work(game, screen)); }));
-        receiver.recv_timeout(Duration::from_secs(30)).expect("The game does not answer.")
+        receiver.recv_timeout(Duration::from_secs(120)).expect("The game does not answer.")
     }
 
     fn session<R: Send + 'static>(&self, work: impl FnOnce(&mut Session) -> R + Send + 'static) -> R { self.run(|game, _| work(game.session().expect("There is no game."))) }

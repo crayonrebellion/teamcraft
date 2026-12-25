@@ -8,3 +8,4 @@ Glimmerdeep for Windows (64-bit)
 
 The game needs Windows 10 or newer, and a graphics card with DirectX 12 or Vulkan.
 Your worlds are in the folder %APPDATA%\Glimmerdeep.
+If the game does not start or stops, look at the file last-problem.txt in the folder %APPDATA%\Glimmerdeep.

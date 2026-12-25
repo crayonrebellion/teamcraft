@@ -4,7 +4,35 @@ use glimmerdeep::{demo, game::Game, settings, window::{App, Work}};
 use std::sync::mpsc::channel;
 use winit::event_loop::EventLoop;
 
-fn main() -> Result<(), String> {
+fn main() {
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |facts| { write_problem(&format!("{facts}\n{}", std::backtrace::Backtrace::force_capture())); usual(facts); }));
+    if let Err(problem) = start() {
+        write_problem(&problem);
+        eprintln!("{problem}");
+        if demo::wanted().is_none() { show(&format!("The game cannot start.\n\n{problem}\n\nInstall the newest driver for your graphics card, and then start the game again.")); }
+        std::process::exit(1);
+    }
+}
+
+/// Keeps the last problem in a file, because a program with a window has no place for its messages.
+fn write_problem(text: &str) {
+    let _ = std::fs::create_dir_all(settings::folder());
+    let _ = std::fs::write(settings::folder().join("last-problem.txt"), format!("Glimmerdeep {} on {}\n{text}\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
+}
+
+#[cfg(windows)]
+fn show(text: &str) {
+    #[link(name = "user32")]
+    unsafe extern "system" { fn MessageBoxW(window: *const u8, text: *const u16, title: *const u16, kind: u32) -> i32; }
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    unsafe { MessageBoxW(std::ptr::null(), wide(text).as_ptr(), wide("Glimmerdeep").as_ptr(), 0x10); }
+}
+
+#[cfg(not(windows))]
+fn show(_: &str) {}
+
+fn start() -> Result<(), String> {
     let test = demo::wanted();
     if let Some((name, folder)) = &test { demo::prepare(name, folder); } else if let Some(folder) = demo::value("--folder") { settings::set_folder(folder.into()); }
     if let Some((name, folder)) = test.clone().filter(|_| demo::has("--no-window")) {

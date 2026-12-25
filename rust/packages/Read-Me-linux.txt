@@ -6,3 +6,4 @@ Glimmerdeep for Linux (64-bit Intel or AMD)
 
 The game needs glibc 2.35 or newer (for example Ubuntu 22.04, Debian 12, or Fedora 36), a Vulkan driver, and ALSA.
 Your worlds are in the folder ~/.local/share/Glimmerdeep.
+If the game does not start or stops, look at the file last-problem.txt in the folder ~/.local/share/Glimmerdeep.
