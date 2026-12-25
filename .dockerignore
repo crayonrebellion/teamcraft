@@ -1,0 +1,5 @@
+# Only the source code goes into the container.
+*
+!Cargo.toml
+!Cargo.lock
+!src

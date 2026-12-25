@@ -1,6 +1,6 @@
 # Glimmerdeep
 
-Glimmerdeep is an original block-building game for macOS. Players on the same local network dig, build, and explore together.
+Glimmerdeep is an original block-building game for Windows, macOS, and Linux. Players on the same local network dig, build, and explore together.
 
 The name is a working title. The game has its own world, creatures, art, sounds, and rules.
 
@@ -15,36 +15,47 @@ Select **Allow** when macOS asks for access to the local network. If the list do
 
 The guide on the screen shows new players one goal at a time.
 
-The folder [Instructions](Instructions/README.md) shows all options: controls, animals, villages, recipes, circuits, magic, and host options.
+The folder [docs](docs/README.md) shows all options: controls, animals, villages, recipes, circuits, magic, and host options.
 
 ## Requirements
 
-- A Mac with Apple silicon
-- macOS 26 or newer
-- Xcode 27 and XcodeGen, only to build the app
+- macOS 13 or newer on a Mac with Apple silicon, Windows 10 or newer, or 64-bit Linux
+- Rust from <https://rustup.rs>, only to build the game
+- Docker, only to make the files for Windows and Linux on a Mac
+
+## Build
+
+| Command | Result |
+|---|---|
+| `cargo run --release -p glimmerdeep` | Starts the game |
+| `cargo test --release --workspace` | Runs all tests |
+| `./packaging/macos/build.sh --notarize` | Makes the signed app for macOS in `~/Downloads` |
+| `./packaging/build.sh` | Makes the files for Windows and Linux in `~/Downloads` |
+
+The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
 
 ## Files
 
 | Folder | Contents |
 |---|---|
-| `Packages/GameKit/Sources/GameCore` | Blocks, items, recipes, terrain, light, and rules |
-| `Packages/GameKit/Sources/GameNet` | Messages, the host, the client, and Bonjour |
-| `Packages/GameKit/Sources/GameRender` | Metal renderer, textures, and figures |
-| `Packages/GameKit/Sources/GameAudio` | Sounds and music |
-| `Packages/GameKit/Sources/GlimmerTool` | Test pictures and the app icon |
-| `App` | Window, controls, and screens |
-| `rust` | The present version in Rust for Windows, Linux, and macOS |
-| `Instructions` | Instructions for players and for the person who makes the app |
+| `src/app` | The game: the window, the controls, the menus, and the panels |
+| `src/crates/core` | Blocks, items, recipes, terrain, light, rules, and saved worlds |
+| `src/crates/net` | Messages, the host, the client, and the search for games |
+| `src/crates/render` | The renderer with `wgpu`, the textures, the icons, and the figures |
+| `src/crates/audio` | Sounds and music |
+| `docs` | Instructions for players and for the person who makes the game |
+| `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux` |
 
-The app keeps worlds in `~/Library/Application Support/Glimmerdeep/Worlds`. It keeps five backups of each world.
+These parts can come later. Each part has its place:
 
-## Scripts
+| Part | Place | Notes |
+|---|---|---|
+| Server | `src/server` | Add it to `members` in `Cargo.toml`. It can use `core` and `net`, because they do not need a window, graphics, or sound. |
+| Website | `website` | It is not a part of the Rust workspace. |
+| Installer for Windows | `packaging/windows` | It installs the program from `packaging/build.sh`. |
 
-| Script | Result |
-|---|---|
-| `scripts/test.sh` | Runs all tests |
-| `scripts/build-app.sh` | Makes `build/Products/Release/Glimmerdeep.app` for this Mac |
-| `scripts/make-icon.sh` | Draws the app icon again in `App/Assets.xcassets` |
-| `scripts/make-recipes.sh` | Writes the recipe page in `Instructions` again |
-| `scripts/package-app.sh` | Signs the app and writes `~/Downloads/Glimmerdeep.zip` |
-| `scripts/package-app.sh --notarize` | Also sends the app to Apple for the notarization check |
+The game keeps five backups of each world.
+
+When you change the messages or the blocks, increase `VERSION` in `src/crates/net/src/messages.rs`. All players in one game must have the same number.
+
+Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
