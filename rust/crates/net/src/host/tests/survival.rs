@@ -138,12 +138,15 @@ fn items_chests_and_drops_stay_after_a_restart() {
         game.c[MIA].move_item(ItemPlace::satchel(0), ItemPlace::chest(3), 5);
         game.step(3);
         game.c[MIA].drop_item(0, 2);
-        game.step(3);
+        // The items must land far from the player. If not, the player picks them up during a long wait for the land.
+        game.step(60);
         game.host.stop();
         assert_eq!(game.host.save_problem, None);
     }
     let mut game = Game::open(&file);
     game.join("Mia");
+    // A slow computer needs many steps for the land.
+    game.step(90);
     game.c[MIA].open_chest(chest);
     game.step(6);
     assert_eq!(game.count(T::Starglass), 5);
