@@ -251,11 +251,18 @@ pub mod mining {
     /// The seconds that are necessary to break a block, or None when this is not possible.
     pub fn time(kind: BlockKind, tool: Option<&ToolInfo>) -> Option<f32> {
         let block = kind.definition();
-        if !block.is_breakable() { return None; }
+        if !block.is_breakable() || needed_pick(kind, tool).is_some() { return None; }
         match tool {
             Some(tool) if tool.kind == block.tool && tool.kind != ToolKind::None => Some(block.hardness / tool.speed()),
             _ => Some(block.hardness),
         }
+    }
+
+    /// The material of the pick that this ore needs, or None when the tool is correct. All other blocks break with each tool.
+    pub fn needed_pick(kind: BlockKind, tool: Option<&ToolInfo>) -> Option<&'static str> {
+        let tier = kind.definition().minimum_tier;
+        if !kind.is_ore() || tool.is_some_and(|t| t.kind == ToolKind::Pick && t.tier >= tier) { return None; }
+        ["wood", "stone", "copper", "iron", "starglass"].get(tier as usize - 1).copied()
     }
 
     /// The items from a block. The random value is from 0 to less than 1.
@@ -280,14 +287,14 @@ pub mod mining {
 
     pub fn kind_drops(kind: BlockKind, tool: Option<&ToolInfo>, random: f32) -> Vec<ItemStack> {
         let block = kind.definition();
-        if block.minimum_tier > 0 && !tool.is_some_and(|t| t.kind == block.tool && t.tier >= block.minimum_tier) { return vec![]; }
+        if needed_pick(kind, tool).is_some() { return vec![]; }
         if block.tool == ToolKind::Shears && tool.map(|t| t.kind) != Some(ToolKind::Shears) {
             return if random < 0.09 { farming::seedling(kind).map(|k| ItemStack::of(k, 1)).into_iter().collect() } else { vec![] };
         }
         let some = |thing: Thing, low: i32, high: i32| vec![ItemStack::of(thing, (low + (random * (high - low + 1) as f32) as i32) as u16)];
         let one = |item: Item| vec![ItemStack::new(item, 1)];
         match kind {
-            K::Air | K::Water | K::Rootstone | K::Glass | K::Ice | K::Thornbush | K::PusherHead | K::GloomNest => vec![],
+            K::Air | K::Water | K::Rootstone | K::Thornbush | K::PusherHead | K::GloomNest => vec![],
             K::SparkLampLit => one(K::SparkLamp.into()),
             K::Stone => one(K::Rubble.into()),
             K::HangingApple => one(T::Apple.into()),

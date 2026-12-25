@@ -22,6 +22,7 @@ macro_rules! numbered {
     };
 }
 
+pub mod advice;
 pub mod block;
 pub mod bytes;
 pub mod chance;
@@ -49,6 +50,7 @@ pub mod underglow;
 pub mod village;
 pub mod vitals;
 
+pub use advice::Group;
 pub use block::{Block, BlockDefinition, BlockKind, BlockShape, ToolKind, DEFINITIONS};
 pub use bytes::{ByteReader, ByteWriter, DataError};
 pub use circuit::CircuitState;

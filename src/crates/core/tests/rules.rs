@@ -382,6 +382,36 @@ fn ores_need_the_correct_tool_level() {
 }
 
 #[test]
+fn each_material_has_a_recipe_or_a_place() {
+    for recipe in Recipe::all() {
+        assert_eq!(advice::recipe(recipe.result.item), Some(recipe), "Two recipes make {}", recipe.result.item.name());
+        for item in recipe.ingredients.iter().flat_map(|i| &i.options) {
+            assert!(advice::recipe(*item).is_some() || advice::source(*item).is_some(), "The panel does not tell where {} is.", item.name());
+        }
+    }
+    for group in Group::ALL { assert!(Recipe::all().iter().filter(|r| Group::of(r.result.item) == *group).count() > 3, "{}", group.name()); }
+}
+
+#[test]
+fn blocks_always_give_their_item() {
+    // The hand breaks these blocks slowly, but the player always gets the item.
+    for kind in [BlockKind::Rubble, BlockKind::StoneBrick, BlockKind::ClayBrick, BlockKind::Sandstone, BlockKind::Kiln, BlockKind::IronDoor, BlockKind::Glass, BlockKind::Ice, BlockKind::RuneTable] {
+        assert!(mining::time(kind, None).is_some());
+        assert_eq!(mining::kind_drops(kind, None, 0.5), vec![ItemStack::of(kind, 1)], "{kind:?}");
+    }
+    assert_eq!(mining::kind_drops(BlockKind::Stone, None, 0.5), vec![ItemStack::of(BlockKind::Rubble, 1)]);
+    // An ore stays in its place until the player has the correct pick.
+    let pick = |thing: Thing| Item::thing(thing).tool().unwrap();
+    for (ore, weak, correct) in [(BlockKind::CoalOre, None, Thing::WoodPick), (BlockKind::CopperOre, Some(Thing::WoodPick), Thing::StonePick),
+        (BlockKind::IronOre, Some(Thing::StonePick), Thing::CopperPick), (BlockKind::StarglassOre, Some(Thing::CopperPick), Thing::IronPick)] {
+        let weak = weak.map(pick);
+        assert_eq!(mining::time(ore, weak.as_ref()), None);
+        assert!(mining::needed_pick(ore, weak.as_ref()).is_some());
+        assert!(mining::time(ore, Some(&pick(correct))).is_some() && !mining::kind_drops(ore, Some(&pick(correct)), 0.0).is_empty());
+    }
+}
+
+#[test]
 fn food_plants_give_more_food() {
     for (plant, food) in farming::CROPS {
         assert_eq!(farming::crop(Some(food.into())), Some(plant));

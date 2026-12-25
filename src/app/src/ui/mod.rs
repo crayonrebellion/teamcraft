@@ -1,6 +1,7 @@
 //! The menus and the panels. All parts are flat rectangles, so they agree with the world of blocks.
 
 mod blocks;
+mod crafting;
 pub mod hud;
 mod map;
 pub mod menu;
@@ -76,6 +77,12 @@ pub struct Panels {
     text: String,
     search: String,
     shows_only_possible: bool,
+    /// The group of the crafting panel, or None for all items.
+    group: Option<Group>,
+    /// The item in the large panel, after the items that the player clicked before it.
+    pages: Vec<Item>,
+    /// The number of times that the player wants to make the item.
+    amount: usize,
     /// The place that the player clicked first.
     source: Option<ItemPlace>,
     /// The item that the player moves with the mouse.

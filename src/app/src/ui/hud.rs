@@ -31,7 +31,8 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
         if session.is_controlling() && let Some(target) = &session.target { show_target(&painter, screen.center() + vec2(0.0, 34.0), target); }
     }
     guide(ctx, session);
-    status(&painter, screen, session);
+    let below = status(&painter, screen, session);
+    wish(&painter, screen, below, session, pictures);
     if let Some(strength) = session.warden_strength() { warden(&painter, pos2(screen.center().x, 20.0), strength); }
     let top = bar(&painter, screen, session, pictures);
     chat(ctx, session, panels, screen.max.y - top + 8.0);
@@ -68,7 +69,7 @@ fn guide(ctx: &Context, session: &Session) {
 }
 
 /// The key for the map, the glimmer points, and the effects of the drinks.
-fn status(painter: &Painter, screen: Rect, session: &Session) {
+fn status(painter: &Painter, screen: Rect, session: &Session) -> f32 {
     let mut y = screen.min.y + 20.0;
     // A card has two texts, or a small picture and one text.
     let mut card = |first: Option<(String, Color32)>, second: (String, FontId, Color32)| {
@@ -87,9 +88,36 @@ fn status(painter: &Painter, screen: Rect, session: &Session) {
         y += 38.0;
     };
     card(Some((settings::key(Action::Map), AMBER)), ("Map".into(), plain(13.0), MIST));
-    if session.client.is_creative { return; }
+    if session.client.is_creative { return y; }
     card(None, (session.client.glimmer.to_string(), bold(14.0), MIST));
     for (effect, seconds) in session.effects() { card(Some((effect.name().into(), MIST)), (format!("{}:{:02}", seconds / 60, seconds % 60), plain(13.0), MIST)); }
+    y
+}
+
+/// The materials of the item that the player wants to make.
+fn wish(painter: &Painter, screen: Rect, top: f32, session: &Session, pictures: &mut Pictures) {
+    let Some(recipe) = session.wish.and_then(advice::recipe).filter(|_| !session.client.is_creative) else { return };
+    let satchel = &session.client.satchel;
+    let is_ready = satchel.can_make(recipe);
+    let (width, line) = (214.0, 26.0);
+    let rect = Rect::from_min_size(pos2(screen.max.x - 20.0 - width, top + 4.0), vec2(width, 42.0 + line * if is_ready { 1.0 } else { recipe.ingredients.len() as f32 }));
+    painter.rect_filled(rect, 3.0, NIGHT.gamma_multiply(0.72));
+    if is_ready { outline(painter, rect, 1.5, GREEN); }
+    pictures.stack(painter, Rect::from_min_size(rect.min + vec2(7.0, 5.0), Vec2::splat(30.0)), &ItemStack::new(recipe.result.item, 1), 1.0);
+    painter.text(pos2(rect.min.x + 44.0, rect.min.y + 20.0), Align2::LEFT_CENTER, recipe.result.item.name(), bold(14.0), if is_ready { GREEN } else { AMBER });
+    let mut y = rect.min.y + 40.0 + line / 2.0 - 4.0;
+    if is_ready {
+        let place = recipe.station.block().map_or("Open your satchel to make it.".into(), |b| format!("Go to a {} to make it.", b.definition().name));
+        painter.text(pos2(rect.min.x + 12.0, y), Align2::LEFT_CENTER, place, plain(12.5), MIST);
+        return;
+    }
+    for part in &recipe.ingredients {
+        let (has, needs) = (satchel.count_any(part), part.count as usize);
+        pictures.stack(painter, Rect::from_center_size(pos2(rect.min.x + 22.0, y), Vec2::splat(22.0)), &ItemStack::new(part.options[0], 1), 1.0);
+        painter.text(pos2(rect.min.x + 38.0, y), Align2::LEFT_CENTER, &part.name, plain(12.5), MIST);
+        painter.text(pos2(rect.max.x - 10.0, y), Align2::RIGHT_CENTER, format!("{} of {needs}", has.min(needs)), bold(12.5), if has >= needs { GREEN } else { MISSING });
+        y += line;
+    }
 }
 
 /// A square that stands on one corner.

@@ -1,4 +1,4 @@
-//! The satchel, the open chest, the armor, and the recipes.
+//! The satchel, the open chest, and the armor. The recipes are in a different file.
 
 use super::*;
 use egui::{Sense, Ui, vec2};
@@ -18,7 +18,7 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
                 ui.spacing_mut().item_spacing = vec2(6.0, 7.0);
                 items(ui, session, panels, pictures);
             });
-            if !is_chest { ui.vertical(|ui| recipes(ui, session, panels, pictures)); }
+            if !is_chest { crafting::show(ui, session, panels, pictures); }
         });
     });
     // The player releases the item above its new place.
@@ -148,50 +148,4 @@ fn name_tag(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &
             panels.tag_slot = None;
         }
     });
-}
-
-fn recipes(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
-    ui.set_width(390.0);
-    ui.horizontal(|ui| {
-        strong(ui, "Recipes", 18.0, MIST);
-        right(ui, |ui| toggle(ui, &mut panels.shows_only_possible, "Ready now", false));
-    });
-    field(ui, &mut panels.search, "Search", 390.0, 40, &mut false);
-    let search = panels.search.to_lowercase();
-    let mut made = None;
-    egui::ScrollArea::vertical().auto_shrink(false).max_height(345.0).show(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 7.0;
-        for recipe in Recipe::all() {
-            let has_station = recipe.fits(session.stations.iter().copied());
-            if !recipe.result.item.name().to_lowercase().contains(&search) { continue; }
-            // The test of all recipes needs time, so the game does it only for the visible rows and for the filter.
-            if panels.shows_only_possible && !(has_station && session.client.satchel.can_make(recipe)) { continue; }
-            let height = 18.0 + 18.0 + (15.0 + 2.0) * (recipe.ingredients.len() + !has_station as usize) as f32;
-            let area = Rect::from_min_size(ui.next_widget_position(), vec2(ui.available_width(), height.max(60.0)));
-            if !ui.is_rect_visible(area) { ui.allocate_space(area.size()); continue; }
-            if row(ui, session, panels, pictures, recipe, has_station) { made = Some(recipe); }
-        }
-    });
-    if let Some(recipe) = made { session.make(recipe); }
-}
-
-fn row(ui: &mut Ui, session: &Session, panels: &mut Panels, pictures: &mut Pictures, recipe: &Recipe, has_station: bool) -> bool {
-    let is_ready = has_station && session.client.satchel.can_make(recipe);
-    let height = 18.0 + (15.0 + 2.0) * (recipe.ingredients.len() + !has_station as usize) as f32;
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), (height + 18.0).max(60.0)), Sense::hover());
-    ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(0.07));
-    let picture = Rect::from_min_size(egui::pos2(rect.min.x + 8.0, rect.center().y - 21.0), Vec2::splat(42.0));
-    pictures.stack(ui.painter(), picture, &recipe.result, 1.0);
-    let hover = ui.interact(picture, ui.scope_id().with(("recipe", recipe.id)), Sense::hover());
-    panels.name(&hover, Some(&recipe.result));
-    let (x, mut y) = (rect.min.x + 60.0, rect.center().y - height / 2.0);
-    let mut line = |text: String, font, step: f32, color| { ui.painter().text(egui::pos2(x, y), egui::Align2::LEFT_TOP, text, font, color); y += step; };
-    line(recipe.result.item.name(), bold(13.5), 18.0, MIST);
-    for part in &recipe.ingredients {
-        let amount = session.client.satchel.count_any(part);
-        line(format!("{} {}/{}", part.name, amount.min(99), part.count), plain(12.0), 17.0, if amount >= part.count as usize { MIST.gamma_multiply(0.75) } else { MISSING });
-    }
-    if !has_station && let Some(block) = recipe.station.block() { line(format!("Stand near a {}{}", block.definition().name, if recipe.is_meal() { " or a Stove" } else { "" }), plain(12.0), 17.0, MISSING); }
-    let place = Rect::from_min_max(egui::pos2(rect.max.x - 82.0, rect.center().y - 18.0), egui::pos2(rect.max.x - 10.0, rect.center().y + 18.0));
-    ui.scope_builder(egui::UiBuilder::new().max_rect(place).id_salt(("make", recipe.id)), |ui| named_button_if(ui, is_ready, "Make", is_ready, &format!("Make {}", recipe.result.item.name()))).inner
 }

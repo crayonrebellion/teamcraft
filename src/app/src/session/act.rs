@@ -299,10 +299,18 @@ impl Session {
         match is_there.map(|b| b.kind()) { Some(K::Toilet) => self.play(Sound::Flush, 0.7), Some(K::Bathtub) => self.play(Sound::Splash, 0.4), _ => {} }
     }
 
+    /// An ore that needs a better pick shows which pick is necessary.
+    fn ore_target(&self) -> Option<Target> {
+        if self.client.is_creative { return None; }
+        let kind = self.kind(self.client.first_block(self.body.eye(), self.direction(), 6.0, false)?.position)?;
+        let pick = mining::needed_pick(kind, self.client.held_stack().and_then(|s| s.tool()).as_ref())?;
+        Some(Target { name: kind.definition().name.clone(), detail: Some(format!("You need {} {pick} pick or a better one.", if pick == "iron" { "an" } else { "a" })), health: None })
+    }
+
     pub(super) fn find_target(&self) -> Option<Target> {
         if !self.is_controlling() { return None; }
         let limit = self.client.first_block(self.body.eye(), self.direction(), 4.5, false).map_or(4.5, |h| h.distance);
-        let id = self.creature(|k| is_living(k) && k != EntityKind::TideWarden, limit)?;
+        let Some(id) = self.creature(|k| is_living(k) && k != EntityKind::TideWarden, limit) else { return self.ore_target() };
         let state = &self.client.entities[&id].state;
         let condition = Condition::from_value(state.condition);
         let target = |name: String, detail: Option<String>, health: f32| Some(Target { name, detail, health: Some(health) });

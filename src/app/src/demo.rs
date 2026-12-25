@@ -307,6 +307,9 @@ fn look(mut remote: Remote) {
     remote.host(move |host| for (kind, x) in [(BlockKind::Workbench, 2), (BlockKind::RuneTable, 3), (BlockKind::Chest, -2)] { host.edit(Block::new(kind), feet + glam::IVec3::new(x, 0, 0)); });
     remote.wait(1.0);
     remote.picture("game");
+    // The crafting panel opens with the item that the player remembers.
+    remote.session(|s| s.remember(Some(Item::block(BlockKind::Lantern))));
+    remote.picture("wish");
     for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("settings", Panel::Settings), ("chat", Panel::Chat)] { remote.panel(name, panel); }
     remote.session(move |s| { s.client.open_chest(feet + glam::IVec3::new(-2, 0, 0)); s.open(Panel::Satchel); });
     remote.wait(0.6);

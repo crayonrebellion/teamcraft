@@ -54,6 +54,8 @@ use BlockKind as K;
 use BlockShape as S;
 
 impl BlockKind {
+    /// An ore needs the correct pick. A weak tool cannot break it.
+    pub fn is_ore(self) -> bool { matches!(self, K::CoalOre | K::CopperOre | K::IronOre | K::SparkOre | K::StarglassOre) }
     /// Soil with a cover of living plants.
     pub fn is_turf(self) -> bool {
         matches!(self, K::Turf | K::SnowTurf | K::AmberTurf | K::SilverTurf | K::BlossomTurf | K::MossTurf | K::GlowTurf | K::GoldTurf | K::VioletTurf)

@@ -71,6 +71,12 @@ impl Satchel {
 
     pub fn can_make(&self, recipe: &Recipe) -> bool { self.clone().make(recipe) }
 
+    /// The number of times that the player can make a recipe, up to the limit.
+    pub fn make_count(&self, recipe: &Recipe, limit: usize) -> usize {
+        let mut copy = self.clone();
+        (0..limit).take_while(|_| copy.make(recipe)).count()
+    }
+
     /// Makes one recipe. The satchel does not change if something is missing or if there is no place.
     pub fn make(&mut self, recipe: &Recipe) -> bool {
         let mut copy = self.clone();

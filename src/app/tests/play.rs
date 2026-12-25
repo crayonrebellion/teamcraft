@@ -325,6 +325,7 @@ fn a_player_makes_an_item_and_writes_a_name() {
     play.run(0.5);
     play.click("Ready now");
     play.run(0.1);
+    play.click("Recipe Stick");
     play.click("Make Stick");
     play.wait_for("the stick", |s| s.client.satchel.slots().iter().flatten().any(|i| i.item == Item::thing(Thing::Stick)));
     play.frame();
@@ -335,6 +336,35 @@ fn a_player_makes_an_item_and_writes_a_name() {
     play.frame();
     play.click("Write Name");
     play.wait_for("the name", |s| s.client.satchel.slots().iter().flatten().any(|i| i.label() == Some("Biscuit")));
+}
+
+#[test]
+fn a_player_clicks_an_item_to_see_its_materials() {
+    let mut play = Play::new(Mode::Survival);
+    let (number, bench) = (play.session().client.number, play.near(2, 0, 0));
+    play.host(|host| host.edit(BlockKind::Workbench, bench));
+    play.tap(KeyCode::KeyE);
+    play.run(0.5);
+    play.click("Tools");
+    play.click("Recipe Wood Pick");
+    // The planks have their own recipe, and the wood for them comes from a tree.
+    play.click("Material Any Planks");
+    play.click("Material Amberwood Log");
+    play.click("Back to Amberwood Planks");
+    play.click("Back to Wood Pick");
+    play.click("Remember on the screen");
+    let pick = Item::thing(Thing::WoodPick);
+    assert_eq!(play.session().wish, Some(pick));
+    play.tap(KeyCode::KeyE);
+    play.run(0.1);
+    // The list stays on the screen until the player makes the item.
+    play.host(|host| for stack in [ItemStack::of(BlockKind::AmberPlanks, 3), ItemStack::of(Thing::Stick, 2), ItemStack::of(Thing::Cord, 1)] { host.give(stack, number); });
+    play.wait_for("the materials", |s| s.client.satchel.can_make(advice::recipe(Item::thing(Thing::WoodPick)).unwrap()));
+    play.tap(KeyCode::KeyE);
+    play.run(0.5);
+    play.click("Make Wood Pick");
+    play.wait_for("the pick", |s| s.client.satchel.count(Thing::WoodPick) == 1);
+    assert_eq!(play.session().wish, None);
 }
 
 #[test]

@@ -133,6 +133,9 @@ pub struct Session {
     motions: HashMap<u32, DragonMotion>,
     walks: HashMap<u16, Walk>,
     has_fainted: bool,
+    /// The game shows the materials of this item on the screen while the player collects them.
+    pub wish: Option<Item>,
+    has_loaded_plans: bool,
 }
 
 pub use glimmer_core::Job as Job_;
@@ -155,7 +158,7 @@ impl Session {
             ground: HashMap::new(), view_columns, next_action: 0.0, dig: None, dig_progress: 0.0, next_station_check: 0.0, last_jump: -1.0, last_forward: -1.0, is_dashing: false,
             feet: DVec3::ZERO, view_width: 0.0, scroll_total: 0.0, is_placed: false, last_advance: 0.0, physics_time: 0.0, previous_position: DVec3::ZERO, eye_drop: 0.0,
             next_pose: 0.0, frame_count: 0, frame_start: 0.0, jobs: HashMap::new(), job_number: 0, running_jobs: 0, finished: channel(), lights: HashMap::new(),
-            motions: HashMap::new(), walks: HashMap::new(), has_fainted: false,
+            motions: HashMap::new(), walks: HashMap::new(), has_fainted: false, wish: None, has_loaded_plans: false,
         }
     }
 
@@ -277,9 +280,29 @@ impl Session {
         self.close_panel();
     }
 
-    pub fn make(&mut self, recipe: &Recipe) {
-        self.client.make(recipe);
+    /// Makes the item one or more times.
+    pub fn make(&mut self, recipe: &Recipe, times: usize) {
+        for _ in 0..times { self.client.make(recipe); }
         self.play(Sound::Make, 0.7);
+        // The player has the item now, so the list on the screen is not necessary.
+        if self.wish == Some(recipe.result.item) { self.remember(None); }
+    }
+
+    /// The name of this world in the settings of the player.
+    fn plan_name(&self) -> Option<String> { self.client.seed.map(|seed| format!("{seed}.{}", self.client.world_name)) }
+
+    /// Keeps the materials of an item on the screen, also after a restart. None removes the list.
+    pub fn remember(&mut self, item: Option<Item>) {
+        self.wish = item;
+        let Some(name) = self.plan_name() else { return };
+        settings::change(|s| { match item { Some(item) => s.wishes.insert(name, item.raw()), None => s.wishes.remove(&name) }; });
+    }
+
+    /// Reads the plans of the last visit.
+    fn load_plans(&mut self) {
+        let Some(name) = self.plan_name().filter(|_| !self.has_loaded_plans && self.client.state == ClientState::Playing) else { return };
+        self.has_loaded_plans = true;
+        self.wish = settings::read(|s| s.wishes.get(&name).copied()).and_then(Item::from_raw).filter(|i| advice::recipe(*i).is_some());
     }
 
     pub fn engrave(&mut self, slot: usize, rune: Rune) {
@@ -359,6 +382,7 @@ impl Session {
         (self.last_advance, self.now) = (now, now);
         self.client.update(now);
         self.map.load(self.client.seed, &self.client.world_name);
+        self.load_plans();
         if let Some(place) = self.client.new_place.take() {
             self.seat = None;
             if self.is_placed && place.position.distance_squared(self.body.position) > 200.0 * 200.0 {

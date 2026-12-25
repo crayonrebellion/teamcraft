@@ -105,6 +105,16 @@ pub fn named_button(ui: &mut Ui, name: &str, is_main: bool, long_name: &str) -> 
     response
 }
 
+/// A small button for one group of a list.
+pub fn pill(ui: &mut Ui, name: &str, is_on: bool) -> bool {
+    let galley = ui.painter().layout_no_wrap(name.into(), bold(12.0), if is_on { NIGHT } else { MIST });
+    let (rect, response) = ui.allocate_exact_size(galley.size() + vec2(16.0, 8.0), Sense::click());
+    ui.painter().rect_filled(rect, 3.0, if is_on { AMBER } else { MIST.gamma_multiply(if response.hovered() { 0.24 } else { 0.11 }) });
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, MIST);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), is_on, name));
+    response.clicked()
+}
+
 pub fn named_button_if(ui: &mut Ui, is_enabled: bool, name: &str, is_main: bool, long_name: &str) -> bool { ui.add_enabled_ui(is_enabled, |ui| named_button(ui, name, is_main, long_name)).inner.clicked() }
 pub fn button_if(ui: &mut Ui, is_enabled: bool, name: &str, is_main: bool) -> bool { ui.add_enabled_ui(is_enabled, |ui| button(ui, name, is_main)).inner.clicked() }
 
