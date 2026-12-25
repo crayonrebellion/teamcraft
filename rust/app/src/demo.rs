@@ -3,7 +3,7 @@
 //!   --demo-join <folder> --port <number>    joins the world
 //!   --demo-look <folder>                    makes pictures of all panels
 //!   --demo-tour <folder>                    visits a village, a storm, and the Underglow, and flies on a dragon
-//!   --demo-exit <folder>                    ends the game with Command-Q in full screen on macOS (with --old-way: immediately)
+//!   --demo-exit <folder>                    ends the game with Command-Q in full screen on macOS (with --buttons: with the window buttons, with --old-way: immediately)
 //!   --demo-speed <folder>                   measures the time of each picture
 //! Each test can also have "--no-window" and "--mode survival".
 
@@ -236,12 +236,18 @@ fn tour(mut remote: Remote) {
 /// Ends the game in full screen in the same way as the player.
 fn exit(mut remote: Remote) {
     if !open(&mut remote, false) { return remote.finish(); }
-    settings::change(|s| s.is_full_screen = true);
+    let old_size = remote.run(|game, _| game.size);
+    // Each thread has its own settings, so the change must occur in the thread of the window.
+    #[cfg(target_os = "macos")]
+    if has("--buttons") { remote.run(|_, _| crate::mac::push(true)); } else { remote.run(|_, _| settings::change(|s| s.is_full_screen = true)); }
+    #[cfg(not(target_os = "macos"))]
+    remote.run(|_, _| settings::change(|s| s.is_full_screen = true));
     remote.wait(4.0);
-    remote.say(format!("size in full screen {:?}", remote.run(|game, _| game.size)));
+    let size = remote.run(|game, _| game.size);
+    remote.say(format!("size {old_size:?}, in full screen {size:?}{}", if size == old_size { ": THE WINDOW IS NOT IN FULL SCREEN" } else { "" }));
     let _ = std::fs::write(remote.folder.join("Mia.txt"), remote.report.join("\n") + "\n");
     #[cfg(target_os = "macos")]
-    remote.run(|_, _| crate::mac::quit(has("--old-way")));
+    remote.run(|_, _| if has("--buttons") { crate::mac::push(false) } else { crate::mac::quit(has("--old-way")) });
     #[cfg(not(target_os = "macos"))]
     remote.finish();
 }

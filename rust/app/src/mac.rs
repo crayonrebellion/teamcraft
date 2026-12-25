@@ -1,7 +1,8 @@
 //! Parts that only macOS needs.
 //!
-//! macOS keeps the last picture of a full screen window on the display for about 15 seconds when its program ends.
-//! The player then sees a frozen game. So the window must leave full screen before the game ends.
+//! A hot corner can open the overview of the windows (App Expose) when the pointer goes to the red button in full screen.
+//! macOS does not change the space while this overview is open. If the game ends at that time, its last picture stays on
+//! the display until the player closes the overview, and the game looks frozen. So the window must leave full screen before the game ends.
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -61,4 +62,14 @@ pub fn quit(is_old_way: bool) {
         let app = NSApplication::sharedApplication(main);
         let _: () = unsafe { msg_send![&*app, performSelector: sel!(terminate:), withObject: None::<&AnyObject>, afterDelay: 0.1f64] };
     } else if let Some(menu) = unsafe { item.menu() } { menu.performActionForItemAtIndex(menu.indexOfItem(&item)); }
+}
+
+/// The self-test uses the green button or the red button of the window in the same way as the player.
+pub fn push(is_green: bool) {
+    let Some(main) = MainThreadMarker::new() else { return };
+    // The reaction starts later, because the window library permits only one event at a time.
+    let action = if is_green { sel!(toggleFullScreen:) } else { sel!(performClose:) };
+    for window in NSApplication::sharedApplication(main).windows() {
+        let _: () = unsafe { msg_send![&*window, performSelector: action, withObject: None::<&AnyObject>, afterDelay: 0.1f64] };
+    }
 }

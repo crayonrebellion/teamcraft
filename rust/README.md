@@ -23,7 +23,7 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 |---|---|
 | `--demo-look <folder>` | Makes pictures of all panels |
 | `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
-| `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--old-way` ends it immediately, for a comparison) |
+| `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--old-way` ends the game immediately, for a comparison) |
 | `--demo-speed <folder>` | Measures the time of each picture |
 | `--demo-host <folder> --port <number>` | Opens a world, and waits for a guest |
 | `--demo-join <folder> --port <number>` | Joins the world |
