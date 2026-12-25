@@ -14,6 +14,6 @@ for system in linux windows; do
   mkdir "$work/$folder"
   if [[ $system == linux ]]; then cp packages/out/linux/glimmerdeep app/assets/icon.png "$work/$folder/"; else cp packages/out/windows/Glimmerdeep.exe "$work/$folder/"; fi
   cp packages/Read-Me-$system.txt "$work/$folder/Read Me.txt"
-  if [[ $system == linux ]]; then tar -C "$work" -czf ~/Downloads/Glimmerdeep-$short-Linux.tar.gz "$folder"; else ditto -c -k --keepParent "$work/$folder" ~/Downloads/Glimmerdeep-$short-Windows.zip; fi
+  if [[ $system == linux ]]; then tar --no-xattrs --no-mac-metadata -C "$work" -czf ~/Downloads/Glimmerdeep-$short-Linux.tar.gz "$folder"; else ditto -c -k --keepParent "$work/$folder" ~/Downloads/Glimmerdeep-$short-Windows.zip; fi
 done
 ls -l ~/Downloads/Glimmerdeep-$short-*

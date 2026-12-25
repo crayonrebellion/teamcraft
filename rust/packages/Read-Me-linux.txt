@@ -5,5 +5,8 @@ Glimmerdeep for Linux (64-bit Intel or AMD)
 3. If a firewall runs on this computer, permit incoming connections from your home network.
 
 The game needs glibc 2.35 or newer (for example Ubuntu 22.04, Debian 12, or Fedora 36), a Vulkan driver, and ALSA.
+Usual desktops have all these libraries. If a library is missing on Ubuntu or Debian, use this command:
+  sudo apt install libasound2 libudev1 libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
+(Ubuntu 24.04 and Debian 13 use the name libasound2t64 in place of libasound2.)
 Your worlds are in the folder ~/.local/share/Glimmerdeep.
 If the game does not start or stops, look at the file last-problem.txt in the folder ~/.local/share/Glimmerdeep.

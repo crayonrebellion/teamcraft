@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use glimmerdeep::{demo, game::Game, settings, window::{App, Work}};
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
 use winit::event_loop::EventLoop;
 
@@ -15,10 +17,13 @@ fn main() {
     }
 }
 
-/// Keeps the last problem in a file, because a program with a window has no place for its messages.
+/// Keeps the problems of the last bad run in a file, because a program with a window has no place for its messages.
 fn write_problem(text: &str) {
+    static IS_OPEN: AtomicBool = AtomicBool::new(false);
+    let is_first = !IS_OPEN.swap(true, Ordering::Relaxed);
     let _ = std::fs::create_dir_all(settings::folder());
-    let _ = std::fs::write(settings::folder().join("last-problem.txt"), format!("Glimmerdeep {} on {}\n{text}\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
+    let file = std::fs::OpenOptions::new().create(true).write(true).truncate(is_first).append(!is_first).open(settings::folder().join("last-problem.txt"));
+    if let Ok(mut file) = file { let _ = writeln!(file, "Glimmerdeep {} on {}\n{text}\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS); }
 }
 
 #[cfg(windows)]
