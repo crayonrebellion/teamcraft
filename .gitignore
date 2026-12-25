@@ -1,3 +1,29 @@
+# Build results
+/target/
+/packaging/out/
+
+# Files of the operating system
 .DS_Store
-target/
-packaging/out/
+Thumbs.db
+desktop.ini
+
+# Files of code editors
+.idea/
+.vscode/
+*.swp
+
+# Saved worlds and backups
+*.glimmer
+*.glimmer-shm
+*.glimmer-wal
+*.backups/
+
+# Secrets: certificates, keys, and passwords
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.pfx
+*.pem
+*.key
