@@ -33,7 +33,9 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
     guide(ctx, session);
     let below = status(&painter, screen, session);
     wish(&painter, screen, below, session, pictures);
-    if let Some(strength) = session.warden_strength() { warden(&painter, pos2(screen.center().x, 20.0), strength); }
+    let strength = session.warden_strength();
+    if let Some(strength) = strength { warden(&painter, pos2(screen.center().x, 20.0), strength); }
+    waypoints::direction(&painter, pos2(screen.center().x, if strength.is_some() { 74.0 } else { 20.0 }), session);
     let top = bar(&painter, screen, session, pictures);
     chat(ctx, session, panels, screen.max.y - top + 8.0);
 }

@@ -135,6 +135,10 @@ pub struct Session {
     has_fainted: bool,
     /// The game shows the materials of this item on the screen while the player collects them.
     pub wish: Option<Item>,
+    /// The number of the waypoint that the player follows.
+    pub followed: Option<u32>,
+    /// The waypoints of other players that are not on the map of this player.
+    pub hidden: Vec<u32>,
     has_loaded_plans: bool,
 }
 
@@ -158,7 +162,7 @@ impl Session {
             ground: HashMap::new(), view_columns, next_action: 0.0, dig: None, dig_progress: 0.0, next_station_check: 0.0, last_jump: -1.0, last_forward: -1.0, is_dashing: false,
             feet: DVec3::ZERO, view_width: 0.0, scroll_total: 0.0, is_placed: false, last_advance: 0.0, physics_time: 0.0, previous_position: DVec3::ZERO, eye_drop: 0.0,
             next_pose: 0.0, frame_count: 0, frame_start: 0.0, jobs: HashMap::new(), job_number: 0, running_jobs: 0, finished: channel(), lights: HashMap::new(),
-            motions: HashMap::new(), walks: HashMap::new(), has_fainted: false, wish: None, has_loaded_plans: false,
+            motions: HashMap::new(), walks: HashMap::new(), has_fainted: false, wish: None, followed: None, hidden: vec![], has_loaded_plans: false,
         }
     }
 
@@ -298,10 +302,25 @@ impl Session {
         settings::change(|s| { match item { Some(item) => s.wishes.insert(name, item.raw()), None => s.wishes.remove(&name) }; });
     }
 
+    /// Shows the direction to a waypoint on the screen.
+    pub fn follow(&mut self, waypoint: Option<u32>) {
+        self.followed = waypoint;
+        let Some(name) = self.plan_name() else { return };
+        settings::change(|s| { match waypoint { Some(number) => s.followed.insert(name, number), None => s.followed.remove(&name) }; });
+    }
+
+    pub fn hide(&mut self, waypoint: u32, is_hidden: bool) {
+        self.hidden.retain(|n| *n != waypoint);
+        if is_hidden { self.hidden.push(waypoint); }
+        let (Some(name), hidden) = (self.plan_name(), self.hidden.clone()) else { return };
+        settings::change(|s| { s.hidden.insert(name, hidden); });
+    }
+
     /// Reads the plans of the last visit.
     fn load_plans(&mut self) {
         let Some(name) = self.plan_name().filter(|_| !self.has_loaded_plans && self.client.state == ClientState::Playing) else { return };
         self.has_loaded_plans = true;
+        (self.followed, self.hidden) = settings::read(|s| (s.followed.get(&name).copied(), s.hidden.get(&name).cloned().unwrap_or_default()));
         self.wish = settings::read(|s| s.wishes.get(&name).copied()).and_then(Item::from_raw).filter(|i| advice::recipe(*i).is_some());
     }
 

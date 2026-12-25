@@ -11,4 +11,4 @@ pub use client::{BlockChange, ChatLine, ClientState, GameClient, RemoteEntity, R
 pub use discovery::{FoundGame, GameFinder, HostListener};
 pub use host::{GameHost, HostHandle};
 pub use link::{Link, MemoryLink, SocketLink};
-pub use messages::{protocol, ClientMessage, EntityKind, EntityState, HostMessage, ItemPlace, Lead, Offers, PlayerPose, PlayerProfile};
+pub use messages::{protocol, ClientMessage, EntityKind, EntityState, HostMessage, ItemPlace, Lead, Member, Offers, PlayerPose, PlayerProfile, Waypoint};

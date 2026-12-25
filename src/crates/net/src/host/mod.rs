@@ -14,6 +14,7 @@ mod survival;
 mod tests;
 mod depths;
 mod village;
+mod waypoints;
 mod wild;
 
 use crate::link::Link;
@@ -159,6 +160,7 @@ pub struct GameHost {
     chests: HashMap<BlockPosition, Satchel>,
     changed_chests: HashSet<BlockPosition>,
     are_drops_changed: bool,
+    waypoints: waypoints::Waypoints,
     /// The last error from the save file. The app shows this text to the host.
     pub save_problem: Option<String>,
 }
@@ -198,7 +200,9 @@ impl GameHost {
         let generator = Arc::new(TerrainGenerator::new(settings.seed));
         let drops = survival::load_drops(store.as_ref())?;
         let (animals, leashes) = farm::load_animals(store.as_ref(), drops.len() as u32 + 1)?;
+        let waypoints = waypoints::Waypoints::load(store.as_ref())?;
         let mut host = Self {
+            waypoints,
             spawn: generator.spawn_point(), loader: Loader::new(&generator), generator, settled: village::load_settled(store.as_ref())?,
             next_entity: (drops.len() + animals.len()) as u32 + 1, drops, animals, store, backup_folder: file.map(|f| f.with_extension("backups")), settings, code: code.into(),
             visitors: vec![], players: BTreeMap::new(), next_number: 1, blocks: HostBlocks::default(), step_number: 0, creatures: BTreeMap::new(), spores: BTreeMap::new(),
@@ -317,10 +321,13 @@ impl GameHost {
         for other in self.players.values() { player.send(HostMessage::PlayerJoined(other.number, other.name.clone(), other.profile.color, other.pose)); }
         self.send_all(HostMessage::PlayerJoined(number, player.name.clone(), color, player.pose));
         self.send_all(HostMessage::Chat(0, format!("{} joined the game.", player.name)));
+        let id = player.profile.id.clone();
+        let name = player.name.clone();
         let (armor, satchel, points, is_alive) = (player.armor.clone(), player.satchel.clone(), player.glimmer as u32, player.vitals.is_alive());
         self.players.insert(number, player);
         for message in [self.riders_message(), self.heads_message(), self.pet_names_message(), self.leads_message(), HostMessage::Armor(armor), HostMessage::Satchel(satchel),
             HostMessage::Glimmer(points), self.world_message()] { self.send(number, message); }
+        self.add_member(&id, &name, color);
         self.sent_held.clear();
         self.sent_worn.clear();
         if !is_alive { self.send(number, HostMessage::Fainted("You rested for a long time.".into())); }
@@ -416,6 +423,8 @@ impl GameHost {
             M::AskOffers(villager) => self.send_offers(villager, number),
             M::WriteName(slot, text) => self.write_name(slot as usize, &text, number),
             M::NamePet(id, text) => self.name_pet(id, &text, number),
+            M::SetWaypoint(waypoint) => self.set_waypoint(waypoint, number),
+            M::RemoveWaypoint(waypoint) => self.remove_waypoint(waypoint, number),
             M::Hold(item) => if self.settings.mode == Mode::Creative { self.player_mut(number).creative_item = item; },
         }
     }

@@ -310,6 +310,25 @@ fn look(mut remote: Remote) {
     // The crafting panel opens with the item that the player remembers.
     remote.session(|s| s.remember(Some(Item::block(BlockKind::Lantern))));
     remote.picture("wish");
+    // Two waypoints: one with a direction, and one that is private.
+    remote.session(move |s| for (i, name) in ["Dragon Cave", "Home"].into_iter().enumerate() {
+        let position = feet + glam::IVec3::new(90 - 130 * i as i32, 0, -60 + 90 * i as i32);
+        s.client.set_waypoint(glimmer_net::Waypoint { number: 0, owner: 0, name: name.into(), color: 6 - 5 * i as u8, symbol: 3 - 2 * i as u8, position, shared: glimmer_net::Offers(vec![]) });
+    });
+    remote.wait(0.4);
+    remote.session(|s| s.follow(Some(1)));
+    remote.picture("direction");
+    remote.session(|s| s.open(Panel::Map));
+    remote.wait(0.4);
+    remote.picture("map-list");
+    remote.run(|game, _| {
+        let session = game.session().expect("There is no game.");
+        for (name, color) in [("Leo", 1), ("Ana", 3), ("Grandpa", 5)] { session.client.members.push(glimmer_net::Member { name: name.into(), color }); }
+        let waypoint = glimmer_net::Waypoint { shared: glimmer_net::Offers(vec![1]), ..session.client.waypoints[0].clone() };
+        game.panels.show_waypoint(waypoint);
+    });
+    remote.picture("map-page");
+    remote.session(|s| s.close_panel());
     for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("settings", Panel::Settings), ("chat", Panel::Chat)] { remote.panel(name, panel); }
     remote.session(move |s| { s.client.open_chest(feet + glam::IVec3::new(-2, 0, 0)); s.open(Panel::Satchel); });
     remote.wait(0.6);

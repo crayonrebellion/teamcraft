@@ -8,6 +8,7 @@ pub mod menu;
 mod panels;
 mod satchel;
 mod style;
+mod waypoints;
 
 use crate::session::{Panel, Session};
 use crate::settings::Action;
@@ -102,6 +103,9 @@ pub struct Panels {
 }
 
 impl Panels {
+    /// Opens the page of a waypoint next to the map.
+    pub fn show_waypoint(&mut self, waypoint: glimmer_net::Waypoint) { self.map.open(waypoint); }
+
     /// Shows the name of an item when the mouse pointer is on it.
     fn name(&mut self, response: &egui::Response, stack: Option<&ItemStack>) {
         if let (Some(stack), Some(place)) = (stack, response.hover_pos()) { self.hover = Some((stack.clone(), place)); }

@@ -90,13 +90,15 @@ pub struct Settings {
     pub wishes: HashMap<String, u16>,
     /// The number of the waypoint that the player follows in each world.
     pub followed: HashMap<String, u32>,
+    /// The waypoints of other players that this player does not want to see in each world.
+    pub hidden: HashMap<String, Vec<u32>>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             player_id: String::new(), player_name: String::new(), player_color: 0, look_speed: 1.0, is_look_reversed: false, sound_volume: 0.8, music_volume: 0.4,
-            view_columns: 6, shows_guide: true, is_full_screen: false, keys: BTreeMap::new(), guides: HashMap::new(), wishes: HashMap::new(), followed: HashMap::new(),
+            view_columns: 6, shows_guide: true, is_full_screen: false, keys: BTreeMap::new(), guides: HashMap::new(), wishes: HashMap::new(), followed: HashMap::new(), hidden: HashMap::new(),
         }
     }
 }

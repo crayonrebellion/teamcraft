@@ -245,3 +245,41 @@ fn another_computer_finds_the_game() {
     assert!(game.addresses.iter().all(|a| a.port() == listener.port));
     listener.stop();
 }
+
+#[test]
+fn players_share_waypoints() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("test.glimmer");
+    let mut game = Game::open(&file);
+    game.join("Mia");
+    game.join("Leo");
+    let new = |name: &str, shared: Vec<u8>| Waypoint { number: 0, owner: 9, name: name.into(), color: 3, symbol: 2, position: BlockPosition::new(40, 70, -12), shared: Offers(shared) };
+    game.c[MIA].set_waypoint(new("  Dragon   Cave ", vec![]));
+    game.step(5);
+    // A new waypoint is private.
+    assert_eq!((game.c[MIA].waypoints.len(), game.c[LEO].waypoints.len()), (1, 0));
+    let cave = game.c[MIA].waypoints[0].clone();
+    assert_eq!((cave.name.as_str(), cave.owner), ("Dragon Cave", game.c[MIA].member));
+    game.c[MIA].set_waypoint(Waypoint { shared: Offers(vec![game.c[LEO].member]), ..cave.clone() });
+    game.step(5);
+    assert_eq!(game.c[LEO].waypoints[0].name, "Dragon Cave");
+    assert!(game.c[LEO].chat.iter().any(|line| line.text == "Mia shared the waypoint Dragon Cave with you."));
+    // Only the owner can change or delete it.
+    game.c[LEO].set_waypoint(Waypoint { name: "My cave".into(), ..cave.clone() });
+    game.c[LEO].remove_waypoint(cave.number);
+    game.step(5);
+    assert_eq!(game.c[MIA].waypoints[0].name, "Dragon Cave");
+    // Leo leaves, and gets the second waypoint at the next visit.
+    let leo = game.c[LEO].member;
+    game.c[LEO].leave();
+    game.step(5);
+    game.c[MIA].set_waypoint(new("Home", vec![leo]));
+    game.c[MIA].set_waypoint(Waypoint { shared: Offers(vec![]), ..cave });
+    game.step(5);
+    game.host.stop();
+    let mut game = Game::open(&file);
+    game.join("Leo");
+    game.step(5);
+    assert_eq!(game.c[0].waypoints.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(), ["Home"]);
+    assert_eq!(game.c[0].members.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["Mia", "Leo"]);
+}

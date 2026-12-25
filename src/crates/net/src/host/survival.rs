@@ -361,6 +361,7 @@ impl GameHost {
         self.changed_chests.clear();
         self.chests.retain(|p, _| self.players.values().any(|q| q.open_chest == Some(*p)));
         store.save_detail("animals 4", Some(&self.animal_data()))?;
+        self.waypoints.save(store)?;
         store.save_detail("settled 0", Some(&self.settled_data()))?;
         for old in 0..=3 { store.save_detail(&format!("animals {old}"), None)?; }
         if !self.are_drops_changed { return Ok(()); }

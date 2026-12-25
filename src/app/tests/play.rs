@@ -368,6 +368,42 @@ fn a_player_clicks_an_item_to_see_its_materials() {
 }
 
 #[test]
+fn a_player_marks_a_place_on_the_map() {
+    let mut play = Play::new(Mode::Survival);
+    play.tap(KeyCode::KeyJ);
+    play.run(0.3);
+    play.click("Mark this place");
+    play.run(0.1);
+    play.events.push(Event::Text("Home".into()));
+    play.frame();
+    play.click("Symbol House");
+    play.click("Save Waypoint");
+    play.wait_for("the waypoint", |s| s.client.waypoints.len() == 1);
+    let home = play.session().client.waypoints[0].clone();
+    assert_eq!((home.name.as_str(), home.symbol, home.position), ("Home", 1, BlockPosition::at(play.session().body.position)));
+    // A right click on the map makes a waypoint at that place.
+    let place = play.control("Map picture") + vec2(-200.0, 100.0);
+    for is_down in [true, false] {
+        play.events.extend([Event::PointerMoved(place), Event::PointerButton { pos: place, button: egui::PointerButton::Secondary, pressed: is_down, modifiers: Default::default() }]);
+        play.frame();
+    }
+    play.run(0.1);
+    play.events.push(Event::Text("Mine".into()));
+    play.frame();
+    play.click("Save Waypoint");
+    play.wait_for("the second waypoint", |s| s.client.waypoints.len() == 2);
+    let mine = play.session().client.waypoints[1].position;
+    assert_eq!((mine.x - home.position.x, mine.z - home.position.z), (-100, 50));
+    // The player follows it, and then deletes it.
+    play.click("Waypoint Mine");
+    play.click("Show me the direction");
+    assert_eq!(play.session().followed, Some(2));
+    play.click("Delete");
+    play.click("Yes, delete");
+    play.wait_for("only one waypoint", |s| s.client.waypoints.len() == 1);
+}
+
+#[test]
 fn the_keys_open_and_close_the_panels() {
     let mut play = Play::new(Mode::Creative);
     for (key, panel) in [(KeyCode::KeyJ, Panel::Map), (KeyCode::KeyE, Panel::Blocks)] {

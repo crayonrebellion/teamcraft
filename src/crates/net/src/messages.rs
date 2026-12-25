@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    pub const VERSION: u16 = 12;
+    pub const VERSION: u16 = 13;
     pub const LARGEST_CLIENT_MESSAGE: usize = 16 * 1024;
     pub const LARGEST_HOST_MESSAGE: usize = 1024 * 1024;
     pub const LARGEST_PLAYER_COUNT: usize = 8;
@@ -144,6 +144,36 @@ pub struct Lead {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offers(pub Vec<u8>);
 
+/// A person who joined this world at some time. The place in the list is the number of the member.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Member { pub name: String, pub color: u8 }
+
+/// A place with a name on the map of a player.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Waypoint {
+    /// Zero for a new waypoint. The host gives each waypoint its number.
+    pub number: u32,
+    /// The number of the member who made it.
+    pub owner: u8,
+    pub name: String,
+    pub color: u8,
+    pub symbol: u8,
+    /// The height is `NO_HEIGHT` when the player selected the place on the map.
+    pub position: BlockPosition,
+    /// The numbers of the members who can see it. Only the owner gets this list.
+    pub shared: Offers,
+}
+
+impl Waypoint {
+    pub const NO_HEIGHT: i32 = -1;
+    pub const NAME_LIMIT: usize = 24;
+    pub const COLOR_COUNT: u8 = 8;
+    pub const SYMBOL_COUNT: u8 = 10;
+    /// The largest number of waypoints of one player.
+    pub const LARGEST_COUNT: usize = 60;
+    pub const LARGEST_MEMBER_COUNT: usize = 200;
+}
+
 /// The armor that a player wears, in the order of the parts.
 pub type Worn = [Option<Item>; Satchel::ARMOR_COUNT];
 
@@ -171,6 +201,8 @@ group! {
     EntityState { id, kind, detail, condition, coat, position, yaw }
     ItemPlace { is_in_chest, slot }
     Lead { animal, player, fence }
+    Member { name, color }
+    Waypoint { number, owner, name, color, symbol, position, shared }
 }
 
 impl Wire for String {
@@ -272,7 +304,7 @@ macro_rules! lists { ($($t:ident),*) => { $(impl Wire for Vec<$t> {
     }
     fn get(r: &mut ByteReader) -> Result<Self, DataError> { (0..r.read::<u16>()?).map(|_| $t::get(r)).collect() }
 })* } }
-lists!(EntityState, Lead);
+lists!(EntityState, Lead, Member, Waypoint);
 
 macro_rules! maps { ($($count:ty: $key:ty),*) => { $(impl<T: Wire> Wire for BTreeMap<$key, T> {
     fn put(&self, w: &mut ByteWriter) {
@@ -359,6 +391,9 @@ messages! { ClientMessage {
     30 WriteName(slot: u8, text: String),
     /// Gives a pet a name in a creative world.
     31 NamePet(id: u32, text: String),
+    /// Adds a waypoint, or changes it.
+    32 SetWaypoint(waypoint: Waypoint),
+    33 RemoveWaypoint(number: u32),
 }}
 
 messages! { HostMessage {
@@ -407,4 +442,8 @@ messages! { HostMessage {
     28 PetNames(names: BTreeMap<u32, String>),
     /// All leashes.
     29 Leads(leads: Vec<Lead>),
+    /// The member number of the player, and all people who joined this world at some time.
+    30 Members(me: u8, members: Vec<Member>),
+    /// The waypoints that the player can see.
+    31 Waypoints(waypoints: Vec<Waypoint>),
 }}

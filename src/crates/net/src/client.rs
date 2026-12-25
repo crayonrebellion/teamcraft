@@ -114,6 +114,11 @@ pub struct GameClient {
     pub pet_names: BTreeMap<u32, String>,
     /// The leashes, with the numbers of their animals.
     pub leads: BTreeMap<u32, Lead>,
+    /// All people who joined this world at some time, and the number of this player in the list.
+    pub members: Vec<Member>,
+    pub member: u8,
+    /// The waypoints of this player, and the waypoints that other players share.
+    pub waypoints: Vec<Waypoint>,
     pub armor: Satchel,
     /// The armor of all players.
     pub worn: BTreeMap<u16, Worn>,
@@ -140,7 +145,7 @@ impl GameClient {
             link, state: ClientState::Connecting, world_name: String::new(), is_creative: false, number: 0, time_of_day: 0.3, columns: HashMap::new(), players: BTreeMap::new(),
             chat: VecDeque::new(), satchel: Satchel::default(), vitals: Vitals::default(), selected_slot: 0, glimmer: 0, effects: BTreeMap::new(), weather: Weather::Clear,
             is_light_back: false, seed: None, block_changes: vec![], held: BTreeMap::new(), riders: BTreeMap::new(), heads: BTreeMap::new(), has_soft_fall: false, offers: None,
-            pet_names: BTreeMap::new(), leads: BTreeMap::new(), armor: Satchel::new(Satchel::ARMOR_COUNT), worn: BTreeMap::new(), creative_item: None, chest: None,
+            pet_names: BTreeMap::new(), leads: BTreeMap::new(), members: vec![], member: 0, waypoints: vec![], armor: Satchel::new(Satchel::ARMOR_COUNT), worn: BTreeMap::new(), creative_item: None, chest: None,
             entities: BTreeMap::new(), faint_reason: None, new_place: None, changed: HashSet::new(), removed: HashSet::new(), name: profile.name.clone(), color: profile.color, first_update: None,
         };
         client.send(ClientMessage::Hello(protocol::VERSION, code.into(), profile));
@@ -247,6 +252,8 @@ impl GameClient {
             H::OffersOf(villager, numbers) => self.offers = Some((villager, numbers.0.iter().filter_map(|n| Trade::all().get(*n as usize)).collect())),
             H::PetNames(names) => self.pet_names = names,
             H::Leads(leads) => self.leads = leads.into_iter().map(|l| (l.animal, l)).collect(),
+            H::Members(me, members) => (self.member, self.members) = (me, members),
+            H::Waypoints(waypoints) => self.waypoints = waypoints,
             H::Armor(armor) => {
                 check(&armor, Satchel::ARMOR_COUNT)?;
                 self.armor = armor;
@@ -342,6 +349,8 @@ impl GameClient {
     pub fn ask_offers(&self, villager: u32) { self.send(ClientMessage::AskOffers(villager)); }
     pub fn write_name(&self, slot: usize, text: &str) { self.send(ClientMessage::WriteName(slot.min(255) as u8, text.into())); }
     pub fn name_pet(&self, id: u32, text: &str) { self.send(ClientMessage::NamePet(id, text.into())); }
+    pub fn set_waypoint(&self, waypoint: Waypoint) { self.send(ClientMessage::SetWaypoint(waypoint)); }
+    pub fn remove_waypoint(&self, number: u32) { self.send(ClientMessage::RemoveWaypoint(number)); }
     pub fn put_down_cat(&self) { self.send(ClientMessage::PutDownCat); }
 
     /// Tells the host about the selected item in a creative world.
