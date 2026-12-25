@@ -699,6 +699,8 @@ impl HostHandle {
     }
 
     pub fn lock(&self) -> MutexGuard<'_, GameHost> { lock(&self.host) }
+    /// Returns None when the host does its work now. The window must not wait for the host.
+    pub fn try_lock(&self) -> Option<MutexGuard<'_, GameHost>> { self.host.try_lock().ok() }
 
     /// The listener uses this function to add players.
     pub fn door(&self) -> impl Fn(Arc<dyn Link>) + Send + 'static {

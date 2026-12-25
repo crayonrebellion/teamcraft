@@ -114,3 +114,13 @@ pub fn unpack(bytes: &[u8], limit: usize) -> Result<Vec<u8>, DataError> {
     lzfse_rust::LzfseRingDecoder::default().decode(&mut source, &mut output).map_err(|_| DataError::Incorrect("compressed data"))?;
     if output.bytes.len() == size { Ok(output.bytes) } else { Err(DataError::Incorrect("compressed data")) }
 }
+
+/// Compresses data without the size before it.
+pub fn pack_file(bytes: &[u8]) -> Result<Vec<u8>, DataError> { pack(bytes).map(|b| b[4..].to_vec()) }
+
+/// Opens compressed data that has no size before it.
+pub fn unpack_file(mut bytes: &[u8], limit: usize) -> Result<Vec<u8>, DataError> {
+    let mut output = Limited { bytes: vec![], limit };
+    lzfse_rust::LzfseRingDecoder::default().decode(&mut bytes, &mut output).map_err(|_| DataError::Incorrect("compressed data"))?;
+    Ok(output.bytes)
+}

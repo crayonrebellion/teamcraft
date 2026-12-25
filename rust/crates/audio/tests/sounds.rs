@@ -1,0 +1,32 @@
+use glimmer_audio::{RATE, Sound, Tune, rain};
+
+fn level(samples: &[f32]) -> f32 { (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt() }
+
+#[test]
+fn all_sounds_are_loud_enough_and_stop() {
+    for sound in Sound::ALL {
+        let samples = sound.render();
+        assert!(samples.iter().all(|s| s.is_finite()), "{sound:?}");
+        assert!(samples.iter().any(|s| s.abs() > 0.03), "{sound:?} is silent.");
+        assert!(samples.last().unwrap().abs() < 0.02, "{sound:?} stops with a click.");
+    }
+}
+
+#[test]
+fn rain_is_calm_and_repeats_without_a_click() {
+    let samples = rain();
+    assert_eq!(samples.len(), (12.0 * RATE) as usize);
+    assert!((samples[0] - samples[samples.len() - 1]).abs() < 0.02);
+    // A calm sound changes slowly from one sample to the next sample.
+    let change: Vec<f32> = samples.windows(2).map(|w| w[1] - w[0]).collect();
+    assert!(level(&change) < level(&samples) * 0.12);
+}
+
+#[test]
+fn each_piece_of_music_is_different() {
+    for tune in [Tune::Day, Tune::Night, Tune::Reef, Tune::Battle] {
+        let (first, second) = (tune.render(1), tune.render(2));
+        assert!(first.len() as f32 > RATE * 20.0 && level(&first) > 0.02 && first != second);
+        assert_eq!(first, tune.render(1));
+    }
+}
