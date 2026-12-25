@@ -16,11 +16,11 @@ COPY . .
 
 FROM base AS build-linux
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
-    cargo build --locked --release -p glimmerdeep --target x86_64-unknown-linux-gnu && mkdir /out && cp target/x86_64-unknown-linux-gnu/release/glimmerdeep /out/
+    cargo build --locked --release -p glimmerdeep --target x86_64-unknown-linux-gnu && mkdir /out && x86_64-linux-gnu-strip -o /out/glimmerdeep target/x86_64-unknown-linux-gnu/release/glimmerdeep
 
 FROM base AS build-windows
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
-    cargo build --locked --release -p glimmerdeep --target x86_64-pc-windows-gnu && mkdir /out && cp target/x86_64-pc-windows-gnu/release/glimmerdeep.exe /out/Glimmerdeep.exe && \
+    cargo build --locked --release -p glimmerdeep --target x86_64-pc-windows-gnu && mkdir /out && x86_64-w64-mingw32-strip -o /out/Glimmerdeep.exe target/x86_64-pc-windows-gnu/release/glimmerdeep.exe && \
     x86_64-w64-mingw32-objdump -p /out/Glimmerdeep.exe | grep "DLL Name" | sort > /out/dlls.txt
 
 # Runs the tests and makes pictures of the game with a graphics device in software.

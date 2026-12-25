@@ -11,7 +11,7 @@ This folder contains the version of the game for Windows, Linux, and macOS.
 | `app` | The window, the controls, the menus, and the panels |
 | `packages` | Scripts that make the apps for each system |
 
-The saved worlds and the network messages are the same as in the Swift version. If you change one of them, change the two versions, and increase `PROTOCOL_VERSION`.
+The saved worlds and the network messages are the same as in the Swift version. If you change one of them, change the two versions, and increase `VERSION` in `crates/net/src/messages.rs`.
 
 The page [10. The version for Windows, Linux, and macOS](../Instructions/10-Windows-and-Linux.md) shows how to build and to share the game.
 
@@ -22,6 +22,7 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 | Arguments | Work |
 |---|---|
 | `--demo-look <folder>` | Makes pictures of all panels |
+| `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
 | `--demo-speed <folder>` | Measures the time of each picture |
 | `--demo-host <folder> --port <number>` | Opens a world, and waits for a guest |
 | `--demo-join <folder> --port <number>` | Joins the world |

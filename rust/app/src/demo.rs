@@ -2,6 +2,7 @@
 //!   --demo-host <folder> --port <number>    opens a world, and waits for a guest
 //!   --demo-join <folder> --port <number>    joins the world
 //!   --demo-look <folder>                    makes pictures of all panels
+//!   --demo-tour <folder>                    visits a village, a storm, and the Underglow, and flies on a dragon
 //!   --demo-speed <folder>                   measures the time of each picture
 //! Each test can also have "--no-window" and "--mode survival".
 
@@ -22,7 +23,7 @@ pub fn value(name: &str) -> Option<String> { std::env::args().skip_while(|a| a !
 pub fn has(name: &str) -> bool { std::env::args().any(|a| a == name) }
 
 /// The name of the test and its folder.
-pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
+pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-tour", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
 
 /// Sends work to the main thread from the thread of the test.
 pub struct Remote { send: Box<dyn Fn(Work) + Send>, folder: PathBuf, name: String, report: Vec<String> }
@@ -86,7 +87,7 @@ pub fn prepare(name: &str, folder: &Path) {
 pub fn start(name: &'static str, folder: PathBuf, send: Box<dyn Fn(Work) + Send>) {
     let player = if name == "--demo-join" { "Leo" } else { "Mia" };
     let remote = Remote { send, folder, name: player.into(), report: vec![format!("player {player}")] };
-    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
+    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-tour" => tour(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
 }
 
 /// Runs the game without a window until the test ends.
@@ -163,6 +164,71 @@ fn meet(mut remote: Remote, is_host: bool) {
     remote.report.extend(facts);
     remote.picture("world");
     if is_host { remote.wait(5.0); }
+    remote.finish();
+}
+
+/// One player visits the special places of the world.
+fn tour(mut remote: Remote) {
+    if !open(&mut remote, false) { return remote.finish(); }
+    let (number, start) = remote.session(|s| (s.client.number, s.body.position));
+    remote.host(|host| { host.settings.is_peaceful = true; host.set_time(0.4); });
+    let center = TerrainGenerator::new(2026).nearest_village(start.x as i32, start.z as i32).expect("There is no village.").center;
+    let square = center.floor_center() + DVec3::new(0.0, 0.1, 3.0);
+    remote.host(move |host| host.move_player(number, square));
+    remote.wait(1.0);
+    remote.wait_for(20.0, |s| s.ready_part >= 1.0);
+    remote.wait(3.0);
+    remote.session(|s| (s.yaw, s.pitch) = (0.6, -0.05));
+    remote.picture("village");
+
+    // The player sits on a dragon, and flies above the village.
+    let dragon = remote.host(move |host| {
+        let id = host.add_animal(AnimalKind::Dragon, square + DVec3::new(6.0, 1.0, 6.0), false, 3);
+        host.set_owner(id, number);
+        id
+    });
+    remote.wait(1.0);
+    remote.session(move |s| {
+        let Some(place) = s.client.entities.get(&dragon).map(|e| e.state.position - s.body.eye()) else { return };
+        (s.yaw, s.pitch) = (place.x.atan2(-place.z) as f32, 0.05);
+    });
+    remote.picture("dragon");
+    remote.host(move |host| host.mount(dragon, number));
+    remote.wait(0.5);
+    remote.session(|s| { s.pitch = 0.5; s.press(settings::Action::Jump); s.press(settings::Action::Forward); });
+    remote.wait(3.0);
+    remote.session(|s| s.pitch = -0.35);
+    remote.wait(1.0);
+    remote.picture("flight");
+    let height = remote.session(|s| (s.body.position, s.mount, s.breath_name()));
+    remote.say(format!("flight {height:?}, the village is at {center:?}"));
+    remote.session(|s| { s.release(settings::Action::Jump); s.release(settings::Action::Forward); });
+    remote.host(move |host| { host.dismount(number); host.move_player(number, square); host.set_weather(Weather::Storm); });
+    remote.wait(7.0);
+    remote.session(|s| (s.yaw, s.pitch) = (0.6, 0.0));
+    remote.picture("storm");
+    remote.host(|host| { host.set_weather(Weather::Clear); host.set_time(0.93); });
+    remote.wait(7.0);
+    remote.picture("night");
+
+    // A well goes to the Underglow.
+    let well = BlockPosition::at(remote.session(|s| s.body.position)) + glam::IVec3::new(0, 0, 2);
+    remote.host(move |host| host.edit(BlockKind::GlowWell, well));
+    remote.wait(0.5);
+    remote.session(move |s| s.client.use_block(well));
+    remote.wait(1.0);
+    let is_ready = remote.wait_for(20.0, |s| s.ready_part >= 1.0);
+    remote.wait(2.0);
+    let is_there = remote.session(|s| underglow::contains_x(s.body.position.x));
+    remote.say(format!("in the Underglow {is_there}, ready {is_ready}"));
+    remote.picture("reef");
+    remote.panel("reef-map", Panel::Map);
+    let place = remote.session(|s| { (s.yaw, s.pitch) = (0.0, 0.05); s.body.position + DVec3::new(0.0, 1.0, -9.0) });
+    remote.host(move |host| { // The Tide Warden lives only in a survival world.
+        (host.settings.is_peaceful, host.settings.mode) = (false, Mode::Survival);
+        let id = host.wake_warden(); host.move_creature(id, place); });
+    remote.wait(0.8);
+    remote.picture("warden");
     remote.finish();
 }
 
