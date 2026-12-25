@@ -1,0 +1,8 @@
+Glimmerdeep for Linux (64-bit Intel or AMD)
+
+1. Extract the files: tar -xzf Glimmerdeep-0.7-Linux.tar.gz
+2. Start the program "glimmerdeep" in the new folder.
+3. If a firewall runs on this computer, permit incoming connections from your home network.
+
+The game needs glibc 2.36 or newer (for example Ubuntu 24.04, Debian 12, or Fedora 38), a Vulkan driver, and ALSA.
+Your worlds are in the folder ~/.local/share/Glimmerdeep.

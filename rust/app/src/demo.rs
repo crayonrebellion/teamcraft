@@ -2,6 +2,7 @@
 //!   --demo-host <folder> --port <number>    opens a world, and waits for a guest
 //!   --demo-join <folder> --port <number>    joins the world
 //!   --demo-look <folder>                    makes pictures of all panels
+//!   --demo-speed <folder>                   measures the time of each picture
 //! Each test can also have "--no-window" and "--mode survival".
 
 use crate::game::Game;
@@ -21,7 +22,7 @@ pub fn value(name: &str) -> Option<String> { std::env::args().skip_while(|a| a !
 pub fn has(name: &str) -> bool { std::env::args().any(|a| a == name) }
 
 /// The name of the test and its folder.
-pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
+pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
 
 /// Sends work to the main thread from the thread of the test.
 pub struct Remote { send: Box<dyn Fn(Work) + Send>, folder: PathBuf, name: String, report: Vec<String> }
@@ -85,7 +86,7 @@ pub fn prepare(name: &str, folder: &Path) {
 pub fn start(name: &'static str, folder: PathBuf, send: Box<dyn Fn(Work) + Send>) {
     let player = if name == "--demo-join" { "Leo" } else { "Mia" };
     let remote = Remote { send, folder, name: player.into(), report: vec![format!("player {player}")] };
-    std::thread::spawn(move || match name { "--demo-look" => look(remote), _ => meet(remote, name == "--demo-host") });
+    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
 }
 
 /// Runs the game without a window until the test ends.
@@ -162,6 +163,40 @@ fn meet(mut remote: Remote, is_host: bool) {
     remote.report.extend(facts);
     remote.picture("world");
     if is_host { remote.wait(5.0); }
+    remote.finish();
+}
+
+/// Draws many pictures in the size of a large window, and measures the time.
+fn speed(mut remote: Remote) {
+    if !open(&mut remote, false) { return remote.finish(); }
+    remote.wait(3.0);
+    for (name, is_flying) in [("on the ground", false), ("high in the air", true)] {
+        let place = remote.session(|s| s.body.position);
+        let number = remote.session(|s| s.client.number);
+        if is_flying { remote.host(move |host| host.move_player(number, place + DVec3::Y * 45.0)); }
+        remote.session(move |s| { if is_flying { s.press(settings::Action::Fly); } s.pitch = if is_flying { -0.4 } else { -0.05 }; });
+        remote.wait(1.0);
+        let facts = remote.run(|game, screen| {
+            (game.size, game.points) = ((2560, 1520), 2.0);
+            let extent = wgpu::Extent3d { width: 2560, height: 1520, depth_or_array_layers: 1 };
+            let texture = screen.device.create_texture(&wgpu::TextureDescriptor {
+                label: None, size: extent, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: screen.format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[],
+            });
+            let view = texture.create_view(&Default::default());
+            let (mut work, mut all) = (vec![], vec![]);
+            for i in 0..240 {
+                if let Some(session) = game.session() { session.yaw = i as f32 * 0.026; }
+                let (input, start) = (game.empty_input(), Instant::now());
+                game.frame(input, screen, &view);
+                work.push(start.elapsed().as_secs_f64() * 1000.0);
+                let _ = screen.device.poll(wgpu::PollType::wait_indefinitely());
+                all.push(start.elapsed().as_secs_f64() * 1000.0);
+            }
+            let line = |name: &str, list: &mut Vec<f64>| { list.sort_by(f64::total_cmp); format!("{name}: middle {:.2} ms, slow {:.2} ms, slowest {:.2} ms", list[120], list[228], list[239]) };
+            format!("{}, {}, quads {}, draw calls {}", line("main thread", &mut work), line("with the graphics device", &mut all), screen.renderer.statistics.quads, screen.renderer.statistics.draw_calls)
+        });
+        remote.say(format!("{name}: {facts}"));
+    }
     remote.finish();
 }
 

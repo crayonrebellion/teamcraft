@@ -13,6 +13,7 @@ These pages show all the options of the game.
 | [7. Magic and the Underglow](7-Magic-and-the-Underglow.md) | Runes, drinks, wells, and the Tide Warden |
 | [8. Settings and host options](8-Settings-and-Host-Options.md) | World types, family rules, sound, and view |
 | [9. Build and share the app](9-Build-and-Share.md) | Commands for the person who makes the app |
+| [10. Windows, Linux, and macOS](10-Windows-and-Linux.md) | Version 0.7 for all systems: install, worlds, help, and build |
 
 ## Test the new features quickly
 
