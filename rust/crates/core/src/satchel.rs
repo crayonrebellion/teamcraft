@@ -174,8 +174,14 @@ impl Satchel {
     }
 
     pub fn read(reader: &mut ByteReader, count: usize) -> Result<Self, DataError> {
+        let satchel = Self::read_any(reader)?;
+        if satchel.slots.len() == count { Ok(satchel) } else { Err(DataError::Incorrect("satchel size")) }
+    }
+
+    /// Reads a satchel with any number of places.
+    pub fn read_any(reader: &mut ByteReader) -> Result<Self, DataError> {
         let size = reader.read::<u8>()?;
-        if (size & 0x7F) as usize != count { return Err(DataError::Incorrect("satchel size")); }
+        let count = size & 0x7F;
         let mut slots = vec![];
         for _ in 0..count {
             let number = reader.read::<u16>()?;

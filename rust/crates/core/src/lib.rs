@@ -54,7 +54,7 @@ pub use circuit::CircuitState;
 pub use column::{Column, Section};
 pub use creature::CreatureKind;
 pub use farm::{farming, AnimalCoat, AnimalKind, AnimalLook};
-pub use item::{mining, pet_armor, ArmorInfo, ArmorPart, Item, ItemStack, Thing, ToolInfo};
+pub use item::{is_invisible, mining, pet_armor, ArmorInfo, ArmorPart, Item, ItemStack, Thing, ToolInfo};
 pub use light::{ColumnLight, LitRegion};
 pub use magic::{glimmer, Effect, Rune};
 pub use noise::{position_hash, position_unit, Noise};

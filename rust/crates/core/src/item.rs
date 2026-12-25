@@ -194,7 +194,7 @@ pub struct ItemStack {
 }
 
 /// Letters that no player can see.
-fn is_invisible(letter: char) -> bool {
+pub fn is_invisible(letter: char) -> bool {
     let v = letter as u32;
     v < 32 || v == 127 || v & 0xFFFE == 0xFFFE
         || matches!(v, 0xAD | 0x34F | 0x61C | 0x115F..=0x1160 | 0x17B4..=0x17B5 | 0x180B..=0x180F | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x206F | 0x3164
