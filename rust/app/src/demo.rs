@@ -279,7 +279,7 @@ fn speed(mut remote: Remote) {
                 all.push(start.elapsed().as_secs_f64() * 1000.0);
             }
             let line = |name: &str, list: &mut Vec<f64>| { list.sort_by(f64::total_cmp); format!("{name}: middle {:.2} ms, slow {:.2} ms, slowest {:.2} ms", list[120], list[228], list[239]) };
-            format!("{}, {}, quads {}, draw calls {}", line("main thread", &mut work), line("with the graphics device", &mut all), screen.renderer.statistics.quads, screen.renderer.statistics.draw_calls)
+            format!("{}, {}, graphics card {:.2} ms, quads {}, draw calls {}", line("main thread", &mut work), line("with the graphics device", &mut all), screen.timer.as_ref().map_or(0.0, |t| t.milliseconds), screen.renderer.statistics.quads, screen.renderer.statistics.draw_calls)
         });
         remote.say(format!("{name}: {facts}"));
     }

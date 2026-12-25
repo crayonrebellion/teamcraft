@@ -75,6 +75,8 @@ pub struct Renderer {
     pub view_distance: f32,
     /// The part of the screen resolution that the scene uses. A slow computer can use a lower value.
     pub scale: f32,
+    /// The first pass writes its start into place 0 of this set.
+    pub start_time: Option<QuerySet>,
     pub statistics: Statistics,
     blocks: RenderPipeline,
     water: RenderPipeline,
@@ -104,23 +106,42 @@ pub struct Renderer {
 struct Draw { column: ColumnPosition, origin: u32, range: Range<u32> }
 
 impl Renderer {
-    /// Selects the graphics device of the computer. If the best device does not start, the game tries the others.
-    pub async fn device(instance: &Instance, surface: Option<&Surface<'_>>) -> Result<(Adapter, Device, Queue), String> {
+    /// Lists the graphics devices of the computer. The best device is first. A preferred system goes before the others.
+    pub async fn adapters(instance: &Instance, surface: Option<&Surface<'_>>, preferred: Option<Backend>) -> Vec<Adapter> {
         let options = RequestAdapterOptions { power_preference: PowerPreference::HighPerformance, compatible_surface: surface, ..Default::default() };
         let mut adapters: Vec<Adapter> = instance.request_adapter(&options).await.into_iter().collect();
         let mut others = instance.enumerate_adapters(Backends::all()).await;
         others.retain(|a| surface.is_none_or(|s| a.is_surface_supported(s)));
         others.sort_by_key(|a| match a.get_info().device_type { DeviceType::DiscreteGpu => 0, DeviceType::IntegratedGpu => 1, DeviceType::VirtualGpu => 2, DeviceType::Other => 3, DeviceType::Cpu => 4 });
         adapters.extend(others);
+        // A device in software is slow, so it stays behind the real devices.
+        if preferred.is_some() { adapters.sort_by_key(|a| { let info = a.get_info(); (info.device_type == DeviceType::Cpu, Some(info.backend) != preferred) }); }
+        adapters
+    }
+
+    /// Starts one graphics device.
+    pub async fn open(adapter: &Adapter) -> Result<(Device, Queue), String> {
+        let wanted = Features::DEPTH_CLIP_CONTROL | Features::TIMESTAMP_QUERY;
+        let descriptor = DeviceDescriptor { label: Some("Glimmerdeep"), required_features: adapter.features() & wanted, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
+        adapter.request_device(&descriptor).await.map_err(|problem| problem.to_string())
+    }
+
+    /// Selects the graphics device of the computer. If the best device does not start, the game tries the others.
+    pub async fn device(instance: &Instance, surface: Option<&Surface<'_>>) -> Result<(Adapter, Device, Queue), String> {
         let mut problems = vec![];
-        for adapter in adapters {
-            let descriptor = DeviceDescriptor { label: Some("Glimmerdeep"), required_features: adapter.features() & Features::DEPTH_CLIP_CONTROL, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
-            match adapter.request_device(&descriptor).await {
+        for adapter in Self::adapters(instance, surface, None).await {
+            match Self::open(&adapter).await {
                 Ok((device, queue)) => return Ok((adapter, device, queue)),
-                Err(problem) => { let info = adapter.get_info(); problems.push(format!("{} with {}: {problem}", info.name, info.backend)); }
+                Err(problem) => problems.push(Self::problem(&adapter, &problem)),
             }
         }
-        Err(if problems.is_empty() { "The game did not find a graphics device.".into() } else { format!("No graphics device started.\n{}", problems.join("\n")) })
+        Err(Self::no_device(&problems))
+    }
+
+    pub fn problem(adapter: &Adapter, problem: &str) -> String { let info = adapter.get_info(); format!("{} with {}: {problem}", info.name, info.backend) }
+
+    pub fn no_device(problems: &[String]) -> String {
+        if problems.is_empty() { "The game did not find a graphics device.".into() } else { format!("No graphics device started.\n{}", problems.join("\n")) }
     }
 
     pub fn new(device: &Device, queue: &Queue, output: TextureFormat) -> Self {
@@ -211,7 +232,7 @@ impl Renderer {
             origin_step: device.limits().min_uniform_buffer_offset_alignment.max(16),
             box_points: fixed(cast_slice(&points), BufferUsages::VERTEX), box_order: fixed(cast_slice(&order), BufferUsages::INDEX),
             shape_data: Growing::new(device, 1 << 16, BufferUsages::VERTEX),
-            device: device.clone(), queue: queue.clone(), view_distance: 192.0, scale: 1.0, statistics: Statistics::default(),
+            device: device.clone(), queue: queue.clone(), view_distance: 192.0, scale: 1.0, start_time: None, statistics: Statistics::default(),
             uniforms, shadow_map, origin_layout, origins, finish_layout, smooth, columns: HashMap::new(), targets: None,
         }
     }
@@ -274,7 +295,8 @@ impl Renderer {
 
         let depth = |view, load, store| Some(RenderPassDepthStencilAttachment { view, depth_ops: Some(Operations { load: LoadOp::Clear(load), store }), stencil_ops: None });
         {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("shadows"), depth_stencil_attachment: depth(&self.shadow_map, 1.0, StoreOp::Store), ..Default::default() });
+            let timestamp_writes = self.start_time.as_ref().map(|query_set| RenderPassTimestampWrites { query_set, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: None });
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { timestamp_writes, label: Some("shadows"), depth_stencil_attachment: depth(&self.shadow_map, 1.0, StoreOp::Store), ..Default::default() });
             pass.set_bind_group(0, &self.world_group, &[]);
             pass.set_pipeline(&self.block_shadows);
             self.draw_columns(&mut pass, &shadow_draws, false);

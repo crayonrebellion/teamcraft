@@ -13,6 +13,8 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig
 WORKDIR /src
 COPY . .
+# Cargo compares the times of the files with its saved results. New times make sure that it uses the newest code.
+RUN find app crates -type f -exec touch {} +
 
 FROM base AS build-linux
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \

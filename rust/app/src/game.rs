@@ -15,6 +15,23 @@ use std::time::Instant;
 use wgpu::TextureView;
 use winit::keyboard::{Key as NamedKey, KeyCode};
 
+/// The parts of the time of one picture in milliseconds, and the facts about the graphics device.
+#[derive(Default)]
+pub struct Speed { pub work: f64, pub wait: f64, pub graphics: f64, pub device: String }
+
+impl Speed {
+    /// Adds the times of one picture to the mean times.
+    pub fn add(&mut self, work: f64, wait: f64) {
+        self.work += (work - self.work) * 0.05;
+        self.wait += (wait - self.wait) * 0.05;
+    }
+
+    fn lines(&self, (width, height): (u32, u32)) -> Vec<String> {
+        if self.device.is_empty() { return vec![]; }
+        vec![format!("Game {:.1} ms, graphics card {:.1} ms, wait for the screen {:.1} ms", self.work, self.graphics, self.wait), format!("{}, {width} x {height}", self.device)]
+    }
+}
+
 pub struct Game {
     pub model: Model,
     pub ctx: Context,
@@ -27,6 +44,7 @@ pub struct Game {
     /// The mean time of the last pictures in seconds, and the longest time.
     pub frame_time: f64,
     pub longest_time: f64,
+    pub speed: Speed,
     pictures: Pictures,
     start: Instant,
     last_picture: f64,
@@ -48,7 +66,7 @@ impl Game {
         let mut model = Model::default();
         model.load_worlds();
         Self {
-            model, ctx, audio, menu: Menu::default(), panels: Panels::default(), size: (1280, 760), points: 1.0, frame_time: 0.0, longest_time: 0.0,
+            model, ctx, audio, menu: Menu::default(), panels: Panels::default(), size: (1280, 760), points: 1.0, frame_time: 0.0, longest_time: 0.0, speed: Speed::default(),
             pictures: Pictures::default(), start: Instant::now(), last_picture: 0.0, last_update: 0.0, wants_exit: false,
         }
     }
@@ -103,6 +121,7 @@ impl Game {
         let window = Vec2::new(self.size.0 as f32, self.size.1 as f32) / self.points;
         ctx.set_zoom_factor((window.x / 1180.0).min(window.y / 720.0).clamp(0.6, 1.5));
         let mut leaves = false;
+        self.panels.speed = if self.model.session.as_ref().is_some_and(|s| s.panel == Panel::Pause) { self.speed.lines(self.size) } else { vec![] };
         let output = ctx.run_pass(input, |ctx| match &mut self.model.session {
             Some(session) => leaves |= ui::game(ctx, session, &mut self.panels, &mut self.pictures),
             None => self.menu.show(ctx, &mut self.model),

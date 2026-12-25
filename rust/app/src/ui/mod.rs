@@ -70,6 +70,8 @@ struct HostRules { is_peaceful: bool, hurts_players: bool, keeps_items: bool, is
 /// The condition of the open panel. It starts again for each new panel.
 #[derive(Default)]
 pub struct Panels {
+    /// Facts about the speed of the game for the pause panel.
+    pub speed: Vec<String>,
     last: Option<Panel>,
     text: String,
     search: String,

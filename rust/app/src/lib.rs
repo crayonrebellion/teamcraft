@@ -12,5 +12,6 @@ pub mod pointer;
 pub mod screen;
 pub mod session;
 pub mod settings;
+pub mod timer;
 pub mod ui;
 pub mod window;

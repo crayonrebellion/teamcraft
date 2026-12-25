@@ -45,6 +45,7 @@ pub fn pause(ctx: &Context, session: &mut Session, panels: &mut Panels) -> bool 
                 if button(ui, "Continue", true).clicked() { next = Some(Panel::None); }
             });
             note(ui, format!("{} frames each second", session.frames_per_second));
+            for line in &panels.speed { note(ui, line); }
         });
     });
     if let Some(next) = next { session.open(next); }

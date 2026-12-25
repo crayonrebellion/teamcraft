@@ -1,23 +1,37 @@
 //! Draws the world and the interface into one texture.
 
+use crate::timer::Timer;
 use egui::{ClippedPrimitive, TexturesDelta};
 use egui_wgpu::{RendererOptions, ScreenDescriptor};
 use glimmer_render::{Picture, Renderer};
 use image::RgbaImage;
 use wgpu::*;
 
-pub struct Screen { pub device: Device, pub queue: Queue, pub format: TextureFormat, pub renderer: Renderer, ui: egui_wgpu::Renderer }
+pub struct Screen { pub device: Device, pub queue: Queue, pub format: TextureFormat, pub renderer: Renderer, pub timer: Option<Timer>, /// The largest number of pixels in the scene.
+    pub largest_scene: f32, ui: egui_wgpu::Renderer }
 
 /// The shapes of the interface for one picture.
 pub struct Interface { pub shapes: Vec<ClippedPrimitive>, pub textures: TexturesDelta, pub points: f32 }
 
 /// The scene has a maximum of this number of pixels, so large screens stay fast.
 const LARGEST_SCENE: f32 = 3_700_000.0;
+/// Remote Desktop sends the pictures as a video, so a sharper scene is not visible there.
+pub const REMOTE_SCENE: f32 = 2_100_000.0;
 
 impl Screen {
     pub fn new(device: Device, queue: Queue, format: TextureFormat) -> Self {
         let (renderer, ui) = (Renderer::new(&device, &queue, format), egui_wgpu::Renderer::new(&device, format, RendererOptions::default()));
-        Self { device, queue, format, renderer, ui }
+        let timer = Timer::new(&device, &queue);
+        Self { device, queue, format, renderer, timer, largest_scene: LARGEST_SCENE, ui }
+    }
+
+    /// Starts a graphics device, and makes sure that it accepts all the programs of the game.
+    pub fn open(adapter: &Adapter, format: TextureFormat) -> Result<Self, String> {
+        let (device, queue) = pollster::block_on(Renderer::open(adapter))?;
+        let (incorrect, internal) = (device.push_error_scope(ErrorFilter::Validation), device.push_error_scope(ErrorFilter::Internal));
+        let screen = Self::new(device.clone(), queue, format);
+        let problems = [pollster::block_on(internal.pop()), pollster::block_on(incorrect.pop())];
+        problems.into_iter().flatten().next().map_or(Ok(screen), |problem| Err(problem.to_string()))
     }
 
     /// Opens the graphics device without a window.
@@ -28,8 +42,10 @@ impl Screen {
 
     pub fn draw(&mut self, picture: Option<&Picture>, mut interface: Interface, view: &TextureView, size: (u32, u32)) {
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let times = self.timer.as_mut().filter(|_| picture.is_some()).and_then(|t| t.start()).cloned();
+        self.renderer.start_time = times.clone();
         if let Some(picture) = picture {
-            self.renderer.scale = (LARGEST_SCENE / (size.0 * size.1) as f32).sqrt().min(1.0);
+            self.renderer.scale = (self.largest_scene / (size.0 * size.1) as f32).sqrt().min(1.0);
             self.renderer.draw(picture, view, size, &mut encoder);
         }
         for (id, changes) in interface.textures.set.iter().flat_map(|(id, list)| list.iter().map(move |c| (id, c))) { self.ui.update_texture(&self.device, &self.queue, *id, changes); }
@@ -38,11 +54,15 @@ impl Screen {
         {
             let load = if picture.is_some() { LoadOp::Load } else { LoadOp::Clear(Color::BLACK) };
             let color = RenderPassColorAttachment { view, depth_slice: None, resolve_target: None, ops: Operations { load, store: StoreOp::Store } };
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("interface"), color_attachments: &[Some(color)], ..Default::default() }).forget_lifetime();
+            let timestamp_writes = times.as_ref().map(|query_set| RenderPassTimestampWrites { query_set, beginning_of_pass_write_index: None, end_of_pass_write_index: Some(1) });
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor { label: Some("interface"), color_attachments: &[Some(color)], timestamp_writes, ..Default::default() }).forget_lifetime();
             self.ui.render(&mut pass, &interface.shapes, &screen);
         }
+        let timer = self.timer.as_ref().filter(|_| times.is_some());
+        if let Some(timer) = timer { timer.finish(&mut encoder); }
         commands.push(encoder.finish());
         self.queue.submit(commands);
+        if let Some(timer) = timer { timer.ask(); }
         for id in &interface.textures.free { self.ui.free_texture(id); }
         interface.textures.clear();
     }

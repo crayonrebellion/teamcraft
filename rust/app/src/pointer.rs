@@ -87,6 +87,9 @@ impl Pointer {
 #[cfg(not(windows))]
 pub fn gives_places() -> bool { is_forced() }
 
+#[cfg(not(windows))]
+pub fn is_remote() -> bool { is_forced() }
+
 /// The option for a test of this control on a computer with a usual mouse.
 fn is_forced() -> bool {
     static IS_FORCED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| crate::demo::has("--remote-mouse"));
@@ -94,7 +97,7 @@ fn is_forced() -> bool {
 }
 
 #[cfg(windows)]
-pub use windows::{gives_places, watch};
+pub use windows::{gives_places, is_remote, watch};
 
 #[cfg(windows)]
 mod windows {
@@ -109,6 +112,9 @@ mod windows {
 
     /// Remote Desktop gives places. The first message of the mouse can change this value.
     static GIVES_PLACES: LazyLock<AtomicBool> = LazyLock::new(|| AtomicBool::new(unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0));
+
+    /// Does the player see the game through Remote Desktop?
+    pub fn is_remote() -> bool { super::is_forced() || unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0 }
 
     pub fn gives_places() -> bool { super::is_forced() || GIVES_PLACES.load(Ordering::Relaxed) }
 

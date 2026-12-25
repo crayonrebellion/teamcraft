@@ -3,14 +3,14 @@
 use crate::game::Game;
 use crate::pad::Pad;
 use crate::pointer::{self, Pointer};
-use crate::screen::Screen;
+use crate::screen::{REMOTE_SCENE, Screen};
 use crate::session::{LEFT, MIDDLE, Panel, RIGHT};
 use crate::settings;
 use egui::ViewportId;
 use glimmer_render::Renderer;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use wgpu::{CurrentSurfaceTexture, Instance, PresentMode, Surface, SurfaceConfiguration, TextureFormat};
+use wgpu::{Backend, CurrentSurfaceTexture, Instance, PresentMode, Surface, SurfaceConfiguration, TextureFormat};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -21,7 +21,11 @@ use winit::window::{Cursor, CursorGrabMode, CursorIcon, CustomCursor, Fullscreen
 /// Work for the main thread. The self-test sends it.
 pub type Work = Box<dyn FnOnce(&mut Game, &mut Screen) + Send>;
 
-struct View { window: Arc<Window>, surface: Surface<'static>, config: SurfaceConfiguration, screen: Screen, input: egui_winit::State, clear_cursor: Option<Cursor> }
+/// The shortest time between two pictures when the screen does not give the speed.
+const PICTURE_TIME: Duration = Duration::from_micros(16_667);
+
+struct View { window: Arc<Window>, surface: Surface<'static>, config: SurfaceConfiguration, screen: Screen, input: egui_winit::State, clear_cursor: Option<Cursor>, /// The time of the next picture when the game does not wait for the screen.
+    next_picture: Instant }
 
 pub struct App {
     pub game: Game,
@@ -50,7 +54,7 @@ fn icon() -> Option<Icon> {
     Icon::from_rgba(picture.into_raw(), width, height).ok()
 }
 
-fn open_view(event_loop: &ActiveEventLoop, game: &Game) -> Result<View, String> {
+fn open_view(event_loop: &ActiveEventLoop, game: &mut Game) -> Result<View, String> {
     let attributes = Window::default_attributes().with_title("Glimmerdeep").with_inner_size(LogicalSize::new(1280.0, 760.0)).with_min_inner_size(LogicalSize::new(900.0, 560.0)).with_window_icon(icon());
     // The game does not use dropped files. On Windows, this function can stop the start of the game.
     #[cfg(windows)]
@@ -58,17 +62,31 @@ fn open_view(event_loop: &ActiveEventLoop, game: &Game) -> Result<View, String> 
     let window = Arc::new(event_loop.create_window(attributes).map_err(|e| e.to_string())?);
     let instance = Instance::default();
     let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
-    let (adapter, device, queue) = pollster::block_on(Renderer::device(&instance, Some(&surface)))?;
+    // Remote Desktop shows the pictures of DirectX without a slow copy.
+    let is_remote = pointer::is_remote();
+    let preferred = match crate::demo::value("--graphics").as_deref() { Some("vulkan") => Some(Backend::Vulkan), Some("dx12") => Some(Backend::Dx12), _ => is_remote.then_some(Backend::Dx12) };
     let size = window.inner_size();
-    let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).ok_or("The window does not work with the graphics device.")?;
-    // The interface needs a format without a change of the colors.
-    let formats = surface.get_capabilities(&adapter).formats;
-    if let Some(format) = formats.iter().find(|f| matches!(f, TextureFormat::Bgra8Unorm | TextureFormat::Rgba8Unorm)) { config.format = *format; }
-    config.present_mode = PresentMode::AutoVsync;
-    surface.configure(&device, &config);
-    let input = egui_winit::State::new(game.ctx.clone(), ViewportId::ROOT, &window, Some(window.scale_factor() as f32), None, Some(device.limits().max_texture_dimension_2d as usize));
+    let (mut found, mut problems) = (None, vec![]);
+    for adapter in pollster::block_on(Renderer::adapters(&instance, Some(&surface), preferred)) {
+        let Some(mut config) = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)) else { continue };
+        // The interface needs a format without a change of the colors.
+        let abilities = surface.get_capabilities(&adapter);
+        if let Some(format) = abilities.formats.iter().find(|f| matches!(f, TextureFormat::Bgra8Unorm | TextureFormat::Rgba8Unorm)) { config.format = *format; }
+        // The screen of Remote Desktop is slow. The game must not wait for it, so the newest picture replaces a picture that waits.
+        config.present_mode = if is_remote && abilities.present_modes.contains(&PresentMode::Mailbox) { PresentMode::Mailbox } else { PresentMode::AutoVsync };
+        match Screen::open(&adapter, config.format) {
+            Ok(screen) => { found = Some((adapter, screen, config)); break; }
+            Err(problem) => problems.push(Renderer::problem(&adapter, &problem)),
+        }
+    }
+    let (adapter, mut screen, config) = found.ok_or_else(|| Renderer::no_device(&problems))?;
+    if is_remote { screen.largest_scene = REMOTE_SCENE; }
+    let info = adapter.get_info();
+    game.speed.device = format!("{}, {}{}", info.name, match info.backend { Backend::Dx12 => "DirectX 12", Backend::Vulkan => "Vulkan", Backend::Metal => "Metal", _ => "other system" }, if is_remote { ", Remote Desktop" } else { "" });
+    surface.configure(&screen.device, &config);
+    let input = egui_winit::State::new(game.ctx.clone(), ViewportId::ROOT, &window, Some(window.scale_factor() as f32), None, Some(screen.device.limits().max_texture_dimension_2d as usize));
     let clear_cursor = CustomCursor::from_rgba(vec![0; 32 * 32 * 4], 32, 32, 0, 0).ok().map(|source| Cursor::Custom(event_loop.create_custom_cursor(source)));
-    Ok(View { window, surface, screen: Screen::new(device, queue, config.format), config, input, clear_cursor })
+    Ok(View { window, surface, screen, config, input, clear_cursor, next_picture: Instant::now() })
 }
 
 impl App {
@@ -145,6 +163,7 @@ impl App {
             session.look(x, y);
         }
 
+        let start = Instant::now();
         let texture = match view.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(texture) => texture,
             CurrentSurfaceTexture::Suboptimal(texture) => {
@@ -159,14 +178,19 @@ impl App {
             }
             _ => { self.is_hidden = true; return; }
         };
+        let waited = start.elapsed();
         self.is_hidden = false;
         self.game.size = (view.config.width, view.config.height);
         self.game.points = view.window.scale_factor() as f32;
         if self.is_captured { self.game.ctx.set_cursor_icon(egui::CursorIcon::None); }
         let input = view.input.take_egui_input(&view.window);
         let output = self.game.frame(input, &mut view.screen, &texture.texture.create_view(&Default::default()));
+        let ready = start.elapsed();
         view.window.pre_present_notify();
         view.screen.queue.present(texture);
+        let milliseconds = |time: Duration| time.as_secs_f64() * 1000.0;
+        self.game.speed.add(milliseconds(ready - waited), milliseconds(waited + (start.elapsed() - ready)));
+        self.game.speed.graphics = view.screen.timer.as_ref().map_or(0.0, |t| t.milliseconds);
         if !self.is_captured { view.input.handle_platform_output(&view.window, output); }
         self.capture_mouse();
     }
@@ -213,7 +237,7 @@ impl ApplicationHandler<Work> for App {
         if self.view.is_some() { return; }
         #[cfg(target_os = "macos")]
         crate::mac::prepare();
-        match open_view(event_loop, &self.game) {
+        match open_view(event_loop, &mut self.game) {
             Ok(view) => self.view = Some(view),
             Err(problem) => { self.problem = Some(problem); event_loop.exit(); }
         }
@@ -263,6 +287,12 @@ impl ApplicationHandler<Work> for App {
         // The game continues when the window is not visible, because this player can be the host.
         if self.game.now() - self.game.last_update > 0.25 { self.game.update(&mut view.screen); }
         let is_quiet = self.is_hidden || self.game.model.session.is_none();
+        if view.config.present_mode == PresentMode::Mailbox && !is_quiet {
+            // The screen does not limit the number of pictures, so the game limits it to 60 each second.
+            let now = Instant::now();
+            if now < view.next_picture { return event_loop.set_control_flow(ControlFlow::WaitUntil(view.next_picture)); }
+            view.next_picture = (view.next_picture + PICTURE_TIME).max(now);
+        }
         view.window.request_redraw();
         event_loop.set_control_flow(if is_quiet { ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(33)) } else { ControlFlow::Poll });
     }

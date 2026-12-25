@@ -32,5 +32,6 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 
 - `--no-window` runs a test without a window.
 - `--mode survival` uses a survival world.
-- `--remote-mouse` uses the mouse control for Remote Desktop on a computer with a usual mouse.
+- `--graphics dx12` or `--graphics vulkan` selects the graphics system on Windows.
+- `--remote-mouse` uses the mouse control and the drawing for Remote Desktop on a computer with a usual mouse.
 - `--folder <folder>` starts the usual game with a different folder for the worlds.
