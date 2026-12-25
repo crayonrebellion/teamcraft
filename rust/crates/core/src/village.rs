@@ -1,5 +1,6 @@
 use crate::block::{Block, BlockKind, BlockKind as K};
 use crate::farm::{farming, AnimalKind};
+use crate::furniture;
 use crate::noise::position_hash;
 use crate::position::{world_size, BlockPosition, ColumnPosition};
 use crate::shapes::{direction, door_state};
@@ -44,10 +45,12 @@ struct Wood { log: K, planks: K, fence: K, door: K, chair: K, table: K }
 
 fn wood(biome: Biome) -> Wood {
     let (log, planks, fence, door, chair, table) = match biome {
-        Biome::SilverGrove | Biome::Marsh | Biome::GlowcapHollow => (K::SilverLog, K::SilverPlanks, K::SilverFence, K::SilverDoor, K::SilverChair, K::SilverTable),
+        Biome::SilverGrove | Biome::Marsh | Biome::GlowcapHollow | Biome::CrystalField | Biome::LavenderHills => (K::SilverLog, K::SilverPlanks, K::SilverFence, K::SilverDoor, K::SilverChair, K::SilverTable),
         Biome::BlossomValley => (K::BlossomLog, K::BlossomPlanks, K::AmberFence, K::AmberDoor, K::BlossomChair, K::BlossomTable),
         Biome::GiantWoods => (K::GiantLog, K::GiantPlanks, K::NeedleFence, K::NeedleDoor, K::GiantChair, K::GiantTable),
-        Biome::Needlewood | Biome::Snowfield => (K::NeedleLog, K::NeedlePlanks, K::NeedleFence, K::NeedleDoor, K::NeedleChair, K::NeedleTable),
+        Biome::PalmCoast => (K::PalmLog, K::PalmPlanks, K::AmberFence, K::AmberDoor, K::PalmChair, K::PalmTable),
+        Biome::GoldenPlain => (K::SunLog, K::SunPlanks, K::NeedleFence, K::NeedleDoor, K::SunChair, K::SunTable),
+        Biome::Needlewood | Biome::Snowfield | Biome::IceSpires => (K::NeedleLog, K::NeedlePlanks, K::NeedleFence, K::NeedleDoor, K::NeedleChair, K::NeedleTable),
         _ => (K::AmberLog, K::AmberPlanks, K::AmberFence, K::AmberDoor, K::AmberChair, K::AmberTable),
     };
     Wood { log, planks, fence, door, chair, table }
@@ -310,11 +313,14 @@ fn place_house(plot: &Plot, biome: Biome, mut local: Local) {
             set(2, 0, 0, K::Bookshelf.into());
             set(2, 1, 0, K::Bookshelf.into());
             set(0, 0, 2, K::PearlLamp.into());
+            set(2, 0, -1, Block::with(K::Desk, turned(1)));
         }
         _ => {
-            set(-2, 0, 2, K::Bedroll.into());
-            set(-2, 0, 1, K::Bedroll.into());
             let look = |shift: u32| (plot.random >> shift & 7) as u8;
+            set(-2, 0, 1, Block::with(K::Bed, turned(2) | look(25) << 3));
+            set(-2, 0, 2, Block::with(K::Bed, turned(2) | furniture::SECOND | look(25) << 3));
+            set(2, 0, 1, Block::with(K::Stove, turned(1)));
+            set(2, 2, 0, Block::with(K::WallShelf, turned(1)));
             if plot.random >> 12 & 1 == 0 {
                 set(2, 0, 0, K::Workbench.into());
             } else {

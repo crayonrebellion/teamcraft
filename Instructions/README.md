@@ -13,7 +13,7 @@ These pages show all the options of the game.
 | [7. Magic and the Underglow](7-Magic-and-the-Underglow.md) | Runes, drinks, wells, and the Tide Warden |
 | [8. Settings and host options](8-Settings-and-Host-Options.md) | World types, family rules, sound, and view |
 | [9. Build and share the app](9-Build-and-Share.md) | Commands for the person who makes the app |
-| [10. Windows, Linux, and macOS](10-Windows-and-Linux.md) | Version 0.7 for all systems: install, worlds, help, and build |
+| [10. Windows, Linux, and macOS](10-Windows-and-Linux.md) | The version for all systems: install, worlds, help, and build |
 
 ## Test the new features quickly
 
@@ -36,6 +36,7 @@ Make a **creative** world, and then do these steps:
 15. Press E, and click the name tag and the leash. Right-click your pet with the name tag, and write a name.
 16. Right-click a cow with the leash, and walk. Then right-click a fence to tie the cow there.
 17. Go into a village home. Right-click the fireplace, and sit on a chair. Right-click a chair with a stick to change its color.
-18. Plant a carrot on tilled soil. Wait until it is ripe, and then break it.
+18. Put a bathtub, a television, and a piano in a room. Right-click each of them.
+19. Plant a carrot on tilled soil. Wait until it is ripe, and then break it.
 
 Use a **survival** world for the hunt and for fights. Creative worlds have no monsters, and animals leave no meat there.

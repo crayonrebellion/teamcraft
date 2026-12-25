@@ -97,17 +97,17 @@ impl GameHost {
         let Some(power) = dragon.power else { return };
         if !player.vitals.is_alive() || self.step_number - player.last_breath < 50 { return; }
         let (pose, step) = (player.pose, self.step_number);
-        let (scale, is_triple) = (AnimalKind::dragon_scale(dragon.breed), AnimalKind::dragon_heads(dragon.breed) == 3);
+        let (scale, heads) = (AnimalKind::dragon_scale(dragon.breed), AnimalKind::dragon_heads(dragon.breed));
         self.player_mut(number).last_breath = step;
         let (center, chest) = (pose.view(), pose.position + v(0.0, 2.4 * scale, 0.0));
         // The breath starts at the mouth. When a block is between the body and the mouth, it starts in front of this block.
-        for angle in if is_triple { &[-0.16, 0.0, 0.16][..] } else { &[0.0][..] } {
+        for angle in match heads { 3 => &[-0.16, 0.0, 0.16][..], 2 => &[-0.09, 0.09][..], _ => &[0.0][..] } {
             let (sin, cos) = f64::sin_cos(*angle);
             let view = v(center.x * cos - center.z * sin, center.y, center.z * cos + center.x * sin);
             let mut far = 0.0;
             while far < 3.2 * scale && self.is_open(BlockPosition::at(chest + view * (far + 0.4))) { far += 0.4; }
             let id = self.new_id();
-            self.breaths.insert(id, Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, by: number, strength: if is_triple { 0.5 } else { 1.0 }, age: 0.0, hits: HashSet::new() });
+            self.breaths.insert(id, Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, by: number, strength: [1.0, 0.7, 0.5][heads - 1], age: 0.0, hits: HashSet::new() });
         }
     }
 
@@ -153,12 +153,8 @@ impl GameHost {
     fn burn(&mut self, place: BlockPosition) {
         let Some(old) = self.block(place).filter(|b| !b.is_air() && !self.is_guarded(place)) else { return };
         let Some(ash) = farming::burned(old) else { return };
-        // A door has two halves.
-        if old.kind().is_door() {
-            let other = if old.state() & door_state::UPPER == 0 { place + IVec3::Y } else { place - IVec3::Y };
-            if self.kind(other) == Some(old.kind()) { self.set_block(Block::AIR, other); }
-        }
-        if old.kind() == BlockKind::Chest { self.empty_chest(place, old); }
+        self.remove_other_half(old, place);
+        if old.kind().is_storage() { self.empty_chest(main_place(old, place), old); }
         self.set_block(ash, place);
         self.remove_loose(place);
     }

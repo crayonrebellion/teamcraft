@@ -1,10 +1,10 @@
 # 10. The version for Windows, Linux, and macOS
 
-Version 0.7 is a new version of the game in the language Rust. It has the same world, the same rules, and the same panels as version 0.6 for the Mac.
+The versions from 0.7 are in the language Rust. Version 0.8 adds furniture, natural sounds, five areas, and seven dragons.
 
 ## Play together
 
-- Players with version 0.6 and players with version 0.7 can join the same game.
+- All players must have version 0.8. A player with an older version cannot join the game.
 - The host can use each of the two versions.
 - All computers must be in the same home network.
 - The controls are the same as on page [2. Controls](2-Controls.md). On Windows and Linux, the key **Alt** does the work of **Option**.
@@ -13,9 +13,9 @@ Version 0.7 is a new version of the game in the language Rust. It has the same w
 
 | System | File | Steps |
 |---|---|---|
-| macOS 13 or newer | `Glimmerdeep-0.7-macOS.zip` | Open the zip file. Then open **Glimmerdeep 0.7**. |
-| Windows 10 or newer | `Glimmerdeep-0.7-Windows.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
-| Linux, 64-bit | `Glimmerdeep-0.7-Linux.tar.gz` | Extract the files. Then start **glimmerdeep**. |
+| macOS 13 or newer | `Glimmerdeep-0.8-macOS.zip` | Open the zip file. Then open **Glimmerdeep 0.8**. |
+| Windows 10 or newer | `Glimmerdeep-0.8-Windows.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
+| Linux, 64-bit | `Glimmerdeep-0.8-Linux.tar.gz` | Extract the files. Then start **glimmerdeep**. |
 
 - The macOS app is only for Macs with Apple silicon.
 - Windows can show the message **Windows protected your PC**, because the program has no Windows certificate. Click **More info**, and then click **Run anyway**.

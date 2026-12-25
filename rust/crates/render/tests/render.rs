@@ -53,8 +53,9 @@ fn each_type_of_dragon_has_its_own_body_and_size() {
         assert!(shapes.iter().all(|s| s.position.is_finite()));
         assert!(range(shapes.iter().map(|s| s.position.y)).0 > -0.1, "Type {breed} goes into the ground.");
     }
-    assert_eq!((counts.len(), heights.len()), (7, 7));
-    assert_eq!(AnimalKind::dragon_heads(1), 3);
+    assert_eq!(heights.len(), 14);
+    assert!(counts.len() >= 11, "The types have different parts.");
+    assert_eq!((AnimalKind::dragon_heads(1), AnimalKind::dragon_heads(13)), (3, 2));
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn dragon_moves_smoothly() {
 
 #[test]
 fn head_of_the_dragon_stays_below_the_view_of_its_rider() {
-    for breed in 0..7 {
+    for breed in 0..AnimalKind::Dragon.breed_count() {
         let (mut motion, mut place) = (DragonMotion::default(), DVec3::Y * 50.0);
         // The rider looks straight ahead and holds the key to go up.
         for step in 0..240 {
@@ -129,4 +130,10 @@ fn all_blocks_and_items_have_an_icon() {
         let clear = icon::icon(item).chunks(4).filter(|c| c[3] > 128).count();
         assert!(clear > 100, "{} has {clear} visible points.", item.name());
     }
+}
+
+#[test]
+fn block_pictures_fit_in_one_texture() {
+    // Each graphics device must support 256 layers.
+    assert!(glimmer_render::paint::TextureID::ALL.len() <= 256);
 }

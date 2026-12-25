@@ -433,6 +433,61 @@ impl TexturePainter {
                     self.square(x as f32, y as f32, (x + 8) as f32, (y + 8) as f32, if is_rose { 0xF7A3BA } else { 0x7FB4F2 }, 1.0);
                 }
             }
+            TextureID::PalmLog => {
+                self.log(0xA98A62, &[0xB99A70, 0x957753, 0xC4A67C], 0x7A5F42);
+                // Rings of old leaves go around the trunk.
+                for row in 0..4 { self.square(0.0, row as f32 * 16.0 + 12.0, 64.0, row as f32 * 16.0 + 15.0, 0x7A5F42, 0.75); }
+            }
+            TextureID::PalmRings => self.rings(0x957753, 0xE6CFA0, 0xC2A271),
+            TextureID::PalmLeaves => self.leaves(0x2C7A3E, &[0x4DAA4C, 0x67BE55, 0x86CF62, 0x3A9246], 0.35),
+            TextureID::PalmPlanks => self.planks(0xE2C68F, &[0xECD4A3, 0xD2B47B, 0xF1DDB4], 0x9C7F52),
+            TextureID::PalmSeedling => self.seedling(&[0x4DAA4C, 0x86CF62]),
+            TextureID::SunLog => self.log(0x8D7A66, &[0x9D8A75, 0x7A6856, 0xAB9A86], 0x574839),
+            TextureID::SunRings => self.rings(0x7A6856, 0xD9805A, 0xB45C3D),
+            TextureID::SunLeaves => self.leaves(0x5E7A2C, &[0x86A03A, 0x9DB548, 0xB9C85C, 0x748F33], 0.5),
+            TextureID::SunPlanks => self.planks(0xC4623F, &[0xD07450, 0xB15434, 0xDB8762], 0x7C3724),
+            TextureID::SunSeedling => self.seedling(&[0x86A03A, 0xB9C85C]),
+            TextureID::GoldTurfTop | TextureID::GoldTurfSide => self.turf(0xB48B45, &[0xC09851, 0xA57D3B, 0xCBA661, 0x98783F], &[0xD6B878, 0x8F6E36], 24, id == TextureID::GoldTurfSide),
+            TextureID::GoldGrass => self.blades(26, &[0xC2994C, 0xD0AB60, 0xAD833C, 0xDCBE7E], 24.0..=52.0, 2.0, 10.0),
+            TextureID::VioletTurfTop | TextureID::VioletTurfSide => self.turf(0x86A06E, &[0x93AD79, 0x778F61, 0x9DB887, 0x7F8E7C], &[0xA58FD0, 0xC3B0E6, 0x8B75BB], 30, id == TextureID::VioletTurfSide),
+            TextureID::Lavender => {
+                self.blades(12, &[0x7C9668, 0x92AB7A], 12.0..=24.0, 1.7, 8.0);
+                for (x, top) in [(10, 20), (20, 8), (30, 16), (40, 4), (50, 14)] {
+                    self.line(x as f32 + 2.0, 61.0, x as f32 + 2.0, top as f32 + 8.0, 1.4, 0x7C9668, 1.0);
+                    for part in 0..5 {
+                        let (y, wide) = ((top + part * 5) as f32, if part == 0 { 0.0 } else { 2.0 });
+                        self.square(x as f32 - wide, y, x as f32 + 4.0 + wide, y + 4.0, [0xB79CEB, 0x9A7BD8, 0x8463C6][part as usize % 3], 1.0);
+                    }
+                }
+            }
+            TextureID::CrystalRock => {
+                self.fill(0xB9B2D6);
+                self.cells(100, &[0xC7C1E1, 0xA9A1C9, 0xD6D1EC, 0x9C96BF], 0.7, 0.0);
+            }
+            TextureID::VioletCrystal | TextureID::TealCrystal => {
+                let colors: [u32; 4] = if id == TextureID::VioletCrystal { [0x9A68E0, 0xAA7CEA, 0xC49CF6, 0x8A58D0] } else { [0x3DB4BE, 0x54C4C9, 0x86DEDB, 0x32A3AE] };
+                self.fill(colors[0]);
+                // Large flat sides with different brightness
+                for (x0, y0, x1, y1, color) in [(0, 0, 16, 64, 1), (16, 0, 24, 64, 2), (48, 0, 64, 64, 3), (28, 12, 44, 28, 1), (4, 36, 12, 56, 2), (52, 20, 60, 40, 0)] {
+                    self.square(x0 as f32, y0 as f32, x1 as f32, y1 as f32, colors[color], 1.0);
+                }
+                self.square(24.0, 28.0, 32.0, 36.0, 0xFFFFFF, 0.8);
+                self.square(52.0, 4.0, 56.0, 12.0, 0xFFFFFF, 0.7);
+                self.glow(0, 0, 64, 64, 0.45);
+            }
+            TextureID::CrystalSprout => {
+                for (x, y, wide, color) in [(12, 36, 8, 0x54C9CC), (24, 16, 12, 0xA97BEA), (40, 28, 8, 0xCBA6FA), (50, 44, 6, 0x9DEBE4)] {
+                    self.square(x as f32, y as f32, (x + wide) as f32, 64.0, color, 1.0);
+                    self.square(x as f32 + 2.0, y as f32 - 6.0, (x + wide) as f32 - 2.0, y as f32, color, 1.0);
+                    self.square(x as f32, y as f32, x as f32 + 3.0, 64.0, 0xF1E8FF, 0.6);
+                    self.glow(x, y - 6, x + wide, 64, 0.5);
+                }
+            }
+            TextureID::BlueIce => {
+                self.fill(0x7DBCEB);
+                self.cells(60, &[0x8FC9F2, 0x6BABDF, 0x9FD5F7], 0.7, 0.0);
+                for (x0, y0, x1, y1) in [(4, 12, 24, 14), (22, 14, 24, 28), (36, 36, 60, 38), (36, 38, 38, 54), (44, 8, 56, 10)] { self.square(x0 as f32, y0 as f32, x1 as f32, y1 as f32, 0xDDF2FF, 0.8); }
+            }
             TextureID::GiantLog => self.log(0x5F4A34, &[0x705A40, 0x4F3D2B, 0x7F6849, 0x55663A], 0x3A2C20),
             TextureID::GiantRings => self.rings(0x4F3D2B, 0xC79A62, 0x94693F),
             TextureID::GiantLeaves => self.leaves(0x1F4A2C, &[0x2F6B3C, 0x3F8045, 0x5C9A4A, 0x265A35], 0.7),

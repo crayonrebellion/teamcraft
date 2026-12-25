@@ -432,7 +432,7 @@ impl GameHost {
 
     pub(super) fn rest(&mut self, position: BlockPosition, number: u16) {
         self.player_mut(number).home = Some(position);
-        if !self.is_night() { return self.tell(number, "This bedroll is now your home. You can sleep here at night."); }
+        if !self.is_night() { return self.tell(number, "This bed is now your home. You can sleep here at night."); }
         self.player_mut(number).is_resting = true;
         let awake = self.players.values().filter(|p| !p.is_resting && p.vitals.is_alive()).count();
         if awake > 0 { return self.tell_all(format!("{} sleeps. {awake} more must sleep to skip the night.", self.players[&number].name)); }

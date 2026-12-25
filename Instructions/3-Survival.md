@@ -23,7 +23,7 @@ A block that you break falls on the ground as an item. Walk over the item to col
 - A fall of more than three blocks hurts you. A tame bird or a tame dragon that follows you prevents this damage.
 - You can stay below the water for 12 seconds.
 
-When you have no health, you go back to your bedroll or to the start of the world.
+When you have no health, you go back to your bed or to the start of the world.
 
 ## Food
 
@@ -124,8 +124,19 @@ Make furniture at a workbench. The [recipe page](5-Recipes.md) shows the items t
 | Floor lamp, hanging lamp | They give light. A hanging lamp needs a ceiling. |
 | Rug, flower pot, bookshelf | They make a room nice |
 | Painting | It hangs on a wall |
+| Bed | It is your home, and you can sleep in it at night. It needs two free blocks. |
+| Stove | It cooks all meals. Right-click it to open the recipes. In a creative world, a click switches it on or off. |
+| Cabinet, wall cabinet, refrigerator, wardrobe, nightstand, desk | You can put items in them, as in a chest |
+| Sink | Right-click it to open or close the water |
+| Television | Right-click it to switch it on or off. Use a stick to change the program. There are eight programs. |
+| Bathtub | Right-click it to fill it. Right-click it again to sit in it. The warm water heals you. Press Shift and right-click to empty it. |
+| Toilet, armchair, stool | Right-click it to sit |
+| Piano | Each right-click plays a note |
+| Curtain | Right-click it to open or close it |
+| Mirror, wall shelf | They hang on a wall |
 
-- Hold a **stick** and right-click the furniture to change its color or its picture. Each piece has eight looks.
+- Hold a **stick** and right-click the furniture to change its color or its picture. Most of the pieces have eight looks.
+- The bed, the curtain, the television, the wall shelf, and the seats also have eight looks.
 - Tables, fireplaces, and bookshelves have only one look. Each type of wood has its own chair and table.
 
 ## Bee hives
@@ -149,8 +160,8 @@ Some trees have a bee hive on the trunk, below the leaves.
 
 One day in the game is 20 minutes, and the night is approximately 8 of these minutes.
 
-- Right-click a bedroll to make it your home.
-- When all players use a bedroll at night, the morning comes.
+- Right-click a bed or a bedroll to make it your home.
+- When all players use a bed or a bedroll at night, the morning comes.
 - Put lanterns near your house. Creatures do not appear near a strong light.
 
 ## Hunt

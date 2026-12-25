@@ -3,14 +3,14 @@ use crate::item::{Item, ItemStack, Thing as T};
 use std::sync::LazyLock;
 
 numbered! {
-/// The place where a player can make a recipe.
-Station: u8 { Hands, Workbench, Kiln, Kettle }}
+/// The place where a player can make a recipe. A player can make all meals at a stove.
+Station: u8 { Hands, Workbench, Kiln, Kettle, Stove }}
 
 use Station as S;
 
 impl Station {
     pub fn block(self) -> Option<K> {
-        match self { S::Hands => None, S::Workbench => Some(K::Workbench), S::Kiln => Some(K::Kiln), S::Kettle => Some(K::Kettle) }
+        match self { S::Hands => None, S::Workbench => Some(K::Workbench), S::Kiln => Some(K::Kiln), S::Kettle => Some(K::Kettle), S::Stove => Some(K::Stove) }
     }
 }
 
@@ -35,6 +35,9 @@ static ALL: LazyLock<Vec<Recipe>> = LazyLock::new(make_all);
 
 impl Recipe {
     pub fn all() -> &'static [Recipe] { &ALL }
+    pub fn is_meal(&self) -> bool { self.result.item.food().is_some() }
+    /// True when one of these stations is correct for the recipe.
+    pub fn fits(&self, mut stations: impl Iterator<Item = Station>) -> bool { stations.any(|s| s == self.station || (s == S::Stove && self.is_meal())) }
 }
 
 fn make_all() -> Vec<Recipe> {
@@ -47,7 +50,7 @@ fn make_all() -> Vec<Recipe> {
     fn block(kind: K, count: u16) -> Ingredient { Ingredient { options: vec![b(kind)], count, name: b(kind).name() } }
     fn thing(thing: T, count: u16) -> Ingredient { Ingredient { options: vec![t(thing)], count, name: t(thing).name() } }
     let planks = |count| Ingredient {
-        options: vec![b(K::AmberPlanks), b(K::SilverPlanks), b(K::NeedlePlanks), b(K::BlossomPlanks), b(K::GiantPlanks)], count, name: "Any Planks".into(),
+        options: vec![b(K::AmberPlanks), b(K::SilverPlanks), b(K::NeedlePlanks), b(K::BlossomPlanks), b(K::GiantPlanks), b(K::PalmPlanks), b(K::SunPlanks)], count, name: "Any Planks".into(),
     };
 
     add(b(K::AmberPlanks), 3, S::Hands, vec![block(K::AmberLog, 1)]);
@@ -144,7 +147,7 @@ fn make_all() -> Vec<Recipe> {
         add(b(chair), 1, S::Workbench, vec![block(wood, 3), thing(T::Stick, 2)]);
         add(b(table), 1, S::Workbench, vec![block(wood, 4), thing(T::Stick, 2)]);
     }
-    let flowers = |count| Ingredient { options: vec![b(K::Sunpetal), b(K::Bluebell), b(K::Rosepetal), b(K::Starflower)], count, name: "Any Flower".into() };
+    let flowers = |count| Ingredient { options: vec![b(K::Sunpetal), b(K::Bluebell), b(K::Rosepetal), b(K::Starflower), b(K::Lavender)], count, name: "Any Flower".into() };
     add(b(K::Sofa), 1, S::Workbench, vec![planks(3), thing(T::Wool, 3)]);
     add(b(K::Rug), 2, S::Workbench, vec![thing(T::Wool, 2)]);
     add(b(K::FairyLights), 6, S::Workbench, vec![thing(T::Cord, 1), block(K::Glass, 1), thing(T::CopperBar, 1)]);
@@ -159,5 +162,30 @@ fn make_all() -> Vec<Recipe> {
     add(t(T::PumpkinPie), 1, S::Kiln, vec![thing(T::Pumpkin, 1), thing(T::Grain, 2), thing(T::Egg, 1)]);
     add(t(T::VegetableStew), 1, S::Kettle, vec![thing(T::Carrot, 1), thing(T::Potato, 1), thing(T::Tomato, 1)]);
     add(t(T::FruitSalad), 1, S::Hands, vec![thing(T::Strawberry, 2), thing(T::Berries, 2), thing(T::Apple, 1)]);
+
+    // The furniture of version 0.8.
+    add(b(K::Bed), 1, S::Workbench, vec![planks(4), thing(T::Wool, 5)]);
+    add(b(K::Stove), 1, S::Workbench, vec![thing(T::IronBar, 4), block(K::ClayBrick, 2), thing(T::Coal, 2)]);
+    add(b(K::Cabinet), 1, S::Workbench, vec![planks(5), block(K::Stone, 1)]);
+    add(b(K::WallCabinet), 1, S::Workbench, vec![planks(4), thing(T::CopperBar, 1)]);
+    add(b(K::Sink), 1, S::Workbench, vec![planks(3), thing(T::Brick, 2), thing(T::IronBar, 1)]);
+    for (log, wood, chair, table) in [(K::PalmLog, K::PalmPlanks, K::PalmChair, K::PalmTable), (K::SunLog, K::SunPlanks, K::SunChair, K::SunTable)] {
+        add(b(wood), 3, S::Hands, vec![block(log, 1)]);
+        add(b(chair), 1, S::Workbench, vec![block(wood, 3), thing(T::Stick, 2)]);
+        add(b(table), 1, S::Workbench, vec![block(wood, 4), thing(T::Stick, 2)]);
+    }
+    add(b(K::Fridge), 1, S::Workbench, vec![thing(T::IronBar, 5), block(K::Snow, 4), thing(T::SparkDust, 2)]);
+    add(b(K::Television), 1, S::Workbench, vec![block(K::Glass, 2), thing(T::IronBar, 1), thing(T::SparkDust, 4)]);
+    add(b(K::Bathtub), 1, S::Workbench, vec![thing(T::Brick, 6), thing(T::IronBar, 2)]);
+    add(b(K::Toilet), 1, S::Workbench, vec![thing(T::Brick, 5), planks(1)]);
+    add(b(K::Wardrobe), 1, S::Workbench, vec![planks(8), thing(T::CopperBar, 1)]);
+    add(b(K::Nightstand), 1, S::Workbench, vec![planks(4), thing(T::Stick, 2)]);
+    add(b(K::Desk), 1, S::Workbench, vec![planks(6), thing(T::Stick, 2)]);
+    add(b(K::Mirror), 1, S::Workbench, vec![block(K::Glass, 1), thing(T::IronBar, 1), thing(T::Stick, 4)]);
+    add(b(K::Curtain), 2, S::Workbench, vec![thing(T::Wool, 2), thing(T::Stick, 1)]);
+    add(b(K::Armchair), 1, S::Workbench, vec![planks(2), thing(T::Wool, 3)]);
+    add(b(K::Stool), 1, S::Workbench, vec![planks(2), thing(T::Wool, 1)]);
+    add(b(K::Piano), 1, S::Workbench, vec![planks(8), thing(T::IronBar, 2), thing(T::Cord, 4)]);
+    add(b(K::WallShelf), 1, S::Workbench, vec![planks(2), thing(T::Fiber, 3), thing(T::Stick, 2)]);
     list
 }

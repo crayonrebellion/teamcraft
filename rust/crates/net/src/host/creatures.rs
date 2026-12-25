@@ -370,25 +370,27 @@ impl GameHost {
         let Some(block) = self.block(position) else { return };
         // Doors and wells work for all players. Other blocks in a guarded area do not.
         let kind = block.kind();
-        if !self.can_build(position, number) && !kind.is_door() && !matches!(kind, K::GlowWell | K::TideBell | K::Bedroll) { return self.tell(number, "The host guards this area."); }
+        if !self.can_build(position, number) && !kind.is_door() && !matches!(kind, K::GlowWell | K::TideBell) && !kind.is_bed() { return self.tell(number, "The host guards this area."); }
         if kind.is_fence() { return self.use_fence(position, number); }
         // A stick changes the color or the picture.
-        if furniture::has_looks(kind) && self.players[&number].holds(Thing::Stick) { return self.set_block(furniture::next(block), position); }
+        if furniture::has_looks(kind) && self.players[&number].holds(Thing::Stick) { return self.set_both_halves(furniture::next(block), position); }
         match kind {
             K::DryWell => self.repair_well(position, number),
             K::GlowWell => self.travel(position, number),
             K::TideBell => self.ring_bell(number),
-            K::Chest => self.open_chest(position, number),
+            _ if kind.is_storage() => self.open_chest(position, number),
+            _ if kind.is_bed() => self.rest(position, number),
+            K::Piano => self.set_block(furniture::play(block, chance::unit32()), position),
             K::DimLantern => self.set_block(K::Lantern.into(), position),
             K::HangingApple => self.pick_apple(position, number),
             K::BeeHive => self.harvest_hive(position),
-            K::Bedroll => self.rest(position, number),
             K::AmberDoor | K::SilverDoor | K::NeedleDoor => self.set_door(position, block.state() ^ door_state::OPEN),
             K::SparkSwitch => self.set_block(Block::with(kind, block.state() ^ 1), position),
             K::Timer => self.set_block(Block::with(kind, (block.state() + 8) & 31), position),
-            K::Fireplace => self.set_block(Block::with(K::ColdFireplace, block.state()), position),
-            K::ColdFireplace => self.set_block(Block::with(K::Fireplace, block.state()), position),
-            _ => { self.use_item(position, number); }
+            _ => match furniture::switch(block) {
+                Some(new) => self.set_both_halves(new, position),
+                None => { self.use_item(position, number); }
+            },
         }
     }
 

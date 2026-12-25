@@ -45,7 +45,7 @@ pub struct Target {
 pub enum Panel { None, Pause, Blocks, Satchel, Chat, Runes, Map, Settings, Trade, PetName }
 
 /// A sound that the player must hear now. The offset is relative to the ears of the player.
-pub struct Played { pub sound: Sound, pub volume: f32, pub offset: DVec3 }
+pub struct Played { pub sound: Sound, pub volume: f32, pub pitch: f32, pub offset: DVec3 }
 
 struct Dig { position: BlockPosition, start: f64, time: f64, slot: usize }
 struct Walk { position: DVec3, distance: f32, speed: f32 }
@@ -317,8 +317,9 @@ impl Session {
     }
 
     /// Adds a sound at the position of the player.
-    pub fn play(&mut self, sound: Sound, volume: f32) { self.played.push(Played { sound, volume, offset: DVec3::ZERO }); }
-    fn play_at(&mut self, sound: Sound, volume: f32, place: DVec3) { self.played.push(Played { sound, volume, offset: place - self.body.eye() }); }
+    pub fn play(&mut self, sound: Sound, volume: f32) { self.played.push(Played { sound, volume, pitch: 1.0, offset: DVec3::ZERO }); }
+    fn play_at(&mut self, sound: Sound, volume: f32, place: DVec3) { self.play_with(sound, volume, 1.0, place); }
+    fn play_with(&mut self, sound: Sound, volume: f32, pitch: f32, place: DVec3) { self.played.push(Played { sound, volume, pitch, offset: place - self.body.eye() }); }
 
     pub fn ground_speed(&self) -> f64 { flat_length(self.body.velocity) }
 

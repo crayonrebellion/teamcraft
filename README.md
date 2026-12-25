@@ -33,7 +33,7 @@ The folder [Instructions](Instructions/README.md) shows all options: controls, a
 | `Packages/GameKit/Sources/GameAudio` | Sounds and music |
 | `Packages/GameKit/Sources/GlimmerTool` | Test pictures and the app icon |
 | `App` | Window, controls, and screens |
-| `rust` | Version 0.7 in Rust for Windows, Linux, and macOS |
+| `rust` | The present version in Rust for Windows, Linux, and macOS |
 | `Instructions` | Instructions for players and for the person who makes the app |
 
 The app keeps worlds in `~/Library/Application Support/Glimmerdeep/Worlds`. It keeps five backups of each world.

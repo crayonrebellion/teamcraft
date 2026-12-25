@@ -1,4 +1,4 @@
-use crate::synth::{Synth, Tone, Wave};
+use crate::synth::Synth;
 
 /// The music is new for each piece. The number selects the melody.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -23,22 +23,28 @@ impl Tune {
             let (start, chord) = ((bar * 4) as f32 * beat, [0, 3, 1, 2][bar / 2 % 4]);
             if is_battle {
                 for i in 0..4 {
-                    let time = start + i as f32 * beat;
-                    s.tone(Tone::new(Wave::Sine, 120.0, 45.0, 0.18, if i % 2 == 0 { 0.5 } else { 0.28 }).start(time));
-                    s.tone(Tone::new(Wave::Square, pitch(chord), pitch(chord), beat * 0.8, 0.10).start(time).decay(2.0));
+                    // Large drums, and a low string that repeats
+                    let (time, volume) = (start + i as f32 * beat, if i % 2 == 0 { 0.4 } else { 0.22 });
+                    s.sweep(time, 0.3, volume, 95.0, 46.0, 0.002, 3.5);
+                    s.snap(time, volume * 0.25, 500.0, 0.03);
+                    s.string(time, beat * 1.6, 0.2, pitch(chord), 0.6);
                 }
+                s.pad(start, beat * 5.0, 0.05, pitch(chord + notes));
             } else {
-                for part in [0, 2, 4] { s.tone(Tone::new(Wave::Triangle, pitch(chord + part), pitch(chord + part), beat * 4.4, 0.055).start(start).shape(0.5, 1.0)); }
+                for part in [0, 2, 4] { s.pad(start, beat * 5.2, 0.045, pitch(chord + part)); }
+                s.string(start, beat * 4.0, 0.12, pitch(chord) * 0.5, 0.4);
             }
             for i in 0..4 {
                 let is_silent = s.noise() > if is_battle { 0.7 } else { 0.05 };
                 step = (step + motif[(bar * 4 + i) % 8]).clamp(notes as i32, notes as i32 * 3 - 1);
                 if is_silent { continue; }
-                let (wave, length, volume) = if is_battle { (Wave::Square, 0.22, 0.09) } else { (Wave::Triangle, 1.3, 0.13) };
-                s.tone(Tone::new(wave, pitch(step as usize), pitch(step as usize), length, volume).start(start + i as f32 * beat).shape(0.008, 5.0));
+                // Small differences in time and volume, as from a person who plays
+                let (time, volume) = (start + i as f32 * beat + s.between(0.0, 0.018), s.between(0.13, 0.19));
+                let (length, bright) = if is_battle { (0.5, 0.75) } else { (2.0, 0.55) };
+                s.string(time, length, volume, pitch(step as usize), bright);
             }
         }
-        s.echo(beat * 1.5, 0.32);
-        s.samples
+        s.room(if self == Tune::Reef { 2.6 } else { 1.6 }, 0.4);
+        s.finish(0.42)
     }
 }

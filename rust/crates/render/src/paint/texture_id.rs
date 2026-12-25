@@ -19,7 +19,10 @@ TextureID: u16 {
     Cloth1, Cloth2, Cloth3, Cloth4, Cloth5, Cloth6, Cloth7, Rug0, Rug1, Rug2, Rug3, Rug4, Rug5, Rug6, Rug7, Bulb0, Bulb1, Bulb2, Bulb3, Bulb4, Bulb5, Bulb6, 
     Bulb7, Painting0, Painting1, Painting2, Painting3, Painting4, Painting5, Painting6, Painting7, Flame, Soot, Books, Pottery, LeafGreen, Carrot0, Carrot1, 
     Carrot2, Carrot3, Potato0, Potato1, Potato2, Potato3, Tomato0, Tomato1, Tomato2, Tomato3, Corn0, Corn1, Corn2, Corn3, Strawberry0, Strawberry1, Strawberry2, 
-    Strawberry3, Pumpkin0, Pumpkin1, Pumpkin2, Pumpkin3, 
+    Strawberry3, Pumpkin0, Pumpkin1, Pumpkin2, Pumpkin3,
+    Porcelain, Steel, Enamel, Linen, BathWater, Mirror, HotPlate, Counter, PianoKeys, ScreenOff, Screen0, Screen1, Screen2, Screen3, Screen4, Screen5, Screen6, Screen7,
+    PalmLog, PalmRings, PalmLeaves, PalmPlanks, PalmSeedling, SunLog, SunRings, SunLeaves, SunPlanks, SunSeedling, GoldTurfTop, GoldTurfSide, GoldGrass,
+    VioletTurfTop, VioletTurfSide, Lavender, CrystalRock, VioletCrystal, TealCrystal, CrystalSprout, BlueIce,
 }}
 
 /// The pictures for the top, the sides, and the bottom.
@@ -31,7 +34,7 @@ impl TextureID {
     pub fn next(self, steps: usize) -> TextureID { Self::ALL[self as usize + steps] }
 
     /// The full picture gives light, so the faces of small boxes with this picture are bright.
-    pub fn is_lit(self) -> bool { self == T::SparkLit || self == T::Flame || (T::Bulb0..=T::Bulb7).contains(&self) }
+    pub fn is_lit(self) -> bool { self == T::SparkLit || self == T::Flame || self == T::HotPlate || (T::Screen0..=T::Screen7).contains(&self) || (T::Bulb0..=T::Bulb7).contains(&self) }
 
     /// The picture for one box of a block.
     pub fn of_part(block: Block, part: BoxPart) -> Faces {
@@ -57,6 +60,15 @@ impl TextureID {
             P::Soot => T::Soot,
             P::Flame => T::Flame,
             P::Leaf => T::LeafGreen,
+            P::Porcelain => T::Porcelain,
+            P::Steel => T::Steel,
+            P::Linen => T::Linen,
+            P::Water => T::BathWater,
+            P::Screen => if kind == K::LitTelevision { T::Screen0.next(look) } else { T::ScreenOff },
+            P::Glass => T::Mirror,
+            P::Burner => if kind == K::HotStove { T::HotPlate } else { T::Metal },
+            P::Counter => T::Counter,
+            P::Keys => T::PianoKeys,
             P::Bulb0 | P::Bulb1 | P::Bulb2 | P::Bulb3 => {
                 let index = part as usize - P::Bulb0 as usize;
                 // Each lamp has one color, and a line of fairy lights has up to four colors.
@@ -176,6 +188,23 @@ impl TextureID {
             K::GiantPlanks => all(T::GiantPlanks),
             K::GiantSeedling => all(T::GiantSeedling),
             K::Fern => all(T::Fern),
+            K::PalmLog => (T::PalmRings, T::PalmLog, T::PalmRings),
+            K::PalmLeaves => all(T::PalmLeaves),
+            K::PalmPlanks | K::PalmChair | K::PalmTable => all(T::PalmPlanks),
+            K::PalmSeedling => all(T::PalmSeedling),
+            K::SunLog => (T::SunRings, T::SunLog, T::SunRings),
+            K::SunLeaves => all(T::SunLeaves),
+            K::SunPlanks | K::SunChair | K::SunTable => all(T::SunPlanks),
+            K::SunSeedling => all(T::SunSeedling),
+            K::GoldTurf => (T::GoldTurfTop, T::GoldTurfSide, T::Soil),
+            K::GoldGrass => all(T::GoldGrass),
+            K::VioletTurf => (T::VioletTurfTop, T::VioletTurfSide, T::Soil),
+            K::Lavender => all(T::Lavender),
+            K::CrystalRock => all(T::CrystalRock),
+            K::VioletCrystal => all(T::VioletCrystal),
+            K::TealCrystal => all(T::TealCrystal),
+            K::CrystalSprout => all(T::CrystalSprout),
+            K::BlueIce => all(T::BlueIce),
             K::GlowcapStem => all(T::GlowcapStem),
             K::GlowcapTop => (T::GlowcapTop, T::GlowcapTop, T::GlowcapUnder),
             K::SmallGlowcap => all(T::SmallGlowcap),
@@ -198,6 +227,14 @@ impl TextureID {
             K::CornCrop => all(T::Corn0),
             K::StrawberryCrop => all(T::Strawberry0),
             K::PumpkinCrop => all(T::Pumpkin0),
+            K::Bed | K::Curtain | K::Armchair => all(T::Cloth0),
+            K::Stove | K::HotStove => all(T::Enamel),
+            K::Cabinet | K::WallCabinet | K::Sink | K::Wardrobe | K::Nightstand | K::Desk | K::WallShelf => all(T::AmberPlanks),
+            K::Fridge | K::Bathtub | K::Toilet => all(T::Porcelain),
+            K::Television | K::LitTelevision => all(T::SparkDark),
+            K::Mirror => all(T::Mirror),
+            K::Stool => all(T::BlossomPlanks),
+            K::Piano => all(T::NeedlePlanks),
             _ => kind.form().map_or(all(T::Stone), |f| Self::of(f.1)),
         }
     }

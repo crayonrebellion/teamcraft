@@ -78,7 +78,7 @@ impl Game {
                 let right = DVec3::new(session.yaw.cos() as f64, 0.0, session.yaw.sin() as f64);
                 let played = std::mem::take(&mut session.played);
                 if let Some(audio) = &mut self.audio {
-                    for sound in played { audio.play(sound.sound, sound.volume, sound.offset, right, now); }
+                    for sound in played { audio.play(sound.sound, sound.volume, sound.pitch, sound.offset, right, now); }
                     audio.update(session.tune, session.rain, now);
                 }
             }

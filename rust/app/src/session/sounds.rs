@@ -102,7 +102,32 @@ impl Session {
             self.play(Sound::Thunder, 0.9);
         }
         let is_night = !(0.22..=0.78).contains(&self.client.time_of_day);
+        self.hear_nature(time, is_night);
         self.tune = Some(if ears.has_warden { Tune::Battle } else if underglow::contains_x(self.body.position.x) { Tune::Reef } else if is_night { Tune::Night } else { Tune::Day });
+    }
+
+    /// Quiet sounds from time to time: birds in the day, crickets and wolves at night, wind on high ground, and drops of water in caves.
+    fn hear_nature(&mut self, time: f64, is_night: bool) {
+        let place = self.body.position;
+        if underglow::contains_x(place.x) || self.body.is_in_water { return; }
+        let happens = |seconds: f64| chance::unit() < time / seconds;
+        let angle = chance::between(0.0, std::f64::consts::TAU);
+        let around = |distance: f64, up: f64| place + DVec3::new(angle.cos() * distance, up, angle.sin() * distance);
+        let p = cell(place);
+        // A roof is not higher than some blocks, so a player in a house also hears the birds.
+        let has_sky = self.client.columns.get(&p.column()).is_none_or(|c| place.y > c.surface_height(p.local_x(), p.local_z()) as f64 - 10.0);
+        if !has_sky {
+            if happens(9.0) { self.play_at(Sound::Drip, 0.6, around(9.0, 2.0)); }
+            return;
+        }
+        if place.y > 108.0 && happens(14.0) { self.play(Sound::Wind, 0.6); }
+        if self.rain > 0.1 { return; }
+        if is_night {
+            if happens(2.6) { self.play_at(Sound::Cricket, 0.7, around(10.0, 0.0)); }
+            if happens(95.0) { self.play_at(Sound::Howl, 0.6, around(34.0, 6.0)); }
+        } else if happens(11.0) {
+            self.play_at(Sound::Chirp, 0.5, around(12.0, 7.0));
+        }
     }
 
     fn step(&mut self, ears: &mut Ears, number: u16, place: DVec3, volume: f32) {
@@ -128,7 +153,14 @@ impl Session {
         let (mut has_warden, mut hurt, mut growls, mut heard) = (false, HashSet::new(), HashSet::new(), vec![]);
         for (id, entity) in &self.client.entities {
             let (state, happens) = (&entity.state, |seconds: f64| chance::unit() < time / seconds);
-            let mut play = |sound: Sound, volume: f32| heard.push((sound, volume, state.position));
+            let mut pitch = 1.0;
+            if state.kind.animal().is_some() {
+                // A large animal has a deep voice, and a young animal has a high voice.
+                let look = AnimalLook::from_detail(state.detail);
+                if state.kind == E::Dragon { pitch = (1.0 / AnimalKind::dragon_scale(look.breed).sqrt()) as f32; }
+                if look.is_young { pitch *= 1.35; }
+            }
+            let mut play = |sound: Sound, volume: f32| heard.push((sound, volume, pitch, state.position));
             let (is_new, is_hurt) = (!ears.known.contains(id), state.detail & 1 != 0);
             match state.kind {
                 E::Gloomcap | E::Rattlekin | E::Duskwing | E::Tideling => {
@@ -164,8 +196,8 @@ impl Session {
                 }
             }
         }
-        for id in hurt.difference(&ears.hurt) { heard.push((Sound::Hit, 0.8, self.client.entities[id].state.position)); }
-        for (sound, volume, place) in heard { self.play_at(sound, volume, place); }
+        for id in hurt.difference(&ears.hurt) { heard.push((Sound::Hit, 0.8, 1.0, self.client.entities[id].state.position)); }
+        for (sound, volume, pitch, place) in heard { self.play_with(sound, volume, pitch, place); }
         if has_warden && !ears.has_warden { self.play(Sound::Bell, 1.0); }
         (ears.hurt, ears.growls, ears.has_warden) = (hurt, growls, has_warden);
         ears.known = self.client.entities.keys().copied().collect();
@@ -178,6 +210,14 @@ impl Session {
         if old == new {
             if new.is_door() { self.play_at(Sound::Door, 0.7, place); }
             if matches!(new, K::SparkSwitch | K::StepPlate) { self.play_at(Sound::Click, 1.0, place); }
+            // The notes of the piano always agree with each other.
+            if new == K::Piano { self.play_with(Sound::Piano, 0.9, 2f32.powf([0.0, 2.0, 4.0, 7.0, 9.0, 12.0, 14.0, 16.0][furniture::note(change.new) as usize] / 12.0), place); }
+            let is_on = change.new.state() > change.old.state();
+            if new == K::Sink && is_on { self.play_at(Sound::Tap, 0.7, place); }
+            if new == K::Curtain { self.play_at(Sound::Cloth, 0.7, place); }
+            if new == K::Bathtub && furniture::is_first_half(change.new) { self.play_at(if is_on { Sound::Tap } else { Sound::Flush }, 0.7, place); }
+        } else if new.is_furniture() && new.usual_kind() == old.usual_kind() {
+            self.play_at(match new { K::Fireplace | K::HotStove => Sound::Ignite, _ => Sound::Click }, 0.7, place);
         } else if new == K::GlowWell {
             self.play_at(Sound::Well, 1.0, place);
         } else if is_open(new) && !is_open(old) {

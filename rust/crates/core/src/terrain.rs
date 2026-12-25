@@ -3,7 +3,7 @@ use crate::column::{Column, Section};
 use crate::noise::{position_hash, position_unit, Noise};
 use crate::position::{world_size, BlockPosition, ColumnPosition};
 use crate::structures::divide;
-use crate::tree::tree_parts;
+use crate::tree::{tree_parts, SIDES};
 use crate::underglow;
 use crate::village::Village;
 use glam::Vec3;
@@ -21,6 +21,16 @@ Biome: u8 {
     GiantWoods,
     /// Large mushrooms that give light.
     GlowcapHollow,
+    /// Bright sand and palm trees.
+    PalmCoast,
+    /// High golden grass and wide trees with flat tops.
+    GoldenPlain,
+    /// Pale rock with large crystals that give light.
+    CrystalField,
+    /// High points of blue ice in the snow.
+    IceSpires,
+    /// Hills full of lavender.
+    LavenderHills,
 }}
 
 use Biome as B;
@@ -31,6 +41,7 @@ impl Biome {
             B::Meadow => "Meadow", B::AmberForest => "Amber Forest", B::SilverGrove => "Silver Grove", B::Needlewood => "Needlewood", B::Dunes => "Dunes",
             B::Snowfield => "Snowfield", B::Marsh => "Marsh", B::Highlands => "Highlands", B::EmberLand => "Ember Land", B::BlossomValley => "Blossom Valley",
             B::RedCanyon => "Red Canyon", B::GiantWoods => "Giant Woods", B::GlowcapHollow => "Glowcap Hollow",
+            B::PalmCoast => "Palm Coast", B::GoldenPlain => "Golden Plain", B::CrystalField => "Crystal Field", B::IceSpires => "Ice Spires", B::LavenderHills => "Lavender Hills",
         }
     }
 }
@@ -82,7 +93,7 @@ pub(crate) fn smooth(low: f32, high: f32, value: f32) -> f32 {
 
 impl TerrainGenerator {
     /// Increase this number when a change gives different terrain.
-    pub const VERSION: i64 = 4;
+    pub const VERSION: i64 = 5;
 
     pub fn new(seed: u32) -> Self {
         let noise = |index| Noise::new(position_hash(index, 71, 13, seed));
@@ -99,7 +110,30 @@ impl TerrainGenerator {
         list[random as usize % list.len()]
     }
 
-    pub fn surface(&self, x: i32, z: i32) -> Surface {
+    /// Some regions have a newer biome on the ground of an older biome. The height of the land stays the same,
+    /// so a world from an older version has no steps between its old part and its new part.
+    fn new_biome(&self, old: Biome, cx: i32, cz: i32) -> Biome {
+        let part = position_hash(cx, 93, cz, self.seed) >> 8 & 255;
+        // Each row gives the limits of the random value, and then the new biome.
+        let (limit, first, second) = match old {
+            B::Meadow => (115, B::GoldenPlain, None),
+            B::Dunes => (115, B::PalmCoast, None),
+            B::Snowfield => (128, B::IceSpires, None),
+            B::Needlewood => (45, B::IceSpires, None),
+            B::SilverGrove => (75, B::CrystalField, Some((150, B::LavenderHills))),
+            B::AmberForest => (55, B::LavenderHills, Some((90, B::GoldenPlain))),
+            B::GiantWoods => (60, B::PalmCoast, None),
+            B::RedCanyon => (45, B::CrystalField, None),
+            _ => return old,
+        };
+        if part < limit { return first; }
+        second.filter(|s| part < s.0).map_or(old, |s| s.1)
+    }
+
+    pub fn surface(&self, x: i32, z: i32) -> Surface { self.surface_and_base(x, z).0 }
+
+    /// The ground, and the biome that gives the form of the land.
+    fn surface_and_base(&self, x: i32, z: i32) -> (Surface, Biome) {
         let (fx, fz, sea, size) = (x as f32, z as f32, SEA as f32, REGION_SIZE);
         // The noise bends the edges of the regions.
         let bent_x = fx + self.moisture.layered(fx / 120.0, fz / 120.0, 2) * 60.0;
@@ -120,7 +154,7 @@ impl TerrainGenerator {
 
         let base = sea + 9.0 + self.land.layered(fx / 620.0, fz / 620.0, 4) * 58.0;
         let hill = self.hills.layered(fx / 130.0, fz / 130.0, 4);
-        let (mut lift, mut total, mut biome, mut best) = (0.0f32, 0.0f32, B::Meadow, f32::INFINITY);
+        let (mut lift, mut total, mut nearest, mut best) = (0.0f32, 0.0f32, (B::Meadow, 0, 0), f32::INFINITY);
         // The border has small irregular steps.
         let step = (position_hash(x, 92, z, self.seed) & 7) as f32 * 0.7;
         for (cx, cz, center_x, center_z, distance) in near {
@@ -131,14 +165,15 @@ impl TerrainGenerator {
             lift += weight * self.shape(kind, fx, fz, base, hill, distance);
             total += weight;
             let edge = distance + if distance == least { step } else { 0.0 };
-            if edge < best { (best, biome) = (edge, kind); }
+            if edge < best { (best, nearest) = (edge, (kind, cx, cz)); }
         }
         let mut height = base + lift / total;
 
         // A river follows the line where the noise is zero.
         let distance = self.river.sample(fx / 460.0, 0.5, fz / 460.0).abs();
         if height > sea - 4.0 && distance < 0.09 { height = sea - 4.0 + (height - sea + 4.0) * smooth(0.018, 0.09, distance); }
-        Surface { height: (height as i32).max(24).min(world_size::HEIGHT as i32 - 26), biome }
+        let (old, cx, cz) = nearest;
+        (Surface { height: (height as i32).max(24).min(world_size::HEIGHT as i32 - 26), biome: self.new_biome(old, cx, cz) }, old)
     }
 
     /// The blocks that a biome adds to the usual height of the land.
@@ -177,6 +212,8 @@ impl TerrainGenerator {
                 let floor = level.floor();
                 (floor + smooth(0.74, 0.98, level - floor)) * 11.0 + hill * 4.0 + 1.0
             }
+            // The newer biomes use the form of an older biome.
+            B::PalmCoast | B::GoldenPlain | B::CrystalField | B::IceSpires | B::LavenderHills => hill * 9.0,
         }
     }
 
@@ -205,8 +242,9 @@ impl TerrainGenerator {
                 let side = (ring * 2).max(1);
                 let (edge, offset) = (step / side, step % side - ring);
                 let (x, z) = match edge { 0 => (offset, -ring), 1 => (ring, offset), 2 => (-offset, ring), _ => (-ring, -offset) };
-                let ground = self.surface(x * 16, z * 16);
-                if ground.height > SEA + 2 && matches!(ground.biome, B::Meadow | B::AmberForest | B::SilverGrove) && !self.allows_opening(x * 16, z * 16) {
+                // The start of an older world must not move, so this search uses the older biomes.
+                let (ground, base) = self.surface_and_base(x * 16, z * 16);
+                if ground.height > SEA + 2 && matches!(base, B::Meadow | B::AmberForest | B::SilverGrove) && !self.allows_opening(x * 16, z * 16) {
                     return BlockPosition::new(x * 16, ground.height, z * 16);
                 }
             }
@@ -238,7 +276,7 @@ impl TerrainGenerator {
                         else if y < dark_limit { K::Darkstone } else { K::Stone };
                     buffer[Section::index(x, y as usize, z)] = kind.into();
                 }
-                if matches!(ground.biome, B::Snowfield | B::Needlewood) && ground.height < SEA { buffer[Section::index(x, SEA as usize - 1, z)] = K::Ice.into(); }
+                if matches!(ground.biome, B::Snowfield | B::Needlewood | B::IceSpires) && ground.height < SEA { buffer[Section::index(x, SEA as usize - 1, z)] = K::Ice.into(); }
             }
         }
     }
@@ -264,6 +302,11 @@ impl TerrainGenerator {
                 (if self.openings.sample(fx / 38.0, 41.5, fz / 38.0) > 0.22 { K::Ash } else { K::EmberRock }, K::EmberRock)
             }
             B::Needlewood | B::Snowfield => (K::SnowTurf, K::Soil),
+            B::PalmCoast => if ground.height < SEA + 5 + (random >> 12 & 1) as i32 || self.openings.sample(fx / 34.0, 71.5, fz / 34.0) > 0.2 { (K::Sand, K::Sand) } else { (K::Turf, K::Soil) },
+            B::GoldenPlain => (K::GoldTurf, K::Soil),
+            B::LavenderHills => (K::VioletTurf, K::Soil),
+            B::CrystalField => (if self.openings.sample(fx / 24.0, 81.5, fz / 24.0) > 0.18 { K::SilverTurf } else { K::CrystalRock }, K::CrystalRock),
+            B::IceSpires => (if self.openings.sample(fx / 22.0, 91.5, fz / 22.0) > 0.24 { K::BlueIce } else { K::Snow }, K::Snow),
             B::Marsh => (K::Peat, K::Clay),
             B::Dunes => (K::Sand, K::Sandstone),
             B::Highlands => {
@@ -364,6 +407,10 @@ impl TerrainGenerator {
                     K::BlossomTurf => &[(0.07, K::Rosepetal), (0.12, K::Starflower), (0.15, K::Sunpetal), (0.17, K::Bluebell), (0.27, K::TallGrass)],
                     K::MossTurf => &[(0.30, K::Fern), (0.40, K::TallGrass), (0.415, K::BerryBush)],
                     K::GlowTurf => &[(0.05, K::SmallGlowcap), (0.10, K::Fern)],
+                    K::GoldTurf => &[(0.42, K::GoldGrass), (0.47, K::DryGrass), (0.48, K::Sunpetal), (0.486, K::BerryBush)],
+                    // The lavender grows in wide rows across the hills.
+                    K::VioletTurf => if self.openings.sample((base_x + x as i32) as f32 / 16.0, 101.5, (base_z + z as i32) as f32 / 16.0) > -0.12 { &[(0.62, K::Lavender), (0.68, K::TallGrass)] } else { &[(0.16, K::TallGrass), (0.19, K::Starflower)] },
+                    K::CrystalRock => &[(0.035, K::CrystalSprout)],
                     K::RedSand if ground.biome == B::RedCanyon => &[(0.02, K::DryGrass), (0.028, K::Thornbush)],
                     K::EmberRock => &[(0.008, K::EmberBloom)],
                     K::Ash => &[(0.02, K::EmberBloom)],
@@ -398,6 +445,11 @@ impl TerrainGenerator {
                     B::EmberLand => 0.09,
                     B::BlossomValley | B::GlowcapHollow => 0.3,
                     B::GiantWoods => 0.36,
+                    B::PalmCoast => 0.24,
+                    B::GoldenPlain => 0.055,
+                    B::CrystalField => 0.2,
+                    B::IceSpires => 0.1,
+                    B::LavenderHills => 0.045,
                 };
                 if position_unit(cx, 31, cz, self.seed) >= density || ground.height <= SEA + 1 || self.allows_opening(x, z) { continue; }
                 place_tree(buffer, x - base_x, ground.height, z - base_z, ground.biome, random >> 8);
@@ -417,14 +469,40 @@ fn place_tree(buffer: &mut [Block], x: i32, y: i32, z: i32, biome: Biome, random
         // A spike of black rock. Some spikes have a bright center.
         let height = 2 + (random % 6) as i32;
         for level in -1..height { put(x, y + level, z, if level == height - 2 && random >> 5 & 3 == 0 { K::EmberVein } else { K::EmberRock }, true); }
-        for (index, side) in [(1, 0), (0, 1), (-1, 0), (0, -1)].into_iter().enumerate() {
+        for (index, side) in SIDES.into_iter().enumerate() {
             for level in -1..height * (random >> (8 + index * 2) & 3) as i32 / 5 { put(x + side.0, y + level, z + side.1, K::EmberRock, true); }
         }
         return;
     }
+    if biome == B::CrystalField {
+        // A high crystal with smaller crystals at its sides.
+        let (height, kinds) = (3 + (random % 9) as i32, [K::VioletCrystal, K::TealCrystal]);
+        let kind = kinds[(random >> 5 & 1) as usize];
+        for level in -1..height { put(x, y + level, z, kind, true); }
+        for (index, side) in SIDES.into_iter().enumerate() {
+            let low = height * (1 + (random >> (8 + index * 2) & 3) as i32) / 6;
+            for level in -2..low { put(x + side.0, y + level, z + side.1, if index == 3 { kinds[(random >> 6 & 1) as usize] } else { kind }, true); }
+        }
+        return;
+    }
+    if biome == B::IceSpires && random & 3 != 0 {
+        // A high point of ice. It becomes thinner to the top.
+        let (height, wide) = (7 + (random >> 2 & 15) as i32, 1 + (random >> 6 & 1) as i32 + (random >> 7 & 1) as i32);
+        for level in -3..height {
+            let radius = (wide as f32 + 0.6) * (1.0 - level.max(0) as f32 / height as f32);
+            for dz in -wide..=wide { for dx in -wide..=wide {
+                // Small differences make the sides irregular.
+                let change = (position_hash(x + dx, 95, z + dz, random) & 3) as f32 * 0.2;
+                if dx.abs().max(dz.abs()) as f32 + dx.abs().min(dz.abs()) as f32 * 0.5 <= radius + change - 0.3 { put(x + dx, y + level, z + dz, K::BlueIce, true); }
+            } }
+        }
+        return;
+    }
     let seedling = match biome {
-        B::Needlewood | B::Snowfield | B::Highlands => K::NeedleSeedling,
-        B::SilverGrove | B::Marsh => K::SilverSeedling,
+        B::PalmCoast => K::PalmSeedling,
+        B::GoldenPlain => K::SunSeedling,
+        B::Needlewood | B::Snowfield | B::Highlands | B::IceSpires => K::NeedleSeedling,
+        B::SilverGrove | B::Marsh | B::LavenderHills => K::SilverSeedling,
         B::BlossomValley => K::BlossomSeedling,
         B::GiantWoods => if random >> 9 & 7 < 5 { K::GiantSeedling } else { K::NeedleSeedling },
         B::GlowcapHollow => K::SmallGlowcap,

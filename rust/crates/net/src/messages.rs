@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    pub const VERSION: u16 = 11;
+    pub const VERSION: u16 = 12;
     pub const LARGEST_CLIENT_MESSAGE: usize = 16 * 1024;
     pub const LARGEST_HOST_MESSAGE: usize = 1024 * 1024;
     pub const LARGEST_PLAYER_COUNT: usize = 8;

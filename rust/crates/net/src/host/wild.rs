@@ -20,7 +20,7 @@ const USUAL_COUNT: usize = 6;
 
 pub(super) fn can_walk_on(block: BlockKind) -> bool {
     use BlockKind as K;
-    block.is_turf() || matches!(block, K::Peat | K::Sand | K::RedSand | K::RedRock | K::OrangeRock | K::EmberRock | K::EmberVein | K::Ash | K::Stone | K::Gravel | K::Snow)
+    block.is_turf() || matches!(block, K::Peat | K::Sand | K::RedSand | K::RedRock | K::OrangeRock | K::EmberRock | K::EmberVein | K::Ash | K::Stone | K::Gravel | K::Snow | K::BlueIce | K::CrystalRock)
 }
 
 /// The map shows the north at the top, and -z is the north.

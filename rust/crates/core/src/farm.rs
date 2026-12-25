@@ -138,7 +138,7 @@ impl AnimalKind {
     pub fn breed_count(self) -> u8 {
         match self {
             A::Woolback | A::PuddleHen | A::ShellTortoise => 1, A::Sheep | A::Pig => 3, A::Cow | A::Bird => 4, A::Horse => 6,
-            A::Wolf => 8, A::Cat => 12, A::Dragon => 7, A::Villager => crate::trade::Job::ALL.len() as u8,
+            A::Wolf => 8, A::Cat => 12, A::Dragon => DRAGONS.len() as u8, A::Villager => crate::trade::Job::ALL.len() as u8,
         }
     }
 
@@ -158,10 +158,15 @@ impl AnimalKind {
             Biome::RedCanyon => &[A::Horse, A::Horse, A::ShellTortoise],
             Biome::GiantWoods => &[A::Pig, A::Pig, A::Cow],
             Biome::GlowcapHollow => &[A::PuddleHen, A::ShellTortoise, A::Pig, A::Woolback],
+            Biome::PalmCoast => &[A::ShellTortoise, A::ShellTortoise, A::PuddleHen, A::Pig],
+            Biome::GoldenPlain => &[A::Horse, A::Horse, A::Cow, A::Cow, A::Sheep],
+            Biome::CrystalField => &[A::Woolback, A::ShellTortoise],
+            Biome::IceSpires => &[A::Woolback, A::Woolback],
+            Biome::LavenderHills => &[A::Sheep, A::Sheep, A::Horse, A::Cow, A::PuddleHen],
         }
     }
 
-    pub fn has_wolves(biome: Biome) -> bool { !matches!(biome, Biome::Marsh | Biome::Dunes | Biome::EmberLand | Biome::GlowcapHollow) }
+    pub fn has_wolves(biome: Biome) -> bool { !matches!(biome, Biome::Marsh | Biome::Dunes | Biome::EmberLand | Biome::GlowcapHollow | Biome::PalmCoast | Biome::CrystalField) }
 
     /// The looks of the dragons that live in an area. The look decides the breath. Some areas have no dragons.
     pub fn dragons(biome: Biome) -> &'static [u8] {
@@ -172,23 +177,40 @@ impl AnimalKind {
             Biome::BlossomValley => &[4],
             Biome::RedCanyon => &[5],
             Biome::GiantWoods => &[6],
+            Biome::PalmCoast => &[7],
+            Biome::GoldenPlain => &[8],
+            Biome::CrystalField => &[9],
+            Biome::IceSpires => &[10],
+            Biome::LavenderHills => &[11],
+            Biome::GlowcapHollow => &[12],
+            Biome::Dunes => &[13],
             _ => &[],
         }
     }
 
+    fn dragon(breed: u8) -> &'static DragonType { &DRAGONS[breed as usize % DRAGONS.len()] }
     /// The size of each type of dragon. The number 1 is a dragon that is approximately 8 blocks long.
-    pub fn dragon_scale(breed: u8) -> f64 { [1.0, 1.15, 1.05, 0.85, 0.7, 1.35, 1.2][breed as usize % 7] }
-    /// The Cinder dragon has three heads.
-    pub fn dragon_heads(breed: u8) -> usize { if breed % 7 == 1 { 3 } else { 1 } }
-    /// The name of each type of dragon.
-    pub fn dragon_name(breed: u8) -> &'static str { ["Ember", "Cinder", "Rime", "Gale", "Bloom", "Crag", "Moss"][breed as usize % 7] }
-
+    pub fn dragon_scale(breed: u8) -> f64 { Self::dragon(breed).scale }
+    /// The Cinder dragon has three heads, and the Dune dragon has two heads.
+    pub fn dragon_heads(breed: u8) -> usize { Self::dragon(breed).heads }
+    pub fn dragon_name(breed: u8) -> &'static str { Self::dragon(breed).name }
     /// The breath of a wild dragon with this look.
-    pub fn dragon_power(breed: u8) -> WolfPower {
-        use WolfPower as P;
-        [P::Fire, P::Fire, P::Frost, P::Storm, P::Healing, P::Stone, P::Forest][breed as usize % 7]
-    }
+    pub fn dragon_power(breed: u8) -> WolfPower { Self::dragon(breed).power }
 }
+
+struct DragonType { name: &'static str, scale: f64, heads: usize, power: WolfPower }
+
+/// Saved worlds contain the positions in this list. Add new types only at the end. The look of an animal has space for 16 types.
+const DRAGONS: [DragonType; 14] = {
+    const fn d(name: &'static str, scale: f64, heads: usize, power: WolfPower) -> DragonType { DragonType { name, scale, heads, power } }
+    use WolfPower as P;
+    [
+        d("Ember", 1.0, 1, P::Fire), d("Cinder", 1.15, 3, P::Fire), d("Rime", 1.05, 1, P::Frost), d("Gale", 0.85, 1, P::Storm), d("Bloom", 0.7, 1, P::Healing),
+        d("Crag", 1.35, 1, P::Stone), d("Moss", 1.2, 1, P::Forest),
+        d("Tide", 0.95, 1, P::Healing), d("Sol", 1.1, 1, P::Fire), d("Prism", 0.9, 1, P::Storm), d("Glacier", 1.45, 1, P::Frost), d("Dusk", 1.3, 1, P::Storm),
+        d("Glow", 0.75, 1, P::Forest), d("Dune", 1.25, 2, P::Stone),
+    ]
+};
 
 /// The visible properties of an animal. They fit in the detail of its state.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -282,7 +304,7 @@ pub mod farming {
     pub fn is_growing(block: Block) -> bool {
         match block.kind() {
             kind if kind.is_crop() => block.state() < RIPE_STAGE,
-            K::AmberSeedling | K::SilverSeedling | K::NeedleSeedling | K::BlossomSeedling | K::GiantSeedling | K::EmptyHive => true,
+            K::AmberSeedling | K::SilverSeedling | K::NeedleSeedling | K::BlossomSeedling | K::GiantSeedling | K::PalmSeedling | K::SunSeedling | K::EmptyHive => true,
             K::HangingApple => block.state() != 0,
             _ => false,
         }
@@ -295,7 +317,8 @@ pub mod farming {
             kind if kind.is_turf() => Some(K::Soil.into()),
             // Two plants of the Underglow grow below water.
             K::GlowKelp | K::SeaFan => None,
-            K::Bedroll | K::HangingApple | K::Rug | K::FairyLights | K::FlowerPot | K::Painting | K::Snow | K::Ice => Some(Block::AIR),
+            K::Bedroll | K::HangingApple | K::Rug | K::FairyLights | K::FlowerPot | K::Painting | K::Snow | K::Ice | K::BlueIce => Some(Block::AIR),
+            K::Television | K::LitTelevision | K::Curtain | K::WallShelf => Some(Block::AIR),
             _ => (definition.shape == BlockShape::Plant || matches!(definition.tool, ToolKind::Axe | ToolKind::Shears)).then_some(Block::AIR),
         }
     }
@@ -305,6 +328,8 @@ pub mod farming {
         match plant {
             _ if plant.is_crop() => ground == K::TilledSoil,
             K::Thornbush | K::DryGrass => matches!(ground, K::Sand | K::RedSand | K::Soil) || ground.is_turf(),
+            K::PalmSeedling => ground == K::Sand || ground.can_be_tilled(),
+            K::CrystalSprout => ground == K::CrystalRock || ground.can_be_tilled(),
             K::EmberBloom => matches!(ground, K::EmberRock | K::Ash | K::Soil) || ground.is_turf(),
             K::GlowKelp | K::SeaFan => matches!(ground, K::ReefSand | K::ReefStone | K::Sand),
             _ => ground.can_be_tilled() || ground == K::TilledSoil,
@@ -314,7 +339,7 @@ pub mod farming {
     pub fn seedling(leaves: BlockKind) -> Option<BlockKind> {
         match leaves {
             K::AmberLeaves => Some(K::AmberSeedling), K::SilverLeaves => Some(K::SilverSeedling), K::NeedleLeaves => Some(K::NeedleSeedling),
-            K::BlossomLeaves => Some(K::BlossomSeedling), K::GiantLeaves => Some(K::GiantSeedling), _ => None,
+            K::BlossomLeaves => Some(K::BlossomSeedling), K::GiantLeaves => Some(K::GiantSeedling), K::PalmLeaves => Some(K::PalmSeedling), K::SunLeaves => Some(K::SunSeedling), _ => None,
         }
     }
 }

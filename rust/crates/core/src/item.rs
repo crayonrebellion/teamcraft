@@ -1,7 +1,8 @@
 use crate::block::{Block, BlockKind, BlockKind as K, ToolKind};
 use crate::farm::farming;
+use crate::furniture;
 use crate::magic::{Effect, Rune};
-use crate::shapes::{door_state, BlockForm};
+use crate::shapes::BlockForm;
 use unicode_segmentation::UnicodeSegmentation;
 
 numbered! {
@@ -270,8 +271,8 @@ pub mod mining {
         if kind == K::BeeHive { return vec![s(T::Honeycomb.into(), if random < 0.5 { 2 } else { 3 }), s(K::EmptyHive.into(), 1)]; }
         // A green apple is not ready.
         if kind == K::HangingApple && state != 0 { return vec![]; }
-        // The lower half of a door gives the item.
-        if kind.is_door() && state & door_state::UPPER != 0 { return vec![]; }
+        // Only the first half of a door or a bed gives the item.
+        if !furniture::is_first_half(broken) { return vec![]; }
         let result = kind_drops(kind, tool, random);
         if kind.form().is_some_and(|f| f.0 == BlockForm::Slab) && state == 2 { return result.into_iter().map(|d| s(d.item, 2)).collect(); }
         result
@@ -291,7 +292,7 @@ pub mod mining {
             K::Stone => one(K::Rubble.into()),
             K::HangingApple => one(T::Apple.into()),
             K::DimLantern => one(K::Lantern.into()),
-            K::ColdFireplace => one(K::Fireplace.into()),
+            K::ColdFireplace | K::HotStove | K::LitTelevision => one(kind.usual_kind().into()),
             K::TilledSoil => one(K::Soil.into()),
             _ if kind.is_turf() => one(K::Soil.into()),
             K::Clay => some(T::ClayLump, 3, 4),
@@ -300,7 +301,7 @@ pub mod mining {
             K::IronOre => some(T::IronLump, 1, 2),
             K::SparkOre => some(T::SparkDust, 3, 5),
             K::StarglassOre => some(T::Starglass, 1, 2),
-            K::TallGrass | K::DryGrass | K::Fern => {
+            K::TallGrass | K::DryGrass | K::GoldGrass | K::Fern => {
                 let seeds = if kind == K::TallGrass { 0.78 } else { 0.7 };
                 if random < 0.6 { some(T::Fiber, 1, 1) }
                 else if random < seeds { one(T::GrainSeed.into()) }

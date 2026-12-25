@@ -246,8 +246,12 @@ fn furniture_goes_to_the_correct_places() {
 
 #[test]
 fn each_look_of_furniture_is_correct() {
-    for kind in BlockKind::ALL.iter().copied().filter(|k| furniture::has_looks(*k)) {
-        let first = if kind == BlockKind::FairyLights { 4 } else if kind == BlockKind::Painting || kind.is_seat() { 3 } else { 0 };
+    for kind in BlockKind::ALL.iter().copied().filter(|k| furniture::has_looks(*k) && k.usual_kind() == *k) {
+        let first = match kind {
+            BlockKind::FairyLights => 4,
+            BlockKind::Rug | BlockKind::FloorLamp | BlockKind::HangingLamp | BlockKind::FlowerPot => 0,
+            _ => 3,
+        };
         let (mut block, mut states) = (Block::with(kind, first), HashSet::new());
         for _ in 0..8 {
             states.insert(block.state());
@@ -265,6 +269,60 @@ fn each_look_of_furniture_is_correct() {
     let (position, yaw) = furniture::seat(Block::with(BlockKind::AmberChair, 1), BlockPosition::new(4, 70, 2)).unwrap();
     // The back is at positive x, so the player looks at negative x.
     assert!(((yaw as f64 + std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU)) < 0.001 && position.x < 4.5 && position.y == 70.5);
+}
+
+#[test]
+fn furniture_with_two_halves_agrees_in_each_direction() {
+    use BlockKind as K;
+    for kind in [K::Bed, K::Bathtub, K::Fridge, K::Wardrobe, K::AmberDoor] {
+        for facing in 0..4 {
+            let first = Block::with(kind, facing);
+            let (step, second) = furniture::other_half(first).unwrap();
+            assert!(furniture::is_first_half(first) && !furniture::is_first_half(second));
+            assert_eq!(furniture::other_half(second), Some((-step, first)));
+            // Only one of the two halves gives an item.
+            assert_eq!((mining::drops(first, None, 0.5).len(), mining::drops(second, None, 0.5).len()), (1, 0), "{kind:?}");
+        }
+    }
+    // A bed needs two free blocks.
+    let mut world = TestWorld { floor_edge: i32::MIN, ..Default::default() };
+    world.put(0, 10, 0, K::Stone);
+    let hit = BlockHit { position: BlockPosition::new(0, 10, 0), normal: IVec3::Y, distance: 2.0, point: DVec3::new(0.5, 11.0, 0.5) };
+    assert_eq!(placement::find(K::Bed, &hit, DVec3::X, &world).unwrap().0, Block::with(K::Bed, 1));
+    world.put(1, 11, 0, K::Stone);
+    assert_eq!(placement::find(K::Bed, &hit, DVec3::X, &world), None);
+}
+
+#[test]
+fn stove_makes_meals_but_no_metal() {
+    let recipe = |thing: Thing| Recipe::all().iter().find(|r| r.result.item == Item::thing(thing)).unwrap();
+    for meal in [Thing::Loaf, Thing::PumpkinPie, Thing::VegetableStew, Thing::RoastMeat] { assert!(recipe(meal).fits([Station::Stove].into_iter()), "{meal:?}"); }
+    assert!(!recipe(Thing::IronBar).fits([Station::Hands, Station::Stove].into_iter()) && recipe(Thing::IronBar).fits([Station::Kiln].into_iter()));
+}
+
+#[test]
+fn new_trees_fit_near_the_border_of_a_column() {
+    for seedling in [BlockKind::PalmSeedling, BlockKind::SunSeedling] {
+        for random in (0..4000u32).map(|i| i.wrapping_mul(2_654_435_761)) {
+            let parts = tree::tree_parts(seedling, random);
+            // The search for trees looks seven blocks past the border.
+            assert!(parts.iter().all(|p| p.x.abs() <= 7 && p.z.abs() <= 7 && p.y >= 0));
+            // All logs touch each other, so no log is alone in the air.
+            let logs: HashSet<_> = parts.iter().filter(|p| p.is_log()).map(|p| (p.x, p.y, p.z)).collect();
+            let (mut found, mut next) = (HashSet::from([(0, 0, 0)]), vec![(0, 0, 0)]);
+            while let Some((x, y, z)) = next.pop() {
+                for near in [(x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)] { if logs.contains(&near) && found.insert(near) { next.push(near); } }
+            }
+            assert_eq!(found, logs, "{seedling:?} {random}");
+        }
+    }
+}
+
+#[test]
+fn each_dragon_type_has_a_home() {
+    let homes: HashSet<u8> = Biome::ALL.iter().flat_map(|b| AnimalKind::dragons(*b).iter().copied()).collect();
+    assert_eq!(homes.len(), AnimalKind::Dragon.breed_count() as usize);
+    assert!(AnimalKind::Dragon.breed_count() <= 16, "The look of an animal has four bits for the type.");
 }
 
 // MARK: Items

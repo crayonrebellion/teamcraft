@@ -451,7 +451,8 @@ impl GameHost {
         let Some(selected) = self.block(place) else { return };
         // The two halves of a door, or the two parts of a pusher, break together.
         let position = main_place(selected, place);
-        let old = self.block(position).unwrap_or(Block::AIR);
+        // A half without its other half breaks alone.
+        let (position, old) = match self.block(position) { Some(main) if main.kind().usual_kind() == selected.kind().usual_kind() || selected.kind() == BlockKind::PusherHead => (position, main), _ => (place, selected) };
         let is_survival = self.settings.mode == Mode::Survival;
         if !self.is_alive(number) || !self.can_reach(position, number) || !old.definition().is_breakable() || !self.can_build(position, number)
             || (is_survival && !self.can_dig(old.kind(), place, number)) {
@@ -465,8 +466,25 @@ impl GameHost {
         if matches!(old.kind(), BlockKind::Pusher | BlockKind::Puller) && old.state() & CircuitState::EXTENDED != 0 {
             self.set_block(Block::AIR, position + direction::ALL[(old.state() & 7) as usize % 6]);
         }
+        self.remove_other_half(old, position);
         self.collect(old, position, number);
         self.remove_loose(position);
+    }
+
+    /// Removes the second half of a bed, a door, or other furniture after the first half is gone. It also works for the opposite order.
+    pub(super) fn remove_other_half(&mut self, old: Block, position: BlockPosition) {
+        let Some((step, other)) = furniture::other_half(old) else { return };
+        let place = position + step;
+        if self.block(place).is_some_and(|b| b.kind() == old.kind() && furniture::is_first_half(b) == furniture::is_first_half(other)) {
+            self.set_block(Block::AIR, place);
+            self.remove_loose(place);
+        }
+    }
+
+    /// Changes a block and also its other half, such as the two halves of a bed.
+    pub(super) fn set_both_halves(&mut self, block: Block, position: BlockPosition) {
+        self.set_block(block, position);
+        if let Some((step, other)) = furniture::other_half(block) && self.kind(position + step) == Some(other.kind()) { self.set_block(other, position + step); }
     }
 
     /// Removes the blocks that lost the block that held them.
@@ -484,14 +502,13 @@ impl GameHost {
     fn place_block(&mut self, position: BlockPosition, block: Block, number: u16) {
         let Some(old) = self.block(position) else { return };
         let new = block.definition();
-        let (is_door, above) = (block.kind().is_door(), position + IVec3::Y);
+        let other = furniture::other_half(block).map(|(step, half)| (position + step, half));
         let mut is_free = placement::is_replaceable(old) && placement::is_correct(block);
         if block.kind().is_slab() && block.state() == 2 { is_free = old.kind() == block.kind() && old.state() < 2; }
-        if is_door { is_free = is_free && self.block(above).is_some_and(placement::is_replaceable); }
-        let upper = Block::with(block.kind(), block.state() | door_state::UPPER);
+        if let Some((place, _)) = other { is_free = is_free && furniture::is_first_half(block) && self.block(place).is_some_and(placement::is_replaceable) && self.can_build(place, number); }
         let is_blocked = self.players.values().any(|p| {
             let body = PlayerBody::new(p.pose.position);
-            body.overlaps_block(block, position) || (is_door && body.overlaps_block(upper, above))
+            body.overlaps_block(block, position) || other.is_some_and(|(place, half)| body.overlaps_block(half, place))
         });
         let has_ground = if new.shape == BlockShape::Plant { farming::can_stand(block.kind(), self.block(position - IVec3::Y).map_or(BlockKind::Air, |b| b.kind())) }
             else { placement::is_supported(block, position, &self.blocks) };
@@ -501,7 +518,7 @@ impl GameHost {
             return self.send(number, HostMessage::BlockChanged(position, old));
         }
         self.set_block(block, position);
-        if is_door { self.set_block(upper, above); }
+        if let Some((place, half)) = other { self.set_block(half, place); }
         if is_survival {
             self.player_mut(number).use_one();
             self.send_satchel(number);
@@ -662,7 +679,7 @@ impl GameHost {
 
 /// The place of the part that holds the item of a block with two parts.
 fn main_place(block: Block, position: BlockPosition) -> BlockPosition {
-    if block.kind().is_door() && block.state() & door_state::UPPER != 0 { return position - IVec3::Y; }
+    if !furniture::is_first_half(block) && let Some((step, _)) = furniture::other_half(block) { return position + step; }
     if block.kind() == BlockKind::PusherHead { return position - direction::ALL[(block.state() & 7) as usize % 6]; }
     position
 }

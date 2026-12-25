@@ -56,7 +56,7 @@ impl GameHost {
     pub(super) fn collect(&mut self, broken: Block, position: BlockPosition, number: u16) {
         let kind = broken.kind();
         self.player_mut(number).digging = None;
-        if kind == BlockKind::Chest { self.empty_chest(position, broken); }
+        if kind.is_storage() { self.empty_chest(position, broken); }
         if self.settings.mode != Mode::Survival { return; }
         let tool = self.players[&number].held_tool();
         let is_ore = glimmer::points(kind, 0) > 0;
@@ -77,7 +77,7 @@ impl GameHost {
 
     pub(super) fn make(&mut self, recipe: u16, number: u16) {
         let Some(recipe) = Recipe::all().get(recipe as usize) else { return };
-        if !self.is_alive(number) || !self.blocks.stations(self.players[&number].pose.position).contains(&recipe.station) { return; }
+        if !self.is_alive(number) || !recipe.fits(self.blocks.stations(self.players[&number].pose.position).into_iter()) { return; }
         if self.player_mut(number).satchel.make(recipe) { self.send_satchel(number); }
     }
 
@@ -123,7 +123,7 @@ impl GameHost {
 
     // MARK: Chests
 
-    fn is_chest_available(&self, position: BlockPosition, number: u16) -> bool { self.kind(position) == Some(BlockKind::Chest) && self.can_reach(position, number) }
+    fn is_chest_available(&self, position: BlockPosition, number: u16) -> bool { self.kind(position).is_some_and(|k| k.is_storage()) && self.can_reach(position, number) }
 
     /// Puts the chest in memory. Returns false when the save file has a problem. An empty chest must not replace the saved items.
     fn load_chest(&mut self, position: BlockPosition) -> bool {
@@ -147,6 +147,8 @@ impl GameHost {
     }
 
     pub(super) fn open_chest(&mut self, position: BlockPosition, number: u16) {
+        // The first half of a refrigerator or a wardrobe holds the items.
+        let position = self.block(position).map_or(position, |b| main_place(b, position));
         if !self.is_alive(number) || !self.is_chest_available(position, number) || !self.can_build(position, number) || !self.load_chest(position) { return; }
         self.player_mut(number).open_chest = Some(position);
         self.send(number, HostMessage::Chest(position, self.chests[&position].clone()));
@@ -305,12 +307,13 @@ impl GameHost {
     pub(super) fn wake_up(&mut self, number: u16) {
         if self.is_alive(number) { return; }
         // The player goes to the spawn point when somebody took the bedroll away.
-        let home = self.players[&number].home.filter(|h| self.kind(*h).is_none_or(|k| k == BlockKind::Bedroll));
+        let home = self.players[&number].home.filter(|h| self.kind(*h).is_none_or(|k| k.is_bed()));
         let place = home.unwrap_or(self.spawn);
+        let top = self.block(place).map_or(0.0, |b| b.top());
         let player = self.player_mut(number);
         player.home = home;
         player.vitals = Vitals::default();
-        player.pose = PlayerPose::at(place.floor_center() + v(0.0, 0.1, 0.0));
+        player.pose = PlayerPose::at(place.floor_center() + v(0.0, top + 0.1, 0.0));
         player.highest_point = player.pose.position.y;
         player.send(HostMessage::PlacePlayer(player.pose));
     }
@@ -319,9 +322,13 @@ impl GameHost {
         self.step_drops(time);
         for number in self.numbers() {
             if self.settings.mode == Mode::Survival && self.is_alive(number) {
+                let pose = self.players[&number].pose;
+                let is_in_bath = pose.is_sitting && self.kind(BlockPosition::at(pose.position)) == Some(BlockKind::Bathtub);
                 let is_underwater = self.is_water(self.players[&number].pose.position + v(0.0, PlayerBody::EYE_HEIGHT, 0.0));
                 let player = self.player_mut(number);
                 player.vitals.step(time as f32, player.pose.is_running, is_underwater, player.effects.contains_key(&Effect::Tide));
+                // A warm bath makes the player healthy.
+                if is_in_bath { player.vitals.heal(time as f32 * 0.6); }
                 player.step_effects(time as f32);
                 if !player.vitals.is_alive() { self.faint(number, "You had no more air."); }
             }

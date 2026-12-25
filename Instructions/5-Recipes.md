@@ -1,6 +1,6 @@
 # Recipes
 
-The command `scripts/make-recipes.sh` writes this page from the recipe list of the game.
+This page shows the recipes of version 0.8.
 
 Press E to open the satchel. The list on the right shows all recipes. Stand near the correct block to use its recipes.
 
@@ -16,6 +16,8 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Workbench | 6 Any Planks, 2 Stick |
 | 3 Blossomwood Planks | 1 Blossomwood Log |
 | 3 Giantwood Planks | 1 Giantwood Log |
+| 3 Palmwood Planks | 1 Palmwood Log |
+| 3 Sunwood Planks | 1 Sunwood Log |
 | Fruit Salad | 2 Strawberry, 2 Berries, 1 Apple |
 
 ## At a workbench
@@ -133,8 +135,32 @@ Press E to open the satchel. The list on the right shows all recipes. Stand near
 | Bookshelf | 4 Any Planks, 6 Fiber |
 | 2 Flower Pot | 2 Brick, 1 Any Flower |
 | Painting | 4 Stick, 1 Wool, 1 Any Flower |
+| Palmwood Chair | 3 Palmwood Planks, 2 Stick |
+| Palmwood Table | 4 Palmwood Planks, 2 Stick |
+| Sunwood Chair | 3 Sunwood Planks, 2 Stick |
+| Sunwood Table | 4 Sunwood Planks, 2 Stick |
+| Bed | 4 Any Planks, 5 Wool |
+| Stove | 4 Iron Bar, 2 Clay Brick, 2 Coal |
+| Cabinet | 5 Any Planks, 1 Stone |
+| Wall Cabinet | 4 Any Planks, 1 Copper Bar |
+| Sink | 3 Any Planks, 2 Brick, 1 Iron Bar |
+| Refrigerator | 5 Iron Bar, 4 Snow, 2 Spark Dust |
+| Television | 2 Glass, 1 Iron Bar, 4 Spark Dust |
+| Bathtub | 6 Brick, 2 Iron Bar |
+| Toilet | 5 Brick, 1 Any Planks |
+| Wardrobe | 8 Any Planks, 1 Copper Bar |
+| Nightstand | 4 Any Planks, 2 Stick |
+| Desk | 6 Any Planks, 2 Stick |
+| Mirror | 1 Glass, 1 Iron Bar, 4 Stick |
+| 2 Curtain | 2 Wool, 1 Stick |
+| Armchair | 2 Any Planks, 3 Wool |
+| Stool | 2 Any Planks, 1 Wool |
+| Piano | 8 Any Planks, 2 Iron Bar, 4 Cord |
+| Wall Shelf | 2 Any Planks, 3 Fiber, 2 Stick |
 
 ## At a kiln
+
+You can also cook the meals of this list at a **stove**.
 
 | You get | You need |
 |---|---|

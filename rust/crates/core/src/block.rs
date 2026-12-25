@@ -42,6 +42,12 @@ BlockKind: u16 {
     AmberTable, SilverTable, NeedleTable, BlossomTable, GiantTable,
     Sofa, Rug, FairyLights, Fireplace, ColdFireplace, FloorLamp, HangingLamp, Bookshelf, FlowerPot, Painting,
     CarrotCrop, PotatoCrop, TomatoCrop, CornCrop, StrawberryCrop, PumpkinCrop,
+    // The furniture of version 0.8.
+    Bed, Stove, HotStove, Cabinet, WallCabinet, Sink, Fridge, Television, LitTelevision, Bathtub, Toilet, Wardrobe, Nightstand, Desk,
+    Mirror, Curtain, Armchair, Stool, Piano, WallShelf,
+    // The new areas of version 0.8.
+    PalmLog, PalmLeaves, PalmPlanks, PalmSeedling, PalmChair, PalmTable, SunLog, SunLeaves, SunPlanks, SunSeedling, SunChair, SunTable,
+    GoldTurf, GoldGrass, VioletTurf, Lavender, CrystalRock, VioletCrystal, TealCrystal, CrystalSprout, BlueIce,
 }}
 
 use BlockKind as K;
@@ -50,7 +56,7 @@ use BlockShape as S;
 impl BlockKind {
     /// Soil with a cover of living plants.
     pub fn is_turf(self) -> bool {
-        matches!(self, K::Turf | K::SnowTurf | K::AmberTurf | K::SilverTurf | K::BlossomTurf | K::MossTurf | K::GlowTurf)
+        matches!(self, K::Turf | K::SnowTurf | K::AmberTurf | K::SilverTurf | K::BlossomTurf | K::MossTurf | K::GlowTurf | K::GoldTurf | K::VioletTurf)
     }
 
     /// The ground that a shovel changes into tilled soil.
@@ -250,6 +256,27 @@ fn define(kind: BlockKind) -> BlockDefinition {
             K::GiantPlanks => d("Giantwood Planks").hard(2.5).tool(ToolKind::Axe),
             K::GiantSeedling => d("Giantwood Seedling").plant(),
             K::Fern => d("Fern").plant(),
+            K::PalmLog => d("Palmwood Log").hard(3.0).tool(ToolKind::Axe),
+            K::PalmLeaves => d("Palmwood Leaves").opacity(1).hard(0.3).tool(ToolKind::Shears),
+            K::PalmPlanks => d("Palmwood Planks").hard(2.5).tool(ToolKind::Axe),
+            K::PalmSeedling => d("Palmwood Seedling").plant(),
+            K::PalmChair => d("Palmwood Chair").part().hard(1.0).tool(ToolKind::Axe),
+            K::PalmTable => d("Palmwood Table").part().hard(1.0).tool(ToolKind::Axe),
+            K::SunLog => d("Sunwood Log").hard(3.0).tool(ToolKind::Axe),
+            K::SunLeaves => d("Sunwood Leaves").opacity(1).hard(0.3).tool(ToolKind::Shears),
+            K::SunPlanks => d("Sunwood Planks").hard(2.5).tool(ToolKind::Axe),
+            K::SunSeedling => d("Sunwood Seedling").plant(),
+            K::SunChair => d("Sunwood Chair").part().hard(1.0).tool(ToolKind::Axe),
+            K::SunTable => d("Sunwood Table").part().hard(1.0).tool(ToolKind::Axe),
+            K::GoldTurf => d("Golden Turf").hard(0.9).tool(ToolKind::Shovel),
+            K::GoldGrass => d("Golden Grass").plant(),
+            K::VioletTurf => d("Violet Turf").hard(0.9).tool(ToolKind::Shovel),
+            K::Lavender => d("Lavender").plant(),
+            K::CrystalRock => d("Crystal Rock").hard(4.0).tool(ToolKind::Pick).tier(1),
+            K::VioletCrystal => d("Violet Crystal").light(9, 5, 13).hard(3.0).tool(ToolKind::Pick).tier(1),
+            K::TealCrystal => d("Teal Crystal").light(3, 11, 12).hard(3.0).tool(ToolKind::Pick).tier(1),
+            K::CrystalSprout => d("Crystal Sprout").shape(S::Plant).open().opacity(0).light(5, 4, 8).hard(0.1),
+            K::BlueIce => d("Blue Ice").hard(1.5).tool(ToolKind::Pick),
             K::GlowcapStem => d("Glowcap Stem").hard(1.0).tool(ToolKind::Axe),
             K::GlowcapTop => d("Glowcap").light(6, 11, 13).hard(0.8).tool(ToolKind::Axe),
             K::SmallGlowcap => d("Small Glowcap").shape(S::Plant).open().opacity(0).light(3, 7, 8).hard(0.1),
@@ -279,6 +306,26 @@ fn define(kind: BlockKind) -> BlockDefinition {
             K::CornCrop => d("Corn Plant").plant(),
             K::StrawberryCrop => d("Strawberry Plant").plant(),
             K::PumpkinCrop => d("Pumpkin Plant").plant(),
+            K::Bed => d("Bed").part().hard(1.0).tool(ToolKind::Axe),
+            K::Stove => d("Stove").part().hard(2.0).tool(ToolKind::Pick),
+            K::HotStove => d("Hot Stove").part().light(11, 7, 3).hard(2.0).tool(ToolKind::Pick),
+            K::Cabinet => d("Cabinet").part().hard(1.5).tool(ToolKind::Axe),
+            K::WallCabinet => d("Wall Cabinet").part().hard(1.5).tool(ToolKind::Axe),
+            K::Sink => d("Sink").part().hard(1.5).tool(ToolKind::Axe),
+            K::Fridge => d("Refrigerator").part().hard(2.0).tool(ToolKind::Pick),
+            K::Television => d("Television").part().hard(0.8),
+            K::LitTelevision => d("Lit Television").part().light(8, 10, 13).hard(0.8),
+            K::Bathtub => d("Bathtub").part().hard(2.0).tool(ToolKind::Pick),
+            K::Toilet => d("Toilet").part().hard(1.5).tool(ToolKind::Pick),
+            K::Wardrobe => d("Wardrobe").part().hard(1.5).tool(ToolKind::Axe),
+            K::Nightstand => d("Nightstand").part().hard(1.0).tool(ToolKind::Axe),
+            K::Desk => d("Desk").part().hard(1.0).tool(ToolKind::Axe),
+            K::Mirror => d("Mirror").part().open().hard(0.4),
+            K::Curtain => d("Curtain").part().open().hard(0.2),
+            K::Armchair => d("Armchair").part().hard(1.0).tool(ToolKind::Axe),
+            K::Stool => d("Stool").part().hard(0.8).tool(ToolKind::Axe),
+            K::Piano => d("Piano").part().hard(2.0).tool(ToolKind::Axe),
+            K::WallShelf => d("Wall Shelf").part().open().hard(0.4),
             _ => {
                 // A slab, a stair, or a slope has the properties of its material.
                 let (form, material) = kind.form().expect("The block has no definition.");

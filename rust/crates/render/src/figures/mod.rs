@@ -251,5 +251,6 @@ fn armor_tier(worn: &[Option<Item>], part: ArmorPart) -> Option<u8> { worn.get(p
 
 fn body_of(breed: u8) -> dragon::DragonBody {
     use dragon::DragonBody::*;
-    [Ember, Cinder, Rime, Gale, Bloom, Crag, Moss][breed as usize % 7]
+    const ALL: [dragon::DragonBody; 14] = [Ember, Cinder, Rime, Gale, Bloom, Crag, Moss, Tide, Sol, Prism, Glacier, Dusk, Glow, Dune];
+    ALL[breed as usize % ALL.len()]
 }

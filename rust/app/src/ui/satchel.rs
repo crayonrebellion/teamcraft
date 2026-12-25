@@ -37,8 +37,10 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
 fn goal(panels: &Panels, point: Pos2) -> Option<ItemPlace> { panels.places.iter().find(|(_, rect)| rect.expand(3.0).contains(point)).map(|(place, _)| *place) }
 
 fn items(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
-    if let Some((_, chest)) = session.client.chest.clone() {
-        strong(ui, "Chest", 18.0, MIST);
+    if let Some((place, chest)) = session.client.chest.clone() {
+        // The title is the name of the furniture that holds the items.
+        let name = session.client.at(place).filter(|b| b.kind().is_storage()).map_or("Chest", |b| b.definition().name.as_str());
+        strong(ui, name, 18.0, MIST);
         grid(ui, session, panels, pictures, &chest, 0..chest.slots().len(), ItemPlace::chest);
     }
     strong(ui, "Satchel", 18.0, MIST);
@@ -160,7 +162,7 @@ fn recipes(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &m
     egui::ScrollArea::vertical().auto_shrink(false).max_height(345.0).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 7.0;
         for recipe in Recipe::all() {
-            let has_station = session.stations.contains(&recipe.station);
+            let has_station = recipe.fits(session.stations.iter().copied());
             if !recipe.result.item.name().to_lowercase().contains(&search) { continue; }
             // The test of all recipes needs time, so the game does it only for the visible rows and for the filter.
             if panels.shows_only_possible && !(has_station && session.client.satchel.can_make(recipe)) { continue; }
@@ -189,7 +191,7 @@ fn row(ui: &mut Ui, session: &Session, panels: &mut Panels, pictures: &mut Pictu
         let amount = session.client.satchel.count_any(part);
         line(format!("{} {}/{}", part.name, amount.min(99), part.count), plain(12.0), 17.0, if amount >= part.count as usize { MIST.gamma_multiply(0.75) } else { MISSING });
     }
-    if !has_station && let Some(block) = recipe.station.block() { line(format!("Stand near a {}", block.definition().name), plain(12.0), 17.0, MISSING); }
+    if !has_station && let Some(block) = recipe.station.block() { line(format!("Stand near a {}{}", block.definition().name, if recipe.is_meal() { " or a Stove" } else { "" }), plain(12.0), 17.0, MISSING); }
     let place = Rect::from_min_max(egui::pos2(rect.max.x - 82.0, rect.center().y - 18.0), egui::pos2(rect.max.x - 10.0, rect.center().y + 18.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(place).id_salt(("make", recipe.id)), |ui| named_button_if(ui, is_ready, "Make", is_ready, &format!("Make {}", recipe.result.item.name()))).inner
 }

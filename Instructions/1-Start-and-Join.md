@@ -39,6 +39,8 @@ The game had the version numbers 1.3, 1.4, and 1.5 before. The present game has 
 
 - An older world still opens in version 0.6, and it has the new furniture, food plants, and dragons.
 - The houses and the fields of a village get the new furniture and plants. A part of a village that a player changed can stay as it was.
+- In version **0.8**, a world from version 0.6 or 0.7 gets the five newest areas, the new furniture, and the new dragons only in places that nobody visited before.
+- All computers in one game must have the same version.
 - A world from version 1.3 or older does not have the 13 areas. Make a **new world** to see them. The new parts of such an old world do not fit at the edges.
 
 ## Join a world

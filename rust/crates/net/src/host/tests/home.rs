@@ -64,3 +64,64 @@ fn other_players_see_who_sits() {
     assert!(game.c[LEO].players[&number].pose(1e6).is_sitting);
     assert_eq!(game.host.players[&number].pose.position, position);
 }
+
+#[test]
+fn bed_and_wardrobe_work_with_both_halves() {
+    let mut game = Game::field();
+    // The first half is near the player, and the head of the bed is one block farther.
+    let foot = game.block(2, 0, 0, Block::with(K::Bed, 1));
+    let head = game.block(3, 0, 0, Block::with(K::Bed, 1 | furniture::SECOND));
+    game.give(MIA, T::Stick, 1);
+    game.step(3);
+    game.c[MIA].use_block(head);
+    game.step(6);
+    assert_eq!((furniture::look(game.look(foot)), furniture::look(game.look(head))), (1, 1));
+    game.c[MIA].start_break(head);
+    game.step(120);
+    game.c[MIA].break_block(head);
+    game.step(6);
+    assert!(game.look(foot).is_air() && game.look(head).is_air());
+
+    let low = game.block(-2, 0, 0, Block::with(K::Wardrobe, 0));
+    let high = game.block(-2, 1, 0, Block::with(K::Wardrobe, furniture::SECOND));
+    game.c[MIA].open_chest(high);
+    game.step(6);
+    assert_eq!(game.c[MIA].chest.as_ref().unwrap().0, low, "The first half holds the items.");
+    game.c[MIA].move_item(ItemPlace::satchel(0), ItemPlace::chest(5), 1);
+    game.step(6);
+    assert_eq!(game.count(T::Stick), 0);
+    game.c[MIA].start_break(high);
+    game.step(120);
+    game.c[MIA].break_block(high);
+    game.step(6);
+    assert!(game.look(low).is_air() && game.look(high).is_air() && game.c[MIA].chest.is_none());
+    game.host.move_player(game.c[MIA].number, low.floor_center());
+    game.step(60);
+    assert_eq!((game.count(T::Stick), game.c[MIA].satchel.count(K::Wardrobe) as usize), (1, 1));
+}
+
+#[test]
+fn stove_television_sink_and_bath_change_after_a_click() {
+    let mut game = Game::field();
+    let places = [(K::Stove, 0, 2, K::HotStove, 0), (K::Television, 1, 2, K::LitTelevision, 0), (K::Sink, 2, 2, K::Sink, furniture::OPEN)].map(|(kind, x, z, new, state)| (game.block(x, 0, z, kind), kind, Block::with(new, state)));
+    for (place, kind, new) in places {
+        for goal in [new, kind.into()] {
+            game.c[MIA].use_block(place);
+            game.step(6);
+            assert_eq!(game.look(place), goal);
+        }
+    }
+    let (near, far) = (game.block(-2, 0, 0, K::Bathtub), game.block(-2, 0, -1, Block::with(K::Bathtub, furniture::SECOND)));
+    game.c[MIA].use_block(near);
+    game.step(6);
+    assert_eq!((game.state(near), game.state(far)), (furniture::FULL, furniture::FULL | furniture::SECOND));
+    let (seat, _) = furniture::seat(game.look(far), far).unwrap();
+    assert_eq!(BlockPosition::at(seat), near, "Both halves have the same seat.");
+    let piano = game.block(2, 0, -2, K::Piano);
+    for _ in 0..5 {
+        let old = furniture::note(game.look(piano));
+        game.c[MIA].use_block(piano);
+        game.step(6);
+        assert_ne!(furniture::note(game.look(piano)), old);
+    }
+}

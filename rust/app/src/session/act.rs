@@ -198,7 +198,7 @@ impl Session {
         use BlockKind as K;
         let (place, kind, item) = (hit.position, block.kind(), held.map(|s| s.item));
         if !is_sneaking {
-            if kind == K::Chest {
+            if kind.is_storage() {
                 self.client.open_chest(place);
                 self.open(Panel::Satchel);
                 return true;
@@ -219,7 +219,7 @@ impl Session {
             return true;
         }
         let is_switch = matches!(kind, K::DryWell | K::GlowWell | K::TideBell | K::AmberDoor | K::SilverDoor | K::NeedleDoor | K::SparkSwitch | K::Timer);
-        if kind == K::Bedroll || (is_switch && !is_sneaking) {
+        if kind.is_bed() || (is_switch && !is_sneaking) {
             self.use_block(place);
             return true;
         }
@@ -228,11 +228,15 @@ impl Session {
             self.use_block(place);
             return true;
         }
-        if kind.usual_kind() == K::Fireplace && !is_sneaking {
+        // The player empties a full bathtub with the Shift key. Without the key, the player sits in the water.
+        let is_full_bath = kind == K::Bathtub && furniture::seat(block, place).is_some();
+        if (is_full_bath && is_sneaking) || (!is_full_bath && !is_sneaking && (furniture::switch(block).is_some() || kind == K::Piano)) {
             self.use_block(place);
+            // A stove is hot when somebody makes a meal.
+            if kind == K::Stove && !self.client.is_creative { self.open(Panel::Satchel); }
             return true;
         }
-        if kind.is_seat() && !is_sneaking {
+        if (kind.is_seat() || is_full_bath) && !is_sneaking {
             self.buttons = [false; 3];
             self.sit(place, block);
             return true;
@@ -281,15 +285,18 @@ impl Session {
         self.body.place(position);
         self.body.is_flying = false;
         (self.previous_position, self.yaw, self.pitch, self.seat) = (position, angle, 0.0, Some(place));
-        self.play(Sound::Make, 0.25);
+        self.play(Sound::Cloth, 0.4);
     }
 
     /// The player stands up with each movement key, and when somebody removes the seat.
     pub(super) fn check_seat(&mut self) {
+        use BlockKind as K;
         let Some(place) = self.seat else { return };
-        let (input, is_there) = (self.input(), self.kind(place).is_some_and(|k| k.is_seat()));
+        let (input, is_there) = (self.input(), self.client.at(place).filter(|b| furniture::seat(*b, place).is_some()));
         let moves = input.forward != 0.0 || input.side != 0.0 || input.jump || input.sneak || self.body.is_flying;
-        if moves || self.client.horse().is_some() || !is_there || !self.is_near(place.center(), 1.0) { self.seat = None; }
+        if !moves && self.client.horse().is_none() && is_there.is_some() && self.is_near(place.center(), 2.0) { return; }
+        self.seat = None;
+        match is_there.map(|b| b.kind()) { Some(K::Toilet) => self.play(Sound::Flush, 0.7), Some(K::Bathtub) => self.play(Sound::Splash, 0.4), _ => {} }
     }
 
     pub(super) fn find_target(&self) -> Option<Target> {

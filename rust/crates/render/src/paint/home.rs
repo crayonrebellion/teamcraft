@@ -41,6 +41,8 @@ impl TexturePainter {
             self.glow(0, 0, 64, 64, 0.3);
         } else if let Some(picture) = index(id, TextureID::Painting0) {
             self.draw_painting(picture);
+        } else if let Some(channel) = index(id, TextureID::Screen0) {
+            self.draw_screen(channel);
         } else {
             match id {
                 TextureID::Flame => {
@@ -80,12 +82,115 @@ impl TexturePainter {
                     self.fill(0x6B9A56);
                     self.cells(50, &[0x82B069, 0x578246], 0.7, 0.0);
                 }
+                TextureID::Porcelain => {
+                    self.fill(0xF1F3F0);
+                    self.cells(26, &[0xFBFCFA, 0xE3E8E6], 0.6, 0.0);
+                }
+                TextureID::Steel => {
+                    self.fill(0xAEB9BF);
+                    for y in (0..64).step_by(8) { self.square(0.0, y as f32, 64.0, y as f32 + 4.0, 0xBCC6CB, 0.6); }
+                    self.cells(18, &[0xD3DBDE, 0x97A3AA], 0.5, 0.0);
+                }
+                TextureID::Enamel => {
+                    self.fill(0x7CC2AE);
+                    self.cells(30, &[0x8ED0BD, 0x6BB09C], 0.5, 0.0);
+                }
+                TextureID::Linen => {
+                    self.fill(0xF5EFE2);
+                    self.cells(40, &[0xFFFBF2, 0xE6DDCB], 0.5, 0.0);
+                }
+                TextureID::BathWater => {
+                    self.fill(0x6CC3DD);
+                    self.cells(46, &[0x8BD5E8, 0x57AFCD, 0xB4E8F2], 0.7, 0.0);
+                }
+                TextureID::Mirror => {
+                    // Light lines go across the glass from one corner to the other.
+                    self.fill(0xB9DCE4);
+                    for y in 0..16 { for x in 0..16 {
+                        let color = match (x + y) % 16 { 3 | 4 => 0xE9F8FA, 6 => 0xD5EEF2, 11 | 12 => 0xA5CDD8, _ => continue };
+                        self.square(x as f32 * 4.0, y as f32 * 4.0, x as f32 * 4.0 + 4.0, y as f32 * 4.0 + 4.0, color, 1.0);
+                    } }
+                }
+                TextureID::HotPlate => {
+                    self.fill(0xF06A34);
+                    self.cells(60, &[0xFFA04E, 0xD9482A], 0.8, 0.0);
+                    self.glow(0, 0, 64, 64, 0.6);
+                }
+                TextureID::Counter => {
+                    self.fill(0x6B7680);
+                    self.cells(80, &[0x7D8993, 0x5B6570, 0x95A1A9], 0.7, 0.0);
+                }
+                TextureID::PianoKeys => {
+                    self.fill(0xF6F2E6);
+                    for x in (0..64).step_by(8) { self.square(x as f32, 0.0, x as f32 + 1.0, 64.0, 0xB9B2A2, 1.0); }
+                    for x in [4, 12, 28, 36, 44, 60] { self.square(x as f32, 0.0, x as f32 + 4.0, 38.0, 0x2A2730, 1.0); }
+                }
+                TextureID::ScreenOff => {
+                    self.fill(0x20262E);
+                    for step in 0..4 { self.square(12.0 + step as f32 * 4.0, 12.0, 16.0 + step as f32 * 4.0, 28.0 - step as f32 * 4.0, 0x343E49, 1.0); }
+                }
                 _ => {
                     return false;
                 }
             }
         }
         true
+    }
+    /// The visible part of a screen goes from 4 to 60 across, and from 8 to 48 down.
+    fn draw_screen(&self, channel: i32) {
+        let boxes = |list: &[(i32, i32, i32, i32, u32)]| for (x0, y0, x1, y1, color) in list.iter().copied() { self.square(x0 as f32, y0 as f32, x1 as f32, y1 as f32, color, 1.0); };
+        match channel {
+            0 => {
+                // Fish between water plants
+                self.fill(0x2B7FB0);
+                boxes(&[(0, 8, 64, 16, 0x4FA6CF), (0, 44, 64, 64, 0xD9C48A), (8, 28, 12, 44, 0x4FAF6A), (12, 32, 16, 44, 0x3F9458), (52, 24, 56, 44, 0x4FAF6A), (20, 20, 32, 28, 0xF7913C),
+                        (32, 20, 36, 28, 0xFFD9A0), (16, 16, 20, 32, 0xE26A2A), (32, 20, 34, 22, 0x20262C), (40, 32, 48, 36, 0xF6DC5A), (48, 28, 52, 40, 0xE2BC3A), (36, 12, 40, 16, 0xBEE6F4), (44, 16, 46, 20, 0xBEE6F4)]);
+            }
+            1 => {
+                // A ball game
+                self.fill(0x5FAE4C);
+                for x in (0..64).step_by(16) { self.square(x as f32, 8.0, x as f32 + 8.0, 48.0, 0x6FBE5A, 1.0); }
+                boxes(&[(30, 8, 34, 48, 0xF2F7EC), (4, 20, 8, 36, 0xFFFFFF), (56, 20, 60, 36, 0xFFFFFF), (36, 28, 40, 32, 0xFFFFFF), (20, 20, 24, 32, 0xD9483C), (20, 16, 24, 20, 0xE8B088), (44, 24, 48, 36, 0x3F6FD0), (44, 20, 48, 24, 0x8A5A3C)]);
+            }
+            2 => {
+                // The weather
+                self.fill(0x7FC4EC);
+                boxes(&[(8, 12, 24, 28, 0xFFD75A), (12, 8, 20, 32, 0xFFD75A), (4, 16, 28, 24, 0xFFD75A), (12, 16, 20, 24, 0xFFF0A8), (32, 20, 56, 32, 0xFFFFFF), (36, 16, 48, 20, 0xFFFFFF),
+                        (36, 36, 38, 42, 0x3F7FD0), (44, 38, 46, 44, 0x3F7FD0), (52, 36, 54, 42, 0x3F7FD0), (0, 44, 64, 64, 0x5D9A4A)]);
+            }
+            3 => {
+                // A rocket between the stars
+                self.fill(0x1B1D40);
+                boxes(&[(28, 16, 36, 36, 0xF0F2F6), (30, 12, 34, 16, 0xE0524A), (24, 28, 28, 40, 0xE0524A), (36, 28, 40, 40, 0xE0524A), (30, 20, 34, 24, 0x62C4E8), (28, 36, 36, 42, 0xFFB03C), (30, 42, 34, 48, 0xFFE27A),
+                        (8, 12, 12, 16, 0xFFFFFF), (16, 28, 18, 30, 0xC9D4F5), (48, 16, 50, 18, 0xFFFFFF), (52, 36, 56, 40, 0xC9D4F5), (10, 38, 12, 40, 0xFFFFFF), (44, 8, 56, 12, 0xE8C46A), (46, 12, 54, 14, 0xD0A84C)]);
+            }
+            4 => {
+                // A cake
+                self.fill(0xF6C9D2);
+                boxes(&[(0, 40, 64, 64, 0xB5744A), (16, 28, 48, 40, 0xFFF3DC), (16, 32, 48, 36, 0xE8587A), (20, 24, 44, 28, 0xF28CA8), (24, 16, 26, 24, 0x5AA6F7), (32, 16, 34, 24, 0xF9DC4A), (40, 16, 42, 24, 0x6BD86A),
+                        (24, 12, 26, 16, 0xFF9A3C), (32, 12, 34, 16, 0xFF9A3C), (40, 12, 42, 16, 0xFF9A3C)]);
+            }
+            5 => {
+                // A sail boat race
+                self.fill(0xA8DDF2);
+                boxes(&[(0, 32, 64, 64, 0x2F86B8), (12, 28, 28, 34, 0xB5483F), (18, 12, 20, 28, 0x6B4B43), (20, 14, 24, 28, 0xFFFFFF), (24, 20, 28, 28, 0xFFFFFF), (38, 34, 54, 40, 0x3E8A5A), (44, 16, 46, 34, 0x6B4B43),
+                        (46, 18, 50, 34, 0xF9DC4A), (50, 24, 54, 34, 0xF9DC4A), (8, 40, 20, 42, 0x7CC0DE), (30, 44, 44, 46, 0x7CC0DE)]);
+            }
+            6 => {
+                // A butterfly above the flowers
+                self.fill(0xCDEBC0);
+                boxes(&[(0, 40, 64, 64, 0x6FA552), (28, 16, 32, 32, 0x4A3528), (16, 12, 28, 22, 0x8663C4), (32, 12, 44, 22, 0x8663C4), (20, 22, 28, 30, 0xF28CB1), (32, 22, 40, 30, 0xF28CB1), (20, 14, 24, 18, 0xF9DC4A), (36, 14, 40, 18, 0xF9DC4A),
+                        (8, 32, 16, 40, 0xE2527E), (10, 34, 14, 38, 0xFFE08A), (50, 32, 58, 40, 0xF7913C), (52, 34, 56, 38, 0xFFE08A)]);
+            }
+            _ => {
+                // A music program
+                self.fill(0x2A1F45);
+                for (i, (high, color)) in [(16, 0xF25A4E), (28, 0xF79A3C), (12, 0xF9DC4A), (32, 0x6BD86A), (24, 0x5AA6F7), (36, 0xB07CF5), (20, 0xF77CB8)].into_iter().enumerate() {
+                    self.square(4.0 + i as f32 * 8.0, 48.0 - high as f32, 8.0 + i as f32 * 8.0 + 2.0, 48.0, color, 1.0);
+                }
+            }
+        }
+        self.glow(0, 0, 64, 64, 0.35);
     }
     /// The visible part of a painting goes from 8 to 56 across, and from 12 to 52 down.
     pub fn draw_painting(&self, number: i32) {

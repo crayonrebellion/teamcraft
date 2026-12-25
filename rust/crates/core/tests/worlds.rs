@@ -149,16 +149,16 @@ fn houses_have_a_door_a_full_chest_and_a_roof() {
     }
 }
 
-/// The Swift version of the game printed these numbers. All computers must make the same worlds.
+/// Version 0.8 of the game printed these numbers. All computers must make the same worlds.
 #[test]
-fn worlds_are_the_same_as_in_the_swift_version() {
+fn worlds_are_the_same_on_all_computers() {
     let hash = |generator: &TerrainGenerator, x, z| {
         let column = generator.make_column(ColumnPosition::new(x, z));
         let mut h = 0xcbf29ce484222325u64;
         for y in 0..256 { for i in 0..1024 { h = (h ^ column.get(i & 31, y, i >> 5).0 as u64).wrapping_mul(0x100000001b3); } }
         format!("{h:x}")
     };
-    for line in include_str!("swift-columns.txt").lines() {
+    for line in include_str!("columns.txt").lines() {
         let part: Vec<&str> = line.split(' ').collect();
         let generator = TerrainGenerator::new(part[1].parse().unwrap());
         assert_eq!(hash(&generator, part[2].parse().unwrap(), part[3].parse().unwrap()), part[4], "{line}");

@@ -7,7 +7,7 @@ impl TreePart {
     pub fn is_log(&self) -> bool { self.kind.definition().tool == ToolKind::Axe && self.kind != K::BeeHive && self.kind != K::GlowcapTop }
 }
 
-const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+pub(crate) const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 struct Parts(Vec<TreePart>);
 
@@ -84,6 +84,35 @@ pub fn tree_parts(seedling: BlockKind, random: u32) -> Vec<TreePart> {
                 if random >> (bit + 6) & 1 == 1 { parts.add(x, 1, z, K::GiantLog); }
             }
             for level in 0..height { for z in 0..=1 { for x in 0..=1 { parts.add(x, level, z, K::GiantLog); } } }
+        }
+        K::PalmSeedling => {
+            // The trunk bends to one side. Long leaves hang down around its top.
+            let (height, side) = (7 + extra, SIDES[(random >> 12 & 3) as usize]);
+            let bend = |level: i32| if level < height / 3 { 0 } else if level < height * 3 / 4 { 1 } else { 2 };
+            let (x, z) = (side.0 * 2, side.1 * 2);
+            for (dx, dz) in SIDES { for (step, fall) in [(1, 0), (2, 0), (3, -1), (4, -2)] { parts.add(x + dx * step, height + fall, z + dz * step, K::PalmLeaves); } }
+            for (dx, dz) in corners { for (step, fall) in [(1, 0), (2, 0), (3, -1)] { parts.add(x + dx * step, height + fall, z + dz * step, K::PalmLeaves); } }
+            parts.add(x, height, z, K::PalmLeaves);
+            parts.add(x, height + 1, z, K::PalmLeaves);
+            for level in 0..height {
+                parts.add(side.0 * bend(level), level, side.1 * bend(level), K::PalmLog);
+                // Two logs at one level connect the parts of the trunk.
+                if bend(level + 1) != bend(level) && level + 1 < height { parts.add(side.0 * bend(level + 1), level, side.1 * bend(level + 1), K::PalmLog); }
+            }
+        }
+        K::SunSeedling => {
+            // Two flat and wide roofs of leaves are at different heights.
+            let (height, side) = (5 + extra, SIDES[(random >> 12 & 3) as usize]);
+            for (cx, cz, cy, wide) in [(side.0 * 2, side.1 * 2, height, 4), (-side.0 * 3, -side.1 * 3, height - 2, 2)] {
+                for y in 0..=1 {
+                    let radius: i32 = wide - y * 2;
+                    for z in -radius..=radius { for x in -radius..=radius { if x.abs() + z.abs() < radius * 2 - radius / 3 { parts.add(cx + x, cy + y, cz + z, K::SunLeaves); } } }
+                }
+            }
+            parts.hive(height - 4, random);
+            for level in 0..height - 1 { parts.add(0, level, 0, K::SunLog); }
+            for (step, level) in [(1, height - 2), (1, height - 1), (2, height - 1)] { parts.add(side.0 * step, level, side.1 * step, K::SunLog); }
+            for (step, level) in [(1, height - 4), (2, height - 4), (2, height - 3), (3, height - 3)] { parts.add(-side.0 * step, level, -side.1 * step, K::SunLog); }
         }
         K::SmallGlowcap => {
             // A large mushroom with a square cap. The edge of the cap is one block lower.

@@ -21,6 +21,29 @@ impl Area {
         self.columns[i as usize].set(p.local_x(), p.y, p.local_z(), block);
     }
 
+    /// Puts the furniture of version 0.8 in front of the camera: a kitchen, a living room, a bathroom, and a bedroom.
+    fn add_rooms(&mut self) {
+        let b = |kind: K, state: u8| Block::with(kind, state);
+        for z in -9..=3 { for x in -8..=8 { for y in 0..=7 { self.put(x, y, z, Block::AIR); } self.put(x, -1, z, b(if x > 2 { K::PaleRock } else { K::SilverPlanks }, 0)); } }
+        for x in -8..=8 { for y in 0..=3 { self.put(x, y, -7, b(if x > 2 { K::PaleRock } else { K::BlossomPlanks }, 0)); } }
+        let pair = |area: &mut Area, x: i32, y: i32, z: i32, block: Block| {
+            let (step, other) = furniture::other_half(block).unwrap();
+            area.put(x, y, z, block);
+            area.put(x + step.x, y + step.y, z + step.z, other);
+        };
+        for (x, y, z, kind, state) in [
+            (-7, 0, -6, K::Cabinet, 0), (-6, 0, -6, K::Stove, 0), (-5, 0, -6, K::Sink, 4), (-4, 0, -6, K::Cabinet, 0), (-7, 2, -6, K::WallCabinet, 0), (-5, 2, -6, K::WallCabinet, 0), (-4, 2, -6, K::WallCabinet, 0), (-4, 1, -6, K::FlowerPot, 2),
+            (-6, 0, -3, K::HotStove, 0), (-1, 0, -6, K::Desk, 0), (-1, 1, -6, K::LitTelevision, 0), (0, 0, -6, K::Nightstand, 0), (0, 1, -6, K::Television, 0), (1, 0, -6, K::Piano, 0), (-1, 2, -6, K::WallShelf, 4), (1, 2, -6, K::Curtain, 8), (2, 2, -6, K::Curtain, 12),
+            (-2, 0, -3, K::Armchair, 2 | 5 << 2), (0, 0, -3, K::Stool, 1 << 2), (3, 0, -6, K::Toilet, 0), (4, 1, -6, K::Mirror, 0), (1, 1, -3, K::LitTelevision, 3 << 2), (1, 0, -3, K::AmberTable, 0),
+        ] { self.put(x, y, z, b(kind, state)); }
+        pair(self, -3, 0, -6, b(K::Fridge, 0));
+        pair(self, 2, 0, -6, b(K::Wardrobe, 0));
+        pair(self, 5, 0, -5, b(K::Bathtub, 8));
+        pair(self, 7, 0, -5, b(K::Bathtub, 0));
+        pair(self, 3, 0, -3, b(K::Bed, 1 << 3));
+        pair(self, 5, 0, -1, b(K::Bed, 1 | 6 << 3));
+    }
+
     /// Puts a room with all furniture, or a field with all food plants, in front of the camera.
     fn add_home(&mut self, is_field: bool) {
         let b = |kind: K, state: u8| Block::with(kind, state);
@@ -71,7 +94,7 @@ fn main() {
     let start = Instant::now();
     let columns = (0..side * side).into_par_iter().map(|i| terrain.make_column(ColumnPosition::new(first.x + i % side, first.z + i / side))).collect();
     let mut area = Area { columns, first, side, origin: BlockPosition::new(x as i32, ground.height, z as i32) };
-    if let Some(home) = option("home") { area.add_home(home == "field"); }
+    if let Some(home) = option("home") { if home == "rooms" { area.add_rooms(); } else { area.add_home(home == "field"); } }
     let terrain_time = start.elapsed();
     let start = Instant::now();
     let meshes: Vec<_> = (0..side * side).into_par_iter().filter(|i| i % side > 0 && i % side < side - 1 && i / side > 0 && i / side < side - 1).map(|i| {
@@ -104,6 +127,13 @@ fn main() {
             let (far, across) = if i < 3 { (5.5, (i as f64 - 1.0) * 3.2) } else { (9.0, (i as f64 - 4.5) * 3.4) };
             show(AnimalKind::Dragon, AnimalLook { is_tame: i == 1 || i == 4, is_sitting: i == 3, is_flying: i == 5, breed: i, owner_color: 1, ..look }, if i == 4 { 3 } else { 0 }, place(far, across, if i == 5 { 1.5 } else { 0.0 }), 0.8, 0.0);
         },
+        // The types of version 0.8
+        Some("dragons2") => for i in 0..7 {
+            let (far, across) = if i < 3 { (6.5, (i as f64 - 1.0) * 5.4) } else { (13.0, (i as f64 - 4.5) * 5.6) };
+            show(AnimalKind::Dragon, AnimalLook { is_tame: i == 1, breed: 7 + i, owner_color: 1, ..look }, 0, place(far, across, 0.0), 0.8, 0.0);
+        },
+        // One dragon near the camera: --breed 9
+        Some("dragon") => show(AnimalKind::Dragon, AnimalLook { breed: number("breed", 7.0) as u8, is_flying: option("fly").is_some(), ..look }, 0, place(number("far", 7.0), 0.0, 0.0), number("turn", 0.8) as f32, 0.0),
         Some("animals") => {
             use AnimalKind as A;
             for (i, (kind, far, across)) in [(A::Cow, 7.0, -4.0), (A::Horse, 7.0, -1.4), (A::Horse, 7.0, 1.6), (A::Cow, 7.0, 4.2), (A::Sheep, 4.4, -2.4), (A::Pig, 4.2, 0.1), (A::Bird, 3.0, 0.9), (A::Wolf, 4.2, 2.4), (A::Cat, 2.6, -0.8), (A::Woolback, 4.4, -1.0), (A::Villager, 5.0, 3.6)].into_iter().enumerate() {

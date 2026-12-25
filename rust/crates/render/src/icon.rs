@@ -102,8 +102,17 @@ fn draw_parts(kind: BlockKind, canvas: &mut Canvas) {
     boxes.extend(block.boxes().iter().copied());
     if kind == K::Sofa { boxes.extend([furniture::sofa_arm(-1), furniture::sofa_arm(1)]); }
     if block.is_wire() { boxes.extend((0..4).map(|d| BlockBox::new(7, 0, 0, 9, 1, 6, BoxPart::Dark).turned(d))); }
-    let unit = |v: u8| v as f32 / 16.0;
-    if matches!(kind, K::Painting | K::FairyLights) {
+    // The picture of a block with two halves shows both halves, so all parts are smaller.
+    let mut size = 16.0;
+    if let Some((step, other)) = furniture::other_half(block).filter(|_| kind.is_furniture()) {
+        size = 32.0;
+        let moved = |b: &BlockBox, x: u8, y: u8, z: u8| BlockBox { low: [b.low[0] + x, b.low[1] + y, b.low[2] + z], high: [b.high[0] + x, b.high[1] + y, b.high[2] + z], part: b.part };
+        // The second half of a bed is behind the first half, and the second half of a refrigerator is above it.
+        let (first, second) = if step.y == 0 { ([8, 4, 16], [8, 4, 0]) } else { ([8, 0, 8], [8, 16, 8]) };
+        boxes = boxes.iter().map(|b| moved(b, first[0], first[1], first[2])).chain(other.boxes().iter().map(|b| moved(b, second[0], second[1], second[2]))).collect();
+    }
+    let unit = |v: u8| v as f32 / size;
+    if matches!(kind, K::Painting | K::FairyLights | K::Mirror | K::Curtain) {
         // A flat object on a wall shows its front.
         boxes.sort_by_key(|b| b.high[2]);
         for b in boxes {

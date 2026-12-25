@@ -11,7 +11,9 @@ This folder contains the version of the game for Windows, Linux, and macOS.
 | `app` | The window, the controls, the menus, and the panels |
 | `packages` | Scripts that make the apps for each system |
 
-The saved worlds and the network messages are the same as in the Swift version. If you change one of them, change the two versions, and increase `VERSION` in `crates/net/src/messages.rs`.
+Until version 0.7, the saved worlds and the network messages were the same as in the Swift version. Version 0.8 opens the older worlds, but the Swift version cannot open a world that version 0.8 changed. When you change the messages or the blocks, increase `VERSION` in `crates/net/src/messages.rs`.
+
+The command `cargo run --release -p glimmer-audio --example sounds -- <folder>` writes all sounds to files, so you can listen to them.
 
 The page [10. The version for Windows, Linux, and macOS](../Instructions/10-Windows-and-Linux.md) shows how to build and to share the game.
 

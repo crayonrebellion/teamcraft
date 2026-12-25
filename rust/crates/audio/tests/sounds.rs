@@ -5,10 +5,20 @@ fn level(samples: &[f32]) -> f32 { (samples.iter().map(|s| s * s).sum::<f32>() /
 #[test]
 fn all_sounds_are_loud_enough_and_stop() {
     for sound in Sound::ALL {
-        let samples = sound.render();
-        assert!(samples.iter().all(|s| s.is_finite()), "{sound:?}");
-        assert!(samples.iter().any(|s| s.abs() > 0.03), "{sound:?} is silent.");
-        assert!(samples.last().unwrap().abs() < 0.02, "{sound:?} stops with a click.");
+        for version in 0..sound.versions() {
+            let samples = sound.render(version);
+            assert!(samples.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{sound:?}");
+            assert!(samples.iter().any(|s| s.abs() > 0.1), "{sound:?} is silent.");
+            assert!(samples.last().unwrap().abs() < 0.001, "{sound:?} stops with a click.");
+        }
+    }
+}
+
+#[test]
+fn versions_of_a_sound_are_different_and_repeatable() {
+    for sound in [Sound::StepSoft, Sound::DigWood, Sound::Bark, Sound::Chirp, Sound::BreakGlass] {
+        assert_ne!(sound.render(0), sound.render(1), "{sound:?}");
+        assert_eq!(sound.render(1), sound.render(1), "{sound:?}");
     }
 }
 

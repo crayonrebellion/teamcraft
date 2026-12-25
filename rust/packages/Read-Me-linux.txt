@@ -1,6 +1,6 @@
 Glimmerdeep for Linux (64-bit Intel or AMD)
 
-1. Extract the files: tar -xzf Glimmerdeep-0.7-Linux.tar.gz
+1. Extract the files: tar -xzf Glimmerdeep-0.8-Linux.tar.gz
 2. Start the program "glimmerdeep" in the new folder.
 3. If a firewall runs on this computer, permit incoming connections from your home network.
 

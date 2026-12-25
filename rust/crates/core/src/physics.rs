@@ -23,6 +23,7 @@ pub trait BlockSource {
                         Some(K::Workbench) => Station::Workbench,
                         Some(K::Kiln) => Station::Kiln,
                         Some(K::Kettle) => Station::Kettle,
+                        Some(K::Stove | K::HotStove) => Station::Stove,
                         _ => continue,
                     };
                     if !found.contains(&station) { found.push(station); }

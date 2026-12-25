@@ -37,7 +37,7 @@ impl ColumnView {
                 while top < world_size::HEIGHT as i32 && column.get(x, top, z).definition().shape == BlockShape::Fluid { top += 1; }
                 tops[i] = top;
                 let kind = if floor > 0 { column.get(x, floor - 1, z).kind() } else { BlockKind::Rootstone };
-                let is_cold = matches!(kind, BlockKind::Snow | BlockKind::SnowTurf | BlockKind::Ice);
+                let is_cold = matches!(kind, BlockKind::Snow | BlockKind::SnowTurf | BlockKind::Ice | BlockKind::BlueIce);
                 heights[i] = if is_cold { -top } else { top } as i16;
                 let mut color = TOPS[kind as usize];
                 if top > floor {

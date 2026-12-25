@@ -29,7 +29,7 @@ A tame animal has a band in your color, and it follows you. No player can hurt i
 | Right-click two tame animals with the food to breed | They have a young animal |
 
 - Only the owner can give these commands.
-- A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 7.
+- A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 14.
 - A young animal has its own coat. The coat is a mix of the coats of its two parents.
 - Each pet has its own place near you. When you stop, your pets stand apart from each other.
 - Your pets walk next to you or behind you. They do not walk in front of you.
@@ -137,7 +137,7 @@ Dragons are rare. Each type lives in its own area, and the area decides the brea
 - A tame dragon follows you and fights for you.
 - When you fall from a high place, your dragon flies to you and catches you.
 
-There are seven types of dragons. Each type has its own body and its own size.
+There are fourteen types of dragons. Each type has its own body and its own size.
 
 | Type | Area | What it looks like | Size |
 |---|---|---|---|
@@ -148,6 +148,13 @@ There are seven types of dragons. Each type has its own body and its own size.
 | Bloom | Blossom Valley | Small and green, with petals and flowers | 0.7 |
 | Crag | Red Canyon | A rock giant with horns and a heavy tail | 1.35 |
 | Moss | Giant Woods | Green, with branches on its head, mushrooms, and two tails | 1.2 |
+| Tide | Palm Coast | Teal, with fins, a sail on its back, and the tail of a whale | 0.95 |
+| Sol | Golden Plain | Gold, with the rays of the sun around its neck | 1.1 |
+| Prism | Crystal Field | Pale violet, with crystals that give light | 0.9 |
+| Glacier | Ice Spires | The largest dragon, with plates of ice and an ice hammer on its tail | 1.45 |
+| Dusk | Lavender Hills | Dark violet, with small stars and horns like the moon | 1.3 |
+| Glow | Glowcap Hollow | Small and dark blue, with a lamp in front of its head and one on its tail | 0.75 |
+| Dune | Dunes | The color of sand, with **two heads** and a rattle on its tail | 1.25 |
 
 A young dragon has the body of one parent and a mix of the colors of both parents. A click with a stick changes the type of your dragon, so its body and its size also change.
 
@@ -201,7 +208,7 @@ You can also hunt wild animals for meat. See [Hunt](3-Survival.md#hunt).
 
 ## Where the animals live
 
-The world has 13 areas. Each area has its own ground, plants, and animals.
+The world has 18 areas. Each area has its own ground, plants, and animals.
 
 | Area | What it looks like | Animals | Wolves | Dragon |
 |---|---|---|---|---|
@@ -215,8 +222,13 @@ The world has 13 areas. Each area has its own ground, plants, and animals.
 | Red Canyon | Steps of red and orange rock | Horses, shell tortoises | Yes | Stone |
 | Giant Woods | Very high trees and ferns | Pigs, cows | Yes | Forest |
 | Ember Land | Black rock with bright cracks | Shell tortoises, pigs | No | Fire |
-| Glowcap Hollow | Violet ground and large teal glowcaps | Puddle hens, shell tortoises, pigs, woolbacks | No | None |
-| Dunes | Yellow sand | Shell tortoises, horses | No | None |
+| Glowcap Hollow | Violet ground and large teal glowcaps | Puddle hens, shell tortoises, pigs, woolbacks | No | Forest |
+| Dunes | Yellow sand | Shell tortoises, horses | No | Stone |
+| Palm Coast | Bright sand and palm trees | Shell tortoises, puddle hens, pigs | No | Healing |
+| Golden Plain | High golden grass and wide trees with flat tops | Horses, cows, sheep | Yes | Fire |
+| Crystal Field | Pale rock with high violet and teal crystals | Woolbacks, shell tortoises | No | Storm |
+| Ice Spires | Snow with high points of blue ice | Woolbacks | Yes | Frost |
+| Lavender Hills | Hills full of violet flowers | Sheep, horses, cows, puddle hens | Yes | Storm |
 | Marsh | Dark peat and reeds | Puddle hens, pigs, shell tortoises | No | None |
 
 - Birds live in all areas.

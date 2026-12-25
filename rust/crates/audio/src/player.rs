@@ -14,9 +14,9 @@ type Samples = Arc<Vec<f32>>;
 const VOICE_COUNT: usize = 24;
 
 /// The orders from the game to the thread that makes the sound.
-enum Order { Play(Samples, f32, f32), Rain(Samples), RainVolume(f32), Music(Option<Samples>), MusicVolume(f32) }
+enum Order { Play(Samples, f32, f32, f32), Rain(Samples), RainVolume(f32), Music(Option<Samples>), MusicVolume(f32) }
 
-struct Voice { samples: Samples, place: f64, left: f32, right: f32 }
+struct Voice { samples: Samples, place: f64, left: f32, right: f32, pitch: f64 }
 
 /// Adds all the voices. The sound system calls it from its own thread.
 struct Mixer {
@@ -49,12 +49,12 @@ impl Mixer {
     }
 
     fn read_orders(&mut self) {
-        let voice = |samples: Samples| Voice { samples, place: 0.0, left: 1.0, right: 1.0 };
+        let voice = |samples: Samples| Voice { samples, place: 0.0, left: 1.0, right: 1.0, pitch: 1.0 };
         while let Ok(order) = self.orders.try_recv() {
             match order {
-                Order::Play(samples, left, right) => {
+                Order::Play(samples, left, right, pitch) => {
                     if self.voices.len() >= VOICE_COUNT { self.voices.remove(0); }
-                    self.voices.push(Voice { samples, place: 0.0, left, right });
+                    self.voices.push(Voice { samples, place: 0.0, left, right, pitch: pitch as f64 });
                 }
                 Order::Rain(samples) => self.rain = Some(voice(samples)),
                 Order::RainVolume(volume) => self.rain_volume.1 = volume,
@@ -68,7 +68,7 @@ impl Mixer {
     fn next(&mut self) -> (f32, f32) {
         let (mut left, mut right, step) = (0.0, 0.0, self.step);
         self.voices.retain_mut(|voice| {
-            let Some(value) = read(voice, step, false) else { return false };
+            let Some(value) = read(voice, step * voice.pitch, false) else { return false };
             left += value * voice.left;
             right += value * voice.right;
             true
@@ -99,10 +99,12 @@ pub struct AudioPlayer {
     /// The sound system sets this value when the output device disappears.
     is_lost: Arc<AtomicBool>,
     next_start: f64,
-    sounds: HashMap<Sound, Samples>,
+    /// Each sound has some different versions.
+    sounds: HashMap<Sound, Vec<Samples>>,
     rain: Option<Samples>,
-    made: Receiver<(HashMap<Sound, Samples>, Samples)>,
-    last_play: HashMap<Sound, f64>,
+    made: Receiver<(HashMap<Sound, Vec<Samples>>, Samples)>,
+    /// The time and the version of the last start of each sound.
+    last_play: HashMap<Sound, (f64, usize)>,
     tune: Option<Tune>,
     tune_number: u64,
     next_tune: f64,
@@ -117,6 +119,15 @@ fn open<T: SizedSample + FromSample<f32>>(device: &cpal::Device, config: StreamC
         // A short delay in the output is not a problem. Each other error stops the stream.
         if !matches!(error.kind(), cpal::ErrorKind::Xrun) { is_lost.store(true, Ordering::Release); }
     }, None)
+}
+
+/// Makes all versions of all sounds. Four threads divide the work.
+fn make_sounds() -> HashMap<Sound, Vec<Samples>> {
+    let make = |first: usize| Sound::ALL.iter().skip(first).step_by(4).map(|s| (*s, (0..s.versions()).map(|v| Arc::new(s.render(v))).collect())).collect::<Vec<_>>();
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..4).map(|first| scope.spawn(move || make(first))).collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap_or_default()).collect()
+    })
 }
 
 fn start(is_lost: &Arc<AtomicBool>) -> Result<(Stream, Sender<Order>), String> {
@@ -142,8 +153,7 @@ impl AudioPlayer {
     pub fn new(sound_volume: f32, music_volume: f32) -> Self {
         let (sender, made) = channel();
         std::thread::spawn(move || {
-            let sounds = Sound::ALL.iter().map(|s| (*s, Arc::new(s.render()))).collect();
-            let _ = sender.send((sounds, Arc::new(rain())));
+            let _ = sender.send((make_sounds(), Arc::new(rain())));
         });
         Self {
             output: None, is_lost: Arc::default(), next_start: 0.0, sounds: HashMap::new(), rain: None, made, last_play: HashMap::new(),
@@ -168,14 +178,20 @@ impl AudioPlayer {
     }
 
     /// Plays a sound. The offset is the position relative to the listener, and right is the direction to the right.
-    pub fn play(&mut self, sound: Sound, volume: f32, offset: DVec3, right: DVec3, now: f64) {
-        if self.sound_volume <= 0.0 || self.output.is_none() || self.last_play.get(&sound).is_some_and(|t| now - t < 0.035) { return; }
-        let Some(samples) = self.sounds.get(&sound) else { return };
+    /// The pitch 1 is the usual pitch. The sounds of the world get a small random change.
+    pub fn play(&mut self, sound: Sound, volume: f32, pitch: f32, offset: DVec3, right: DVec3, now: f64) {
+        if self.sound_volume <= 0.0 || self.output.is_none() || self.last_play.get(&sound).is_some_and(|t| now - t.0 < 0.035) { return; }
+        let Some(versions) = self.sounds.get(&sound) else { return };
         let (gain, pan) = gain(sound, offset, right);
         if gain < 0.0004 { return; }
-        self.last_play.insert(sound, now);
+        // The same version never plays two times in a row.
+        let last = self.last_play.get(&sound).map_or(0, |l| l.1);
+        let index = if versions.len() < 2 { 0 } else { (last + chance::whole(1..=versions.len() as i64 - 1) as usize) % versions.len() };
+        let samples = versions[index].clone();
+        self.last_play.insert(sound, (now, index));
+        let pitch = if versions.len() < 2 { pitch } else { pitch * chance::between(0.95, 1.05) as f32 };
         let volume = volume * self.sound_volume * gain;
-        self.send(Order::Play(samples.clone(), volume * (1.0 - pan.max(0.0)), volume * (1.0 + pan.min(0.0))));
+        self.send(Order::Play(samples, volume * (1.0 - pan.max(0.0)), volume * (1.0 + pan.min(0.0)), pitch));
     }
 
     /// Starts a new piece when the place changes, or after a silent time. The rain has a strength from 0 to 1.
@@ -211,7 +227,7 @@ impl AudioPlayer {
 /// The volume and the side for a sound at a distance.
 fn gain(sound: Sound, offset: DVec3, right: DVec3) -> (f32, f32) {
     let distance = offset.length() as f32;
-    let near = (1.0 - distance / if matches!(sound, Sound::Thunder | Sound::Bell) { 200.0 } else { 26.0 }).max(0.0);
+    let near = (1.0 - distance / if matches!(sound, Sound::Thunder | Sound::Bell) { 200.0 } else if matches!(sound, Sound::Howl | Sound::Roar) { 60.0 } else { 26.0 }).max(0.0);
     (near * near, if distance > 1.0 { (offset.dot(right) as f32 / distance * 0.7).clamp(-1.0, 1.0) } else { 0.0 })
 }
 
@@ -225,7 +241,7 @@ mod tests {
         let mut mixer = Mixer::new(receiver, 88_200);
         let (volume, pan) = gain(Sound::Hit, DVec3::X * 5.0, DVec3::X);
         assert!(volume > 0.5 && pan > 0.6);
-        orders.send(Order::Play(Arc::new(vec![0.5; 100]), volume * (1.0 - pan), volume)).unwrap();
+        orders.send(Order::Play(Arc::new(vec![0.5; 100]), volume * (1.0 - pan), volume, 1.0)).unwrap();
         let mut output = [0f32; 500];
         mixer.fill(&mut output, 2);
         assert!(output[1] > output[0] && output[0] > 0.0, "The right side is louder.");

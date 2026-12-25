@@ -6,8 +6,11 @@ use glam::DVec3;
 use std::sync::LazyLock;
 
 numbered! {
-/// The parts of a block that have their own picture. The last ten are the parts of furniture.
-BoxPart: u8 { Main, Metal, Dark, Lit, Front, Cloth, Wood, Log, Soot, Flame, Leaf, Bulb0, Bulb1, Bulb2, Bulb3 }}
+/// The parts of a block that have their own picture. The parts from `Cloth` to the end belong to furniture.
+BoxPart: u8 {
+    Main, Metal, Dark, Lit, Front, Cloth, Wood, Log, Soot, Flame, Leaf, Bulb0, Bulb1, Bulb2, Bulb3,
+    Porcelain, Steel, Linen, Water, Screen, Glass, Burner, Counter, Keys,
+}}
 
 /// One part of a block. The units are 1/16 of a block.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,7 +76,8 @@ impl BlockKind {
 
     /// The item for a block that players cannot select, such as a lit lamp.
     pub fn usual_kind(self) -> BlockKind {
-        match self { K::SparkLampLit => K::SparkLamp, K::PusherHead => K::Pusher, K::DimLantern => K::Lantern, K::ColdFireplace => K::Fireplace, _ => self }
+        match self { K::SparkLampLit => K::SparkLamp, K::PusherHead => K::Pusher, K::DimLantern => K::Lantern, K::ColdFireplace => K::Fireplace,
+            K::HotStove => K::Stove, K::LitTelevision => K::Television, _ => self }
     }
 
     pub fn is_door(self) -> bool { matches!(self, K::AmberDoor | K::SilverDoor | K::NeedleDoor | K::IronDoor) }
@@ -172,7 +176,10 @@ pub mod placement {
         if !is_replaceable(old) { return None; }
         let block = Block::with(kind, state(kind, hit, look)?);
         if !is_supported(block, place, world) { return None; }
-        if kind.is_door() && (place.y >= 254 || !is_replaceable(world.block(place.x, place.y + 1, place.z)?)) { return None; }
+        if let Some((step, _)) = furniture::other_half(block) {
+            let other = place + step;
+            if !other.is_in_height_range() || !is_replaceable(world.at(other)?) { return None; }
+        }
         Some((block, place))
     }
 
@@ -190,11 +197,11 @@ pub mod placement {
         // The direction from the empty side to the block that the player looks at.
         let wall = direction::ALL.iter().position(|d| *d == -hit.normal).unwrap_or(0) as u8;
         match kind {
-            K::Ladder | K::Painting => (wall < 4).then_some(wall),
+            K::Ladder | K::Painting | K::WallCabinet | K::Mirror | K::Curtain | K::WallShelf => (wall < 4).then_some(wall),
             K::FairyLights => (wall <= 4).then_some(wall),
             K::HangingLamp => (wall == 4).then_some(0),
-            K::Fireplace | K::NotGate | K::AndGate | K::Timer => Some(facing),
-            _ if kind.is_seat() || kind.is_door() => Some(facing),
+            K::NotGate | K::AndGate | K::Timer => Some(facing),
+            _ if kind.is_door() || furniture::has_direction(kind) => Some(facing),
             K::SparkSwitch => if wall == 5 { Some(0) } else { (wall < 4).then_some((wall + 1) << 1) },
             K::Pusher | K::Puller => Some(direction::nearest(look) as u8),
             _ => Some(0),
@@ -205,7 +212,9 @@ pub mod placement {
     pub fn is_correct(block: Block) -> bool {
         let (kind, state) = (block.kind(), block.state());
         state < match kind {
-            K::PusherHead | K::SparkLampLit | K::ColdFireplace | K::Air | K::Water => return false,
+            K::PusherHead | K::SparkLampLit | K::ColdFireplace | K::HotStove | K::LitTelevision | K::Air | K::Water => return false,
+            // A player puts the first half of a bed or a closed curtain in the world.
+            K::Bed | K::Curtain => return state & 4 == 0,
             K::FairyLights => return state & 7 <= 4,
             K::SparkSwitch => return state & 1 == 0 && state <= 8,
             K::Ladder | K::NotGate | K::AndGate | K::Timer => 4,
@@ -223,7 +232,7 @@ pub mod placement {
     pub fn support_direction(block: Block) -> Option<usize> {
         let state = block.state() as usize;
         match block.kind() {
-            K::Ladder | K::Painting => Some(state & 3),
+            K::Ladder | K::Painting | K::WallCabinet | K::Mirror | K::Curtain | K::WallShelf => Some(state & 3),
             K::FairyLights => Some((state & 7).min(4)),
             K::SparkSwitch => Some(if state >> 1 == 0 { 5 } else { (state >> 1) - 1 }),
             K::SparkWire | K::StepPlate | K::NotGate | K::AndGate | K::Timer | K::Rug | K::FloorLamp | K::FlowerPot => Some(5),
@@ -237,8 +246,8 @@ pub mod placement {
         let Some(base) = world.at(place + direction::ALL[turn]) else { return true };
         if block.kind().is_door() && block.state() & door_state::UPPER != 0 { return base.kind() == block.kind(); }
         if base.definition().shape == BlockShape::Cube { return base.definition().is_solid; }
-        // Small things can stand on a table and on a fireplace.
-        if turn == 5 && (base.kind().is_table() || base.kind().usual_kind() == K::Fireplace) { return true; }
+        // Small things can stand on a table and on other furniture with a flat top.
+        if turn == 5 && base.kind().has_flat_top() { return true; }
         turn == 5 && base.kind().is_slab() && base.state() >= 1
     }
 }
