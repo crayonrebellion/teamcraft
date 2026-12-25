@@ -90,7 +90,10 @@ pub fn dialog<R>(ctx: &Context, name: &str, content: impl FnOnce(&mut Ui) -> R) 
     egui::Modal::new(Id::unique(name)).frame(panel_frame().fill(NIGHT)).backdrop_color(NIGHT.gamma_multiply(0.6)).show(ctx, content).inner
 }
 
-pub fn button(ui: &mut Ui, name: &str, is_main: bool) -> Response {
+pub fn button(ui: &mut Ui, name: &str, is_main: bool) -> Response { named_button(ui, name, is_main, name) }
+
+/// A button with a longer name for a screen reader.
+pub fn named_button(ui: &mut Ui, name: &str, is_main: bool, long_name: &str) -> Response {
     let galley = ui.painter().layout_no_wrap(name.into(), bold(14.0), if is_main { NIGHT } else { MIST });
     let (rect, response) = ui.allocate_exact_size(vec2((galley.size().x + 34.0).max(44.0), 36.0), Sense::click());
     let base = if is_main { AMBER } else { MIST.gamma_multiply(if response.hovered() { 0.24 } else { 0.13 }) };
@@ -98,10 +101,11 @@ pub fn button(ui: &mut Ui, name: &str, is_main: bool) -> Response {
     let shown = if response.is_pointer_button_down_on() { rect.shrink2(rect.size() * 0.015) } else { rect };
     ui.painter().rect_filled(shown, 3.0, fill);
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, MIST);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), long_name));
     response
 }
 
+pub fn named_button_if(ui: &mut Ui, is_enabled: bool, name: &str, is_main: bool, long_name: &str) -> bool { ui.add_enabled_ui(is_enabled, |ui| named_button(ui, name, is_main, long_name)).inner.clicked() }
 pub fn button_if(ui: &mut Ui, is_enabled: bool, name: &str, is_main: bool) -> bool { ui.add_enabled_ui(is_enabled, |ui| button(ui, name, is_main)).inner.clicked() }
 
 /// A switch from squares. Returns true after a change.

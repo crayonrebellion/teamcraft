@@ -189,7 +189,7 @@ pub fn runes(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures
                         let words = if level > 3 { "This rune has the highest level.".into() } else { format!("{glimmer} glimmer, {} {}", price.count, price.name) };
                         colored(ui, words, 12.0, if is_ready || level > 3 { MIST.gamma_multiply(0.75) } else { MISSING });
                     });
-                    right(ui, |ui| if button_if(ui, is_ready, "Engrave", is_ready) { chosen = Some((slot, rune)); });
+                    right(ui, |ui| if named_button_if(ui, is_ready, "Engrave", is_ready, &format!("Engrave {}", rune.name())) { chosen = Some((slot, rune)); });
                 }));
             }
         }
@@ -225,7 +225,7 @@ pub fn trade(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures
                 pictures.stack(ui.painter(), rect, &offer.recipe.result, 1.0);
                 panels.name(&response, Some(&offer.recipe.result));
                 strong(ui, offer.recipe.result.item.name(), 14.0, MIST);
-                right(ui, |ui| if button_if(ui, is_ready, "Trade", is_ready) { chosen = Some(offer); });
+                right(ui, |ui| if named_button_if(ui, is_ready, "Trade", is_ready, &format!("Trade for {}", offer.recipe.result.item.name())) { chosen = Some(offer); });
             }));
         }
         note(ui, if session.client.is_creative { "You can trade in a survival world.".into() } else { format!("You give the items on the left, and you get the item on the right. The offers change every {} days.", Trade::PERIOD) });

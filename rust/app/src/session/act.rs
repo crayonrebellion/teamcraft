@@ -125,8 +125,9 @@ impl Session {
             let scale = if is_dragon { AnimalKind::dragon_scale(look.breed) * if look.is_young { 0.55 } else { 1.0 } } else { 1.0 };
             for place in if is_dragon { &[0.0, 1.5, -1.4][..] } else { &[0.0] } {
                 let mut offset = pose.position + front * (place * scale) - eye;
-                // The line can hit a tall animal at each height of its body.
-                offset.y += (-offset.y).max(low * scale).min(high * scale);
+                // The line can hit a tall animal at each height of its body, so the test uses the height of the line at the animal.
+                let height = if flat_length(line) > 0.05 { flat_length(offset) * line.y / flat_length(line) } else { 0.0 };
+                offset.y += (height - offset.y).max(low * scale).min(high * scale);
                 let along = offset.dot(line);
                 let edge = if is_large { 1.7 * scale.max(1.0) } else { 0.5 };
                 if along <= 0.0 || along >= (limit + edge).min(reach) || best.is_some_and(|b| along >= b.1) { continue; }

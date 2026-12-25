@@ -191,5 +191,5 @@ fn row(ui: &mut Ui, session: &Session, panels: &mut Panels, pictures: &mut Pictu
     }
     if !has_station && let Some(block) = recipe.station.block() { line(format!("Stand near a {}", block.definition().name), plain(12.0), 17.0, MISSING); }
     let place = Rect::from_min_max(egui::pos2(rect.max.x - 82.0, rect.center().y - 18.0), egui::pos2(rect.max.x - 10.0, rect.center().y + 18.0));
-    ui.scope_builder(egui::UiBuilder::new().max_rect(place).id_salt(("make", recipe.id)), |ui| button_if(ui, is_ready, "Make", is_ready)).inner
+    ui.scope_builder(egui::UiBuilder::new().max_rect(place).id_salt(("make", recipe.id)), |ui| named_button_if(ui, is_ready, "Make", is_ready, &format!("Make {}", recipe.result.item.name()))).inner
 }
