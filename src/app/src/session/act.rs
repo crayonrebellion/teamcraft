@@ -122,7 +122,7 @@ impl Session {
             // The body of a dragon is long and narrow, so the line can hit its front, its middle, or its back.
             let look = AnimalLook::from_detail(pose.detail);
             let is_dragon = pose.kind == EntityKind::Dragon;
-            let scale = if is_dragon { AnimalKind::dragon_scale(look.breed) * if look.is_young { 0.55 } else { 1.0 } } else { 1.0 };
+            let scale = if is_dragon { AnimalCoat::from_value(pose.coat).dragon_scale(look.breed) * if look.is_young { 0.55 } else { 1.0 } } else { 1.0 };
             for place in if is_dragon { &[0.0, 1.5, -1.4][..] } else { &[0.0] } {
                 let mut offset = pose.position + front * (place * scale) - eye;
                 // The line can hit a tall animal at each height of its body, so the test uses the height of the line at the animal.
@@ -319,7 +319,7 @@ impl Session {
         if kind == AnimalKind::Villager {
             return Some(Target { name: Job_::from_raw(look.breed).map_or("Villager", |j| j.name()).into(), detail: Some("Right-click to trade.".into()), health: None });
         }
-        let mut word = if kind == AnimalKind::Dragon { format!("{} dragon", AnimalKind::dragon_name(look.breed)) } else { kind.word() };
+        let mut word = if kind == AnimalKind::Dragon { format!("{} dragon", AnimalCoat::from_value(state.coat).dragon_name(look.breed)) } else { kind.word() };
         if look.is_young { word = format!("young {word}"); }
         if !look.is_tame {
             let growls = AnimalCoat::from_value(state.coat).is_growling;

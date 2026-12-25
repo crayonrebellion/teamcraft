@@ -6,23 +6,47 @@ use std::collections::HashSet;
 
 fn shapes(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat) -> Vec<Shape> { animal(kind, look, coat, Condition::default(), &AnimalScene::default()) }
 
-fn dragon(motion: DragonMotion, breed: u8, is_flying: bool) -> Vec<Shape> {
+fn dragon(motion: DragonMotion, breed: u8, is_flying: bool) -> Vec<Shape> { mixed_dragon(motion, breed, AnimalCoat::default(), is_flying) }
+
+fn mixed_dragon(motion: DragonMotion, breed: u8, coat: AnimalCoat, is_flying: bool) -> Vec<Shape> {
     let scene = AnimalScene { seconds: 1.0, speed: 8.0, motion: Some(motion), light: Vec4::X, ..Default::default() };
-    animal(AnimalKind::Dragon, AnimalLook { is_flying, breed, ..Default::default() }, AnimalCoat::default(), Condition::default(), &scene)
+    animal(AnimalKind::Dragon, AnimalLook { is_flying, breed, ..Default::default() }, coat, Condition::default(), &scene)
 }
 
 fn range(values: impl Iterator<Item = f64>) -> (f64, f64) { values.fold((f64::MAX, f64::MIN), |r, v| (r.0.min(v), r.1.max(v))) }
 
 #[test]
-fn baby_has_colors_from_two_parents() {
+fn baby_has_its_own_blended_colors() {
     use AnimalKind as A;
-    for kind in [A::Wolf, A::Cat, A::Horse, A::Bird, A::Dragon] {
-        let colors = |breed: u8, coat: AnimalCoat| -> HashSet<[u32; 3]> { shapes(kind, AnimalLook { breed, ..Default::default() }, coat).iter().map(|s| s.color.to_array().map(f32::to_bits)).collect() };
-        let (first, second) = (colors(0, AnimalCoat::default()), colors(2, AnimalCoat::default()));
-        for pattern in 0..8 {
-            let baby = colors(0, AnimalCoat { mate: Some(2), pattern, ..Default::default() });
-            assert!(first.difference(&second).any(|c| baby.contains(c)) && second.difference(&first).any(|c| baby.contains(c)), "{kind:?} {pattern}");
+    for kind in [A::Wolf, A::Cat, A::Horse, A::Bird, A::Dragon, A::Sheep, A::Cow, A::Pig] {
+        // The color that covers the largest part of the animal
+        let main = |breed: u8, coat: AnimalCoat| -> glam::Vec3 {
+            let area = |s: &Shape| s.axes.x_axis.length() * s.axes.y_axis.length() * s.axes.z_axis.length();
+            shapes(kind, AnimalLook { breed, ..Default::default() }, coat).iter().max_by(|a, b| area(a).total_cmp(&area(b))).unwrap().color
+        };
+        let (first, second) = (main(0, AnimalCoat::default()), main(1, AnimalCoat::default()));
+        let far = first.distance(second);
+        let mut babies = HashSet::new();
+        for pattern in [1, 60, 130, 255] {
+            let baby = main(0, AnimalCoat { family: [0, 0, 1, 1], pattern, ..Default::default() });
+            assert!(baby.distance(first) > far * 0.1 && baby.distance(second) > far * 0.1, "{kind:?} {pattern}: {baby} is not a new color");
+            assert!(baby.length() > first.length().min(second.length()) * 0.7 && baby.length() < first.length().max(second.length()) * 1.2, "{kind:?} {pattern}");
+            babies.insert(baby.to_array().map(f32::to_bits));
         }
+        assert_eq!(babies.len(), 4, "Brothers and sisters are a small amount different.");
+        // The family of a usual animal does not change its look.
+        assert_eq!(main(1, AnimalCoat { family: [1; 4], pattern: 9, ..Default::default() }), second);
+    }
+}
+
+#[test]
+fn baby_dragon_has_parts_from_two_parents() {
+    for (a, b) in [(7u8, 8u8), (0, 6), (12, 3)] {
+        let count = |breed: u8, family: [u8; 4], pattern: u8| shapes(AnimalKind::Dragon, AnimalLook { breed, ..Default::default() }, AnimalCoat { family, pattern, ..Default::default() }).len();
+        let (first, second) = (count(a, [a; 4], 0), count(b, [b; 4], 0));
+        for pattern in [2, 3] { assert!(![first, second].contains(&count(a, [a, a, b, b], pattern)), "{a} {b}"); }
+        let height = |breed: u8, family: [u8; 4]| seat_height(AnimalKind::Dragon, breed, AnimalCoat { family, ..Default::default() });
+        assert!(height(a, [a, a, b, b]) > height(a, [a; 4]).min(height(b, [b; 4])) && height(a, [a, a, b, b]) < height(a, [a; 4]).max(height(b, [b; 4])));
     }
 }
 
@@ -49,7 +73,7 @@ fn each_type_of_dragon_has_its_own_body_and_size() {
     for breed in 0..AnimalKind::Dragon.breed_count() {
         let shapes = dragon(DragonMotion::default(), breed, false);
         counts.insert(shapes.len());
-        heights.insert(seat_height(AnimalKind::Dragon, breed).to_bits());
+        heights.insert(seat_height(AnimalKind::Dragon, breed, AnimalCoat::default()).to_bits());
         assert!(shapes.iter().all(|s| s.position.is_finite()));
         assert!(range(shapes.iter().map(|s| s.position.y)).0 > -0.1, "Type {breed} goes into the ground.");
     }
@@ -93,9 +117,13 @@ fn head_of_the_dragon_stays_below_the_view_of_its_rider() {
             place += DVec3::new(0.0, 7.0, -12.0) / 60.0;
             motion.update(&DragonGoal { position: place, yaw: 0.0, is_flying: true, is_ridden: true, view: Some(0.0), pace: 1.0 }, step as f64 / 60.0);
         }
-        let eye = seat_height(AnimalKind::Dragon, breed) + PlayerBody::EYE_HEIGHT;
-        for s in dragon(motion, breed, true).iter().filter(|s| s.position.z < -2.0 && s.position.x.abs() < 0.5) {
-            assert!(s.position.y + 0.3 < eye + 0.1 * s.position.z, "{breed}: {}, the eye is at {eye}", s.position);
+        // A baby can have the horns of each other type, so the test looks at all of them.
+        for other in 0..AnimalKind::Dragon.breed_count() {
+            let coat = AnimalCoat { family: [breed, breed, other, other], pattern: 2, ..Default::default() };
+            let eye = seat_height(AnimalKind::Dragon, breed, coat) + PlayerBody::EYE_HEIGHT;
+            for s in mixed_dragon(motion, breed, coat, true).iter().filter(|s| s.position.z < -2.0 && s.position.x.abs() < 0.5) {
+                assert!(s.position.y + 0.3 < eye + 0.1 * s.position.z, "{breed} with the head of {other}: {}, the eye is at {eye}", s.position);
+            }
         }
     }
 }

@@ -18,7 +18,7 @@ impl Session {
     /// The height of the seat, or zero for a player who walks.
     pub(super) fn seat_height(&self, number: u16) -> f64 {
         let state = self.client.riders.get(&number).and_then(|id| self.client.entities.get(id)).map(|e| &e.state);
-        state.and_then(|s| Some(figures::seat_height(s.kind.animal()?, AnimalLook::from_detail(s.detail).breed))).unwrap_or(0.0)
+        state.and_then(|s| Some(figures::seat_height(s.kind.animal()?, AnimalLook::from_detail(s.detail).breed, AnimalCoat::from_value(s.coat)))).unwrap_or(0.0)
     }
 
     pub fn is_underwater(&self, camera: &Camera) -> bool {
@@ -35,7 +35,7 @@ impl Session {
         let (swing, walk) = (((self.now - self.swing_start) / 0.26).clamp(0.0, 1.0) as f32, (self.bob_distance * 3.0) as f32);
         let light = self.light(camera.position);
         if let Some(cat) = self.client.heads.get(&self.client.number).and_then(|id| self.client.entities.get(id)) {
-            shapes.extend(held::paws(figures::paw_color(AnimalLook::from_detail(cat.state.detail).breed), camera, seconds, light));
+            shapes.extend(held::paws(figures::paw_color(AnimalLook::from_detail(cat.state.detail), AnimalCoat::from_value(cat.state.coat)), camera, seconds, light));
         }
         let bob = Vec2::new(walk.sin() * 0.012, -walk.cos().abs() * 0.012);
         shapes.extend(held::first_person(self.held().map(|s| s.item), self.client.color, camera, swing, bob, light));
@@ -97,7 +97,11 @@ impl Session {
             E::TideRock => shapes.extend(reef::rock(p, phase, light)),
             E::Spore => shapes.extend(creatures::spore(p, phase, light)),
             E::LightBall => shapes.extend(night::light_ball(p, phase, light)),
-            E::Breath => if let Some(power) = WolfPower::from_raw(pose.detail.min(255) as u8) { shapes.extend(night::breath(power, p, yaw, phase, light)); },
+            E::Breath => if let Some(power) = WolfPower::from_raw(pose.detail as u8) {
+                // The high part of the number is the type of the dragon.
+                let look = AnimalLook { breed: (pose.detail >> 8) as u8, ..Default::default() };
+                shapes.extend(night::breath(power, look, AnimalCoat::from_value(pose.coat), p, yaw, phase, light));
+            },
             E::Murkstalker | E::Gloombell | E::Thornback | E::Umbrox => if let Some(kind) = night_kind(pose.kind) {
                 shapes.extend(night::shapes(kind, p, yaw, phase, entity.speed, is_hurt, pose.detail & 2 != 0, light));
                 shapes.extend(condition::effects(Condition::from_value(pose.condition), p, night::height(kind), phase, light));
@@ -125,7 +129,7 @@ impl Session {
         }
         let motion = (kind == AnimalKind::Dragon).then(|| {
             let motion = motions.entry(id).or_default();
-            let pace = (1.0 / AnimalKind::dragon_scale(look.breed).sqrt()) as f32;
+            let pace = (1.0 / AnimalCoat::from_value(pose.coat).dragon_scale(look.breed).sqrt()) as f32;
             motion.update(&DragonGoal { position, yaw, is_flying: look.is_flying, is_ridden: rider.is_some(), view: is_mine.then_some(self.pitch), pace }, self.now);
             yaw = motion.yaw;
             *motion
@@ -140,7 +144,7 @@ impl Session {
             let Some(kind) = entity.state.kind.animal() else { continue };
             let pose = entity.pose(self.now);
             let look = AnimalLook::from_detail(pose.detail);
-            let neck = pose.position + up(figures::neck_height(kind, look.breed, look.is_young));
+            let neck = pose.position + up(figures::neck_height(kind, look.breed, AnimalCoat::from_value(pose.coat), look.is_young));
             let start = if lead.player == 0 {
                 lead.fence.corner() + DVec3::new(0.5, 0.8, 0.5)
             } else if lead.player == self.client.number {
@@ -165,7 +169,7 @@ impl Session {
             if self.client.horse() == Some(*id) || self.client.heads.values().any(|c| c == id) { return None; }
             let entity = self.client.entities.get(id)?;
             let look = AnimalLook::from_detail(entity.state.detail);
-            let height = figures::height(entity.state.kind.animal()?, look.breed) as f64 * if look.is_young { 0.6 } else { 1.0 } + 0.3;
+            let height = figures::height(entity.state.kind.animal()?, look.breed, AnimalCoat::from_value(entity.state.coat)) as f64 * if look.is_young { 0.6 } else { 1.0 } + 0.3;
             Some(NameTag { name: name.clone(), color: look.owner_color as usize, place: place(entity.pose(self.now).position + up(height), 32.0)?, is_pet: true })
         }));
         self.tags = tags;

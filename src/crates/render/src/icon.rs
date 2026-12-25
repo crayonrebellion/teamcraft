@@ -25,7 +25,7 @@ pub fn color(item: Item) -> Vec3 {
         let mean = mean_color(&paint(TextureID::of(kind).1));
         return mean * mean;
     }
-    rgb(item.as_thing().map_or(0xFFFFFF, TexturePainter::main_color))
+    rgb(item.as_thing().map_or(0xFFFFFF, TexturePainter::main_color)).color
 }
 
 const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];

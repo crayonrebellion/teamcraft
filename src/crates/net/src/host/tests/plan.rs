@@ -153,10 +153,10 @@ fn each_kind_has_its_food_and_its_mixed_baby() {
             game.step(2);
         }
         // Wild animals can come from an area that loads late, so the test looks for the baby.
-        let is_baby = |a: &&Animal| a.youth > 0.0 && a.mate.is_some();
+        let is_baby = |a: &&Animal| a.youth > 0.0 && a.coat.pattern > 0;
         game.wait(20, |g| g.host.animals.values().any(|a| is_baby(&a)));
         let child = game.host.animals.values().find(is_baby).unwrap_or_else(|| panic!("The {kind:?} has no baby"));
-        assert_eq!(BTreeSet::from([child.breed, child.mate.unwrap()]), BTreeSet::from([1, 3]));
+        assert_eq!(BTreeSet::from(child.coat.family), BTreeSet::from([1, 3]));
         assert_eq!(child.owner.as_deref(), Some("Mia"));
     }
 }
@@ -404,4 +404,43 @@ fn fire_does_not_burn_a_guarded_house() {
     game.c[MIA].breathe();
     game.step(90);
     assert_eq!(game.look(log).kind(), K::AmberPlanks);
+}
+
+#[test]
+fn old_and_new_babies_keep_their_ancestors() {
+    let mut game = Game::empty();
+    let dragon = game.pet(A::Dragon, 3.0, 0.0, 0.0);
+    let family = AnimalCoat { family: [7, 7, 8, 2], pattern: 201, armor: 2, ..Default::default() };
+    (game.animal(dragon).breed, game.animal(dragon).coat) = (7, family);
+    let animal = game.animal(dragon).clone();
+    game.keep_only(&[dragon]);
+    let data = game.host.animal_data();
+    let read = |data: &[u8], version: u8| super::super::farm::read_animal(&mut ByteReader::new(&data[4..]), version, &mut vec![]).unwrap();
+    let next = read(&data, 5);
+    assert_eq!((next.breed, next.coat), (7, family));
+    // Version 0.8 had three bytes in the place of the coat: the second look, the marks, and the armor.
+    let place = data.windows(4).position(|part| part == family.value().to_le_bytes()).unwrap();
+    let mut old = data.clone();
+    old.splice(place..place + 4, [8, 3, 1]);
+    let next = read(&old, 4);
+    assert_eq!((next.breed, next.coat.family, next.coat.armor), (7, [7, 7, 8, 8], 1));
+    assert!(next.coat.is_mixed(7) && next.health == animal.health);
+    old[place] = 255;
+    assert!(!read(&old, 4).coat.is_mixed(7), "An animal with one look stays a usual animal.");
+}
+
+#[test]
+fn breath_of_a_mixed_dragon_has_its_coat() {
+    let mut game = Game::empty();
+    let dragon = game.pet(A::Dragon, 1.5, 0.0, 0.0);
+    let coat = AnimalCoat { family: [0, 0, 2, 2], pattern: 40, ..Default::default() };
+    (game.animal(dragon).breed, game.animal(dragon).coat) = (0, coat);
+    let number = game.c[MIA].number;
+    game.host.player_mut(number).horse = Some(dragon);
+    game.host.breathe(number);
+    let mut states = vec![];
+    game.host.add_creature_states(&mut states);
+    let breath = states.iter().find(|s| s.kind == EntityKind::Breath).expect("There is no breath.");
+    assert_eq!((breath.detail >> 8, breath.coat), (0, coat.value()));
+    assert_eq!(WolfPower::from_raw(breath.detail as u8), game.animal(dragon).power);
 }

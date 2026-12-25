@@ -58,6 +58,8 @@ Hold the food and right-click.
 
 A pick is for stone and ore, an axe is for wood, a shovel is for soil and sand, and a blade is for creatures. Shears are for wool and leaves.
 
+You can break each block with your hand or with each tool, and the block gives its item. The correct tool is much faster. Ore is different: it always needs the correct pick. See [Ore](#ore).
+
 | Level | Material | Number of uses |
 |---|---|---|
 | 1 | Wood | 60 |
@@ -84,7 +86,7 @@ You can make armor at a workbench from copper, iron, or starglass. Press E, and 
 
 ## Ore
 
-Ore that is lower in this table is deeper in the ground.
+Ore that is lower in this table is deeper in the ground. If your pick is too weak, the ore does not break, and the screen tells you which pick you need.
 
 | Ore | Pick that you need |
 |---|---|

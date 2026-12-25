@@ -157,7 +157,7 @@ impl Session {
             if state.kind.animal().is_some() {
                 // A large animal has a deep voice, and a young animal has a high voice.
                 let look = AnimalLook::from_detail(state.detail);
-                if state.kind == E::Dragon { pitch = (1.0 / AnimalKind::dragon_scale(look.breed).sqrt()) as f32; }
+                if state.kind == E::Dragon { pitch = (1.0 / AnimalCoat::from_value(state.coat).dragon_scale(look.breed).sqrt()) as f32; }
                 if look.is_young { pitch *= 1.35; }
             }
             let mut play = |sound: Sound, volume: f32| heard.push((sound, volume, pitch, state.position));

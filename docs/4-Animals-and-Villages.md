@@ -30,7 +30,8 @@ A tame animal has a band in your color, and it follows you. No player can hurt i
 
 - Only the owner can give these commands.
 - A wolf has 8 breeds, a horse has 6, a bird has 4, and a cat has 12. A dragon has 14.
-- A young animal has its own coat. The coat is a mix of the coats of its two parents.
+- A young animal looks like a new animal. Its color is a soft blend of the colors of its parents, and its small marks come from one parent. Each young animal is a little different, and it keeps its look when it grows.
+- A mixed animal can also have young animals. Then the colors blend again.
 - Each pet has its own place near you. When you stop, your pets stand apart from each other.
 - Your pets walk next to you or behind you. They do not walk in front of you.
 - An animal that follows you comes to you when you are far away.
@@ -156,7 +157,16 @@ There are fourteen types of dragons. Each type has its own body and its own size
 | Glow | Glowcap Hollow | Small and dark blue, with a lamp in front of its head and one on its tail | 0.75 |
 | Dune | Dunes | The color of sand, with **two heads** and a rattle on its tail | 1.25 |
 
-A young dragon has the body of one parent and a mix of the colors of both parents. A click with a stick changes the type of your dragon, so its body and its size also change.
+A click with a stick changes the type of your dragon, so its body and its size also change.
+
+### Mixed dragons
+
+Two dragons of different types have a young dragon of a new type.
+
+- Its color is a blend of the colors of both parents.
+- It has parts from both parents, such as the horns of one and the tail and the wings of the other. Its size is between the two.
+- It has its own name from both types. For example, a Tide and a Sol have a **Tidesol** or a **Soltide**.
+- It has the breath of one parent. The game selects which one. The breath has the color of the young dragon.
 
 To fly:
 

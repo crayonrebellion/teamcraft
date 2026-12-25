@@ -1,10 +1,10 @@
 # 10. The version for Windows, Linux, and macOS
 
-The game works on all three systems. Version 0.8 adds furniture, natural sounds, five areas, and seven dragons.
+The game works on all three systems. Version 0.9 adds waypoints, a new crafting panel, detailed animals, and mixed dragons.
 
 ## Play together
 
-- All players must have version 0.8. A player with an older version cannot join the game.
+- All players must have version 0.9. A player with an older version cannot join the game.
 - All computers must be in the same home network.
 - The controls are the same as on page [2. Controls](2-Controls.md). On Windows and Linux, the key **Alt** does the work of **Option**.
 
@@ -12,9 +12,9 @@ The game works on all three systems. Version 0.8 adds furniture, natural sounds,
 
 | System | File | Steps |
 |---|---|---|
-| macOS 13 or newer | `Glimmerdeep-0.8.1-macOS.zip` | Open the zip file. Then open **Glimmerdeep 0.8.1**. |
-| Windows 10 or newer | `Glimmerdeep-0.8.1-Windows.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
-| Linux, 64-bit | `Glimmerdeep-0.8.1-Linux.tar.gz` | Extract the files. Then start **glimmerdeep**. |
+| macOS 13 or newer | `Glimmerdeep-0.9-macOS.zip` | Open the zip file. Then open **Glimmerdeep 0.9**. |
+| Windows 10 or newer | `Glimmerdeep-0.9-Windows.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
+| Linux, 64-bit | `Glimmerdeep-0.9-Linux.tar.gz` | Extract the files. Then start **glimmerdeep**. |
 
 - The macOS app is only for Macs with Apple silicon.
 - Windows can show the message **Windows protected your PC**, because the program has no Windows certificate. Click **More info**, and then click **Run anyway**.
@@ -29,7 +29,7 @@ The game works on all three systems. Version 0.8 adds furniture, natural sounds,
 | Linux | `~/.local/share/Glimmerdeep/Worlds` |
 
 - On a Mac, all versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
-- After you play a world in version 0.8, do not open it in an older version. The older version does not know the new blocks.
+- After you play a world in version 0.9, do not open it in an older version. The older version does not know the new animals.
 - You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.glimmer`.
 
 ## Help

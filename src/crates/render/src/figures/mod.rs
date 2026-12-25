@@ -8,6 +8,7 @@ pub mod explorer;
 pub mod friends;
 mod motion;
 pub mod night;
+mod paint;
 pub mod reef;
 pub mod wild;
 
@@ -18,8 +19,9 @@ use friends::{bird, cow, horse, legs, pig, sheep, wolf};
 use glam::{DVec3, Mat3, Quat, Vec2, Vec3, Vec4};
 use glimmer_core::*;
 pub use motion::{DragonGoal, DragonMotion};
-use std::cell::RefCell;
-use std::collections::HashMap;
+pub(crate) use paint::packed;
+pub use paint::{Paint, Skin, blend, rgb};
+use std::cell::{Cell, RefCell};
 use std::f32::consts::PI;
 use wild::{armor, cat, villager};
 pub use {animals::*, dragon::dragon_girth, friends::{DARK, owner_color}, wild::{ARMOR_COLORS, paw_color}};
@@ -32,14 +34,16 @@ pub struct Shape {
     pub axes: Mat3,
     /// The color in linear light.
     pub color: Vec3,
+    pub skin: Skin,
+    /// The color of the marks in the picture.
+    pub mark: Vec3,
+    /// The size of one square of the picture, in blocks.
+    pub grain: f32,
+    /// Boxes with different numbers have different pictures.
+    pub seed: f32,
     pub glow: f32,
     /// Sky, red, green, and blue light from 0 to 1.
     pub light: Vec4,
-}
-
-/// Changes a usual screen color, such as 0xFFCC00, into linear light.
-pub fn rgb(hex: u32) -> Vec3 {
-    v(((hex >> 16) & 255) as f32 / 255.0, ((hex >> 8) & 255) as f32 / 255.0, (hex & 255) as f32 / 255.0).powf(2.2)
 }
 
 pub(crate) fn v(x: f32, y: f32, z: f32) -> Vec3 { Vec3::new(x, y, z) }
@@ -56,22 +60,38 @@ pub struct ShapeBuilder {
     origin: DVec3,
     turn: Mat3,
     light: Vec4,
+    grain: Cell<f32>,
+}
+
+/// One square of the picture on a usual animal.
+pub const GRAIN: f32 = 1.0 / 32.0;
+
+impl Shape {
+    pub fn new(position: DVec3, axes: Mat3, paint: impl Into<Paint>, glow: f32, light: Vec4) -> Self {
+        let paint = paint.into();
+        Self { position, axes, color: paint.color, skin: paint.skin, mark: paint.mark.unwrap_or((paint.color * 1.45).min(Vec3::ONE)), grain: GRAIN, seed: 0.0, glow, light }
+    }
 }
 
 impl ShapeBuilder {
     /// A yaw of zero looks along -z, as the camera does.
     pub fn new(origin: DVec3, yaw: f32, light: Vec4) -> Self {
-        Self { shapes: RefCell::default(), origin, turn: Mat3::from_quat(turn(-yaw, Vec3::Y)), light }
+        Self { shapes: RefCell::default(), origin, turn: Mat3::from_quat(turn(-yaw, Vec3::Y)), light, grain: Cell::new(GRAIN) }
     }
 
     /// The center uses blocks: x to the right, y up, and -z to the front.
-    pub fn add(&self, center: Vec3, half: Vec3, color: Vec3) { self.both(center, half, color, Quat::IDENTITY, 0.0); }
-    pub fn lit(&self, center: Vec3, half: Vec3, color: Vec3, glow: f32) { self.both(center, half, color, Quat::IDENTITY, glow); }
-    pub fn turned(&self, center: Vec3, half: Vec3, color: Vec3, rotation: Quat) { self.both(center, half, color, rotation, 0.0); }
-    pub fn both(&self, center: Vec3, half: Vec3, color: Vec3, rotation: Quat, glow: f32) {
+    pub fn add(&self, center: Vec3, half: Vec3, color: Paint) { self.both(center, half, color, Quat::IDENTITY, 0.0); }
+    pub fn lit(&self, center: Vec3, half: Vec3, color: Paint, glow: f32) { self.both(center, half, color, Quat::IDENTITY, glow); }
+    pub fn turned(&self, center: Vec3, half: Vec3, color: Paint, rotation: Quat) { self.both(center, half, color, rotation, 0.0); }
+    pub fn both(&self, center: Vec3, half: Vec3, color: Paint, rotation: Quat, glow: f32) {
         let axes = self.turn * Mat3::from_quat(rotation) * Mat3::from_diagonal(half);
-        self.shapes.borrow_mut().push(Shape { position: self.origin + (self.turn * center).as_dvec3(), axes, color, glow, light: self.light });
+        let mut shapes = self.shapes.borrow_mut();
+        // The number of the box stays equal while the figure moves, so its picture also stays equal.
+        let seed = (shapes.len() % 97) as f32;
+        shapes.push(Shape { seed, grain: self.grain.get(), ..Shape::new(self.origin + (self.turn * center).as_dvec3(), axes, color, glow, self.light) });
     }
+    /// Changes the size of the squares in the pictures of the next boxes.
+    pub fn set_grain(&self, grain: f32) { self.grain.set(grain); }
     pub fn take(&self) -> Vec<Shape> { self.shapes.take() }
 }
 
@@ -82,6 +102,7 @@ fn scaled(figure: &ShapeBuilder, is_young: bool, size: f32) -> Vec<Shape> {
         for s in &mut shapes {
             s.position = figure.origin + (s.position - figure.origin) * size as f64;
             s.axes *= size;
+            s.grain *= size;
         }
     }
     shapes
@@ -105,7 +126,7 @@ impl Default for AnimalScene {
 }
 
 /// The height of the seat on a horse or a dragon. The feet of the rider figure are at this height.
-pub fn seat_height(kind: AnimalKind, breed: u8) -> f64 { if kind == AnimalKind::Dragon { 2.35 * AnimalKind::dragon_scale(breed) - 0.15 } else { 0.86 } }
+pub fn seat_height(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f64 { if kind == AnimalKind::Dragon { 2.35 * coat.dragon_scale(breed) - 0.15 } else { 0.86 } }
 
 pub fn animal(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, condition: Condition, scene: &AnimalScene) -> Vec<Shape> {
     let (mut look, mut scene) = (look, *scene);
@@ -116,18 +137,13 @@ pub fn animal(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, condition: C
     let AnimalScene { position, yaw, seconds, is_ridden, light, .. } = scene;
     let motion = scene.motion.unwrap_or_else(|| DragonMotion::moment(seconds, look.is_flying, 1.0, 0.0, 0.0));
     let is_dragon = kind == AnimalKind::Dragon;
-    let mut shapes = body(kind, look, look.breed, coat, motion, &scene);
-    if let Some(mate) = coat.mate && mate != look.breed {
-        // The types of dragons have different bodies, so only the colors change.
-        let other = AnimalLook { breed: if is_dragon { look.breed } else { mate }, ..look };
-        mix(&mut shapes, &body(kind, other, mate, coat, motion, &scene), coat.pattern);
-    }
+    let mut shapes = body(kind, look, coat, motion, &scene);
     if coat.armor > 0 {
-        let neck = if is_dragon { dragon_neck(look, motion, look.is_fighting || coat.is_growling, is_ridden, 0.0, seconds) } else { vec![] };
-        shapes.extend(armor(kind, look, coat.armor, &neck, position, yaw, light));
+        let neck = if is_dragon { dragon_neck(look, coat, motion, look.is_fighting || coat.is_growling, is_ridden, 0.0, seconds) } else { vec![] };
+        shapes.extend(armor(kind, look, coat, &neck, position, yaw, light));
     }
-    if is_dragon { tilt(&mut shapes, &motion, position, yaw, size(kind, look.breed) * if look.is_young { 0.55 } else { 1.0 }); }
-    if look.is_fallen { return lying(shapes, position, yaw, height(kind, look.breed), light); }
+    if is_dragon { tilt(&mut shapes, &motion, position, yaw, size(kind, look.breed, coat) * if look.is_young { 0.55 } else { 1.0 }); }
+    if look.is_fallen { return lying(shapes, position, yaw, height(kind, look.breed, coat), light); }
     if look.is_hurt {
         // An animal is red for a moment after a hit.
         for s in &mut shapes {
@@ -135,28 +151,28 @@ pub fn animal(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, condition: C
             s.glow = s.glow.max(0.35);
         }
     }
-    if look.is_tame && let Some(power) = condition.power { shapes.extend(condition::aura(power, look, position, size(kind, look.breed), seconds, light)); }
-    shapes.extend(condition::effects(condition, position, height(kind, look.breed), seconds, light));
+    if look.is_tame && let Some(power) = condition.power { shapes.extend(condition::aura(power, look, position, size(kind, look.breed, coat), seconds, light)); }
+    shapes.extend(condition::effects(condition, position, height(kind, look.breed, coat), seconds, light));
     shapes
 }
 
 /// The height of the neck, where a leash starts.
-pub fn neck_height(kind: AnimalKind, breed: u8, is_young: bool) -> f64 {
+pub fn neck_height(kind: AnimalKind, breed: u8, coat: AnimalCoat, is_young: bool) -> f64 {
     use AnimalKind as A;
-    let height = match kind { A::Horse => 1.15, A::Dragon => 2.0 * A::dragon_scale(breed), A::Cow => 0.95, A::Bird => 0.25, A::Cat => 0.4, _ => 0.6 };
+    let height = match kind { A::Horse => 1.15, A::Dragon => 2.0 * coat.dragon_scale(breed), A::Cow => 0.95, A::Bird => 0.25, A::Cat => 0.4, _ => 0.6 };
     if is_young { height * 0.6 } else { height }
 }
 
 /// The height of an adult, for effects and labels.
-pub fn height(kind: AnimalKind, breed: u8) -> f32 {
+pub fn height(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f32 {
     use AnimalKind as A;
     match kind {
         A::Bird => 0.4, A::PuddleHen | A::Cat => 0.6, A::ShellTortoise | A::Pig => 0.85, A::Sheep | A::Woolback | A::Wolf => 1.05,
-        A::Villager => 1.8, A::Dragon => 1.8 * size(kind, breed), A::Cow => 1.4, A::Horse => 1.7,
+        A::Villager => 1.8, A::Dragon => 1.8 * size(kind, breed, coat), A::Cow => 1.4, A::Horse => 1.7,
     }
 }
 
-fn body(kind: AnimalKind, look: AnimalLook, paint: u8, coat: AnimalCoat, motion: DragonMotion, scene: &AnimalScene) -> Vec<Shape> {
+fn body(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, motion: DragonMotion, scene: &AnimalScene) -> Vec<Shape> {
     use AnimalKind as A;
     let AnimalScene { position, yaw, seconds, speed, is_ridden, light, .. } = *scene;
     match kind {
@@ -167,18 +183,18 @@ fn body(kind: AnimalKind, look: AnimalLook, paint: u8, coat: AnimalCoat, motion:
     }
     let figure = &ShapeBuilder::new(position, yaw, light);
     let height = match kind {
-        A::Sheep => sheep(figure, look, seconds, speed),
-        A::Cow => cow(figure, look, seconds, speed),
-        A::Pig => pig(figure, look, seconds, speed),
-        A::Bird => bird(figure, look, seconds, speed),
-        A::Horse => horse(figure, look, seconds, speed),
-        A::Cat => cat(figure, look, seconds, speed),
-        A::Dragon => dragon(figure, look, paint, coat, motion, is_ridden, seconds, speed),
+        A::Sheep => sheep(figure, look, coat, seconds, speed),
+        A::Cow => cow(figure, look, coat, seconds, speed),
+        A::Pig => pig(figure, look, coat, seconds, speed),
+        A::Bird => bird(figure, look, coat, seconds, speed),
+        A::Horse => horse(figure, look, coat, seconds, speed),
+        A::Cat => cat(figure, look, coat, seconds, speed),
+        A::Dragon => dragon(figure, look, coat, motion, is_ridden, seconds, speed),
         A::Villager => villager(figure, look, coat, seconds, speed),
-        _ => wolf(figure, look, seconds, speed),
+        _ => wolf(figure, look, coat, seconds, speed),
     };
     if look.is_happy { add_happy_sparks(figure, height, seconds); }
-    scaled(figure, look.is_young, size(kind, look.breed))
+    scaled(figure, look.is_young, size(kind, look.breed, coat))
 }
 
 /// A leash from the hand of a player or from a fence to the neck of an animal. It is a row of small boxes that hangs down.
@@ -198,20 +214,6 @@ pub fn leash(a: DVec3, b: DVec3, light: Vec4) -> Vec<Shape> {
         figure.turned((start + end) / 2.0, v(0.022, 0.022, long / 2.0 + 0.008), rgb(if index % 2 == 0 { 0xB98A4E } else { 0x8E6636 }), arc(Vec3::Z, step / long));
     }
     figure.take()
-}
-
-/// A baby has some parts in the look of one parent and other parts in the look of the other parent.
-fn mix(first: &mut [Shape], second: &[Shape], pattern: u8) {
-    let key = |s: &Shape| (s.position * 500.0).round().as_i64vec3();
-    let mut others = HashMap::new();
-    for s in second { others.entry(key(s)).or_insert(s.color); }
-    let mut count = pattern as usize * 3;
-    for s in first {
-        let Some(other) = others.get(&key(s)).filter(|c| **c != s.color) else { continue };
-        count += 1;
-        // The pattern number selects which parts come from the second parent.
-        if (count * 5 + pattern as usize * 7) % 9 < 4 { s.color = *other; }
-    }
 }
 
 /// Turns the figure on its side. A small honeycomb above it shows the food that helps.

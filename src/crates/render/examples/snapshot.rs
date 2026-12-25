@@ -117,7 +117,7 @@ fn main() {
     let forward = DVec3::new(camera.yaw.sin() as f64, 0.0, -camera.yaw.cos() as f64);
     let (right, light) = (DVec3::new(-forward.z, 0.0, forward.x), Vec4::X);
     let place = |far: f64, side: f64, rise: f64| (camera.position + forward * far + right * side).with_y(level as f64 + rise);
-    let mut shapes: Vec<Shape> = vec![];
+    let (mut shapes, mut more): (Vec<Shape>, Vec<Shape>) = (vec![], vec![]);
     let mut show = |kind: AnimalKind, look: AnimalLook, armor: u8, p: DVec3, turn: f32, speed: f32| {
         shapes.extend(animal(kind, look, AnimalCoat { armor, ..Default::default() }, Condition::default(), &AnimalScene { position: p, yaw: camera.yaw + PI + turn, seconds: 1.3, speed, light, ..Default::default() }));
     };
@@ -140,11 +140,41 @@ fn main() {
                 show(kind, AnimalLook { breed: i as u8 % kind.breed_count(), is_tame: i % 3 == 2, ..look }, 0, place(far, across, 0.0), 0.8, 0.0);
             }
         }
+        // Two usual animals at the sides, and four babies between them: --kind Dragon --breed 7 --other 8
+        Some("babies") => {
+            let kind = AnimalKind::ALL.iter().copied().find(|k| option("kind").is_some_and(|n| format!("{k:?}") == n)).unwrap_or(AnimalKind::Dragon);
+            let (a, b, wide) = (number("breed", 7.0) as u8, number("other", 8.0) as u8, number("wide", 5.0));
+            for i in 0..6 {
+                let (breed, coat) = match i { 0 => (a, AnimalCoat::default()), 5 => (b, AnimalCoat::default()), _ => (if i % 2 == 0 { b } else { a }, AnimalCoat { family: [a, a, b, b], pattern: [17, 94, 163, 248][i - 1], ..Default::default() }) };
+                let scene = AnimalScene { position: place(number("far", 11.0), (i as f64 - 2.5) * wide, 0.0), yaw: camera.yaw + PI + 0.8, seconds: 1.3, light, ..Default::default() };
+                more.extend(animal(kind, AnimalLook { breed, is_flying: option("fly").is_some(), ..look }, coat, Condition::default(), &scene));
+            }
+        }
+        // Many animals for a check of the speed
+        Some("crowd") => for i in 0..120usize {
+            let kind = [AnimalKind::Wolf, AnimalKind::Horse, AnimalKind::Sheep, AnimalKind::Cow, AnimalKind::Dragon][i % 5];
+            show(kind, AnimalLook { breed: i as u8 % kind.breed_count(), ..look }, 0, place(4.0 + (i / 12) as f64 * 3.0, (i % 12) as f64 * 2.5 - 14.0, 0.0), i as f32, 0.0);
+        },
+        Some("pets") => for i in 0..8u8 {
+            show(AnimalKind::Cat, AnimalLook { breed: i, is_sitting: i % 3 == 1, ..look }, 0, place(2.0, (i as f64 - 3.5) * 0.5, 0.0), 0.7, 0.0);
+            show(AnimalKind::Wolf, AnimalLook { breed: i, is_sitting: i % 3 == 1, is_tame: i % 2 == 0, is_fighting: i == 5, owner_color: i, ..look }, 0, place(3.6, (i as f64 - 3.5) * 0.95, 0.0), 0.7, 0.0);
+            show(AnimalKind::Bird, AnimalLook { breed: i, is_flying: i > 5, ..look }, 0, place(1.4, (i as f64 - 3.5) * 0.35, 0.0), 0.7, 0.0);
+        },
+        Some("monsters") => {
+            let yaw = camera.yaw + PI + 0.5;
+            more.extend(creatures::gloomcap(place(4.4, -2.6, 0.0), yaw, 1.3, false, light));
+            more.extend(creatures::rattlekin(place(3.2, -1.2, 0.0), yaw, 1.3, false, light));
+            more.extend(creatures::duskwing(place(4.2, 0.2, 0.4), yaw, 1.3, false, light));
+            more.extend(reef::tideling(place(3.0, 1.0, 0.0), yaw, 1.3, false, light));
+            use night::EntityKindNumber as N;
+            for (kind, far, across) in [(N::Murkstalker, 4.4, 2.4), (N::Gloombell, 6.0, -1.2), (N::Thornback, 6.4, 1.6), (N::Umbrox, 8.4, 4.4)] { more.extend(night::shapes(kind, place(far, across, 0.0), yaw, 1.3, 0.0, false, false, light)); }
+        }
         Some("people") => for i in 0..5u8 {
             show(AnimalKind::Villager, AnimalLook { is_happy: i == 2, breed: i, ..look }, 0, place(3.4, (i as f64 - 2.0) * 0.95, 0.0), 0.3, 0.0);
         },
         _ => {}
     }
+    shapes.extend(more);
     if option("new").as_deref() == Some("people") { for i in 0..5 { shapes.extend(shapes_for_player(&camera, place(5.4, (i as f64 - 2.0) * 1.4, 0.0), i)); } }
     if option("home").as_deref() == Some("room") {
         for (i, (dx, dz, block)) in [(-3, -6, Block::new(K::Sofa)), (5, -4, Block::with(K::BlossomChair, 1)), (-5, -4, Block::with(K::Sofa, 3))].into_iter().enumerate() {
@@ -164,8 +194,9 @@ fn main() {
     let (width, height) = (number("width", 1280.0) as u32, number("height", 720.0) as u32);
     renderer.snapshot(&picture, width, height).unwrap();
     let start = Instant::now();
+    for _ in 0..20 { renderer.snapshot(&picture, width, height).unwrap(); }
+    println!("one of 20 pictures {:?}, {} boxes", start.elapsed() / 20, shapes.len());
     let result = renderer.snapshot(&picture, width, height).unwrap();
-    println!("picture {:?}, {:?}", start.elapsed(), renderer.statistics);
     result.save(option("out").unwrap_or("snapshot.png".into())).unwrap();
 }
 

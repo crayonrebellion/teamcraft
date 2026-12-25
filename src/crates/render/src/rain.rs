@@ -21,6 +21,6 @@ pub fn shapes(camera: &Camera, seconds: f32, count: usize, ground: impl Fn(i32, 
         if is_cold { place.x += (seconds + i as f32).sin() as f64 * 0.3; }
         let half = if is_cold { Vec3::splat(0.035) } else { Vec3::new(0.012, 0.26, 0.012) };
         let color = if is_cold { Vec3::new(0.9, 0.95, 1.0) } else { Vec3::new(0.45, 0.62, 0.72) };
-        Some(Shape { position: place, axes: Mat3::from_diagonal(half), color, glow: 0.08, light: Vec4::X })
+        Some(Shape::new(place, Mat3::from_diagonal(half), color, 0.08, Vec4::X))
     }).collect()
 }

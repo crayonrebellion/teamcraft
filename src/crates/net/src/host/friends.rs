@@ -50,7 +50,7 @@ impl GameHost {
         if animal.owner.as_ref() != Some(&player.profile.id) { return self.tell_owner(id, number); }
         animal.breed = (animal.breed + 1) % animal.kind.breed_count();
         // The stick gives the animal one usual coat.
-        animal.mate = None;
+        animal.coat = AnimalCoat { family: [animal.breed; 4], armor: animal.coat.armor, ..Default::default() };
     }
 
     fn tell_owner(&self, id: u32, number: u16) { self.tell(number, format!("This {} is the friend of a different player.", self.animals[&id].kind.word())); }
@@ -253,7 +253,7 @@ impl GameHost {
         if goal.distance(animal.body.position) >= reach || animal.attack_delay > 0.0 { return; }
         animal.attack_delay = 0.8;
         let position = animal.body.position;
-        let damage = if animal.power == Some(WolfPower::Shadow) { 6.0 } else if animal.kind == A::Dragon { 7.0 } else { 4.0 } * pet_armor::strength(animal.armor);
+        let damage = if animal.power == Some(WolfPower::Shadow) { 6.0 } else if animal.kind == A::Dragon { 7.0 } else { 4.0 } * pet_armor::strength(animal.coat.armor);
         let (push, is_lucky) = (if animal.power == Some(WolfPower::Stone) { 13.0 } else { 4.0 }, animal.power == Some(WolfPower::Luck));
         match foe {
             Foe::Creature(id) => {
@@ -294,7 +294,7 @@ impl GameHost {
     }
 
     pub(super) fn hurt_pet(&self, animal: &mut Animal, damage: f32, number: u16) {
-        animal.health -= damage * pet_armor::damage_part(animal.armor);
+        animal.health -= damage * pet_armor::damage_part(animal.coat.armor);
         if animal.health > 0.0 { return; }
         animal.health = 0.0;
         animal.is_fallen = true;

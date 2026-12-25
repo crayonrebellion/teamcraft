@@ -115,18 +115,18 @@ impl GameHost {
         let player = &self.players[&number];
         let Some(item) = player.held_item() else { return false };
         if animal.owner.as_ref() != Some(&player.profile.id) { return false; }
-        let (old, word) = (pet_armor::item(animal.armor), animal.kind.word());
+        let (old, word) = (pet_armor::item(animal.coat.armor), animal.kind.word());
         if let Some(level) = item.pet_armor() {
             if !animal.kind.can_wear_armor() {
                 self.tell(number, format!("This {word} is too small for armor."));
                 return true;
             }
-            if level == animal.armor { return true; }
+            if level == animal.coat.armor { return true; }
             self.player_mut(number).use_one();
-            animal.armor = level;
+            animal.coat.armor = level;
             self.tell(number, format!("The {word} is stronger now."));
-        } else if item == Thing::Shears.into() && animal.armor > 0 {
-            animal.armor = 0;
+        } else if item == Thing::Shears.into() && animal.coat.armor > 0 {
+            animal.coat.armor = 0;
         } else {
             return false;
         }

@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub fn color(power: WolfPower) -> Vec3 {
+pub fn color(power: WolfPower) -> Paint {
     match power {
         WolfPower::Fire => rgb(0xFF7A2E),
         WolfPower::Frost => rgb(0x8FE4FF),

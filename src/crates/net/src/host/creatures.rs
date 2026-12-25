@@ -415,7 +415,7 @@ impl GameHost {
             let kind = match spore.kind { SporeKind::Spore => EntityKind::Spore, SporeKind::Rock => EntityKind::TideRock, SporeKind::Light => EntityKind::LightBall };
             EntityState::simple(*id, kind, 0, spore.position, 0.0)
         }));
-        all.extend(self.breaths.iter().map(|(id, b)| EntityState::simple(*id, EntityKind::Breath, b.power as u16, b.position, b.yaw)));
+        all.extend(self.breaths.iter().map(|(id, b)| EntityState { coat: b.look.1.value(), ..EntityState::simple(*id, EntityKind::Breath, b.power as u16 | (b.look.0 as u16) << 8, b.position, b.yaw) }));
     }
 }
 

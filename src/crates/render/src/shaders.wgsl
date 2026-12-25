@@ -222,6 +222,10 @@ struct ShapeVertex {
     @location(2) @interpolate(flat) color: vec3f,
     @location(3) @interpolate(flat) light: vec4f,
     @location(4) @interpolate(flat) glow: f32,
+    @location(5) grid: vec2f,
+    // xy: the squares on this side of the box, z: the skin, w: the seed
+    @location(6) @interpolate(flat) side: vec4f,
+    @location(7) @interpolate(flat) mark: vec3f,
 }
 
 fn shape_place(s: ShapeInput) -> vec3f { return s.x.xyz * s.point.x + s.y.xyz * s.point.y + s.z.xyz * s.point.z + s.place.xyz; }
@@ -234,11 +238,161 @@ fn shape_place(s: ShapeInput) -> vec3f { return s.x.xyz * s.point.x + s.y.xyz * 
     out.color = s.color.rgb;
     out.glow = s.place.w;
     out.light = s.light;
+    // The picture starts at a corner of the box, and its squares have the same size on each side.
+    let count = 2.0 * vec3f(length(s.x.xyz), length(s.y.xyz), length(s.z.xyz)) / max(s.y.w, 0.001);
+    let local = (s.point + 1.0) * 0.5 * count;
+    var side = vec4f(local.xy, count.xy);
+    var face = 0.0;
+    if (abs(n.x) > 0.5) { side = vec4f(local.zy, count.zy); face = 3.0; } else if (abs(n.y) > 0.5) { side = vec4f(local.xz, count.xz); face = 5.0; }
+    out.grid = side.xy;
+    out.side = vec4f(side.zw, s.x.w, s.z.w + face);
+    let packed = u32(s.color.w);
+    let mark = vec3f(f32(packed >> 16u), f32((packed >> 8u) & 255u), f32(packed & 255u)) / 255.0;
+    out.mark = mark * mark;
     out.position = u.view_projection * vec4f(out.relative, 1.0);
     return out;
 }
 
 @vertex fn shape_shadow_vertex(s: ShapeInput) -> @builtin(position) vec4f { return u.shadow_matrix * vec4f(shape_place(s), 1.0); }
+
+// One square of the picture on a box. x: brightness, y: part of the mark color, z: glow of the mark.
+// The numbers are the same as in the list `Skin` of the figures.
+fn skin_at(skin: u32, c: vec2f, size: vec2f, seed: f32) -> vec3f {
+    let shift = vec2f(seed * 7.0, seed * 13.0);
+    let r = hash21(c + shift);
+    switch skin {
+        case 1u, 25u, 26u: { // Fur: short hairs that hang down. The other two have stripes or spots.
+            let column = hash21(vec2f(c.x + shift.x, 3.0));
+            let hair = hash21(vec2f(c.x + shift.x, floor((c.y + column * 5.0) / 3.0) + shift.y));
+            let shade = 0.84 + hair * 0.26 + r * 0.08;
+            if (skin == 25u) {
+                let wave = c.y + floor(hash21(vec2f(floor(c.x / 2.0) + shift.x, 9.0)) * 2.0);
+                return vec3f(shade, select(0.0, 0.75, (u32(wave) % 5u) < 2u && r > 0.12), 0.0);
+            }
+            if (skin == 26u) { return vec3f(shade, smoothstep(0.52, 0.60, soft_noise((c + shift) * 0.24)) * 0.9, 0.0); }
+            return vec3f(shade, 0.0, 0.0);
+        }
+        case 2u: { // Wool: small square curls
+            let row = floor(c.y / 3.0);
+            let p = vec2f(c.x + (row - 2.0 * floor(row / 2.0)) * 2.0, c.y);
+            let q = p - 3.0 * floor(p / 3.0);
+            let curl = hash21(floor(p / 3.0) + shift);
+            var shade = 0.96 + curl * 0.08;
+            if (q.y < 0.5) { shade -= 0.14; }
+            if (q.x < 0.5 && q.y > 0.5) { shade -= 0.07; }
+            if (q.x > 0.5 && q.x < 1.5 && q.y > 1.5) { shade += 0.09; }
+            return vec3f(shade, 0.0, 0.0);
+        }
+        case 3u, 4u, 27u: { // Rows of feathers or scales. Each row covers a part of the row below it.
+            // Each scale is wide at its top and becomes narrow at its lower end, so the dark gaps have the form of steps.
+            let wide = select(4.0, 6.0, skin == 27u);
+            let high = select(3.0, 4.0, skin == 27u);
+            let row = floor(c.y / high);
+            let x = c.x + (row - 2.0 * floor(row / 2.0)) * wide * 0.5;
+            let q = vec2f(x - wide * floor(x / wide), c.y - high * row);
+            let tone = hash21(vec2f(floor(x / wide), row) + shift);
+            let side = min(q.x, wide - 1.0 - q.x);
+            var shade = 0.92 + tone * 0.14 + q.y * 0.05;
+            if (side < 0.5) { shade = select(select(0.66, 0.80, q.y > 0.5), 1.0, q.y > high - 1.5); } else if (q.y < 0.5) { shade = 1.10 + tone * 0.06; }
+            if (skin == 3u) { return vec3f(mix(1.0, shade, 0.65), 0.0, 0.0); }
+            return vec3f(shade, select(0.0, 0.5, tone > 0.82 && side > 0.5), 0.0);
+        }
+        case 5u: { // Wide plates, as on a belly
+            let band = floor(c.y / 4.0);
+            let line = c.y - band * 4.0;
+            return vec3f(select(0.97 + hash21(vec2f(band, seed)) * 0.10 + r * 0.03, 0.74, line < 0.5), 0.0, 0.0);
+        }
+        case 6u: { // The skin of a wing: thin lines and soft areas
+            let bend = floor(c.y / 5.0 + hash21(vec2f(floor(c.y / 5.0), shift.x)) * 2.0);
+            let line = c.x + bend - 7.0 * floor((c.x + bend) / 7.0);
+            let across = c.y + floor(c.x / 4.0) - 9.0 * floor((c.y + floor(c.x / 4.0)) / 9.0);
+            let shade = 0.93 + soft_noise((c + shift) * 0.22) * 0.18 + r * 0.03;
+            return vec3f(shade - select(0.0, 0.17, line < 0.5) - select(0.0, 0.09, across < 0.5), 0.0, 0.0);
+        }
+        case 7u: { // Cloth: threads that cross
+            let odd = (u32(c.x) + u32(c.y)) % 2u == 0u;
+            return vec3f(select(0.93, 1.05, odd) + r * 0.05 - select(0.0, 0.07, u32(c.y) % 5u == 0u), 0.0, 0.0);
+        }
+        case 8u: { return vec3f(0.92 + soft_noise((c + shift) * 0.5) * 0.16 - select(0.0, 0.14, r > 0.93), 0.0, 0.0); } // Leather
+        case 9u: { // Bark
+            let column = hash21(vec2f(c.x + shift.x, floor((c.y + c.x * 2.0) / 6.0)));
+            return vec3f(select(0.88 + column * 0.24 + r * 0.06, 0.62, column < 0.22), 0.0, 0.0);
+        }
+        case 10u: { // Stone
+            let area = soft_noise((c + shift) * 0.30);
+            return vec3f(0.84 + floor(area * 4.0) * 0.09 + r * 0.09 - select(0.0, 0.18, abs(area - 0.5) < 0.025), 0.0, 0.0);
+        }
+        case 11u: { // Ice with bright cracks
+            let area = soft_noise((c + shift) * 0.20);
+            let crack = abs(area - 0.5) < 0.035 || abs(soft_noise((c.yx + shift) * 0.16) - 0.45) < 0.022;
+            return vec3f(0.93 + area * 0.14 + r * 0.03, select(0.0, 0.8, crack), select(0.0, 0.10, crack));
+        }
+        case 12u: { // Leaves
+            let leaf = hash21(floor((c + vec2f(floor(c.y / 2.0), 0.0)) / 2.0) + shift);
+            return vec3f(0.74 + leaf * 0.42 + r * 0.08, 0.0, 0.0);
+        }
+        case 13u: { // Sand with long waves
+            let wave = c.y + floor(soft_noise(vec2f(c.x * 0.22 + shift.x, shift.y)) * 4.0);
+            let line = wave - 4.0 * floor(wave / 4.0);
+            return vec3f(0.99 + r * 0.07 - select(0.0, 0.17, line < 0.5) + select(0.0, 0.05, line > 2.5), 0.0, 0.0);
+        }
+        case 14u: { // Metal with a rivet near each corner
+            let near = min(c, size - 1.0 - c);
+            let rivet = all(near > vec2f(0.5)) && all(near < vec2f(1.6)) && min(size.x, size.y) > 6.0;
+            return vec3f(0.95 + hash21(vec2f(c.y, seed)) * 0.08 + r * 0.03, select(0.0, 0.7, rivet), 0.0);
+        }
+        case 15u: { return vec3f(0.97 + soft_noise((c + shift) * 0.4) * 0.05 + r * 0.02, 0.0, 0.0); } // Skin
+        case 16u: { // Horn with rings
+            return vec3f(select(0.98, 0.80, u32(c.y) % 3u == 0u) + r * 0.08, 0.0, 0.0);
+        }
+        case 17u: { // Crystal with flat areas that shine
+            let area = floor((c.x + c.y * 1.5 + seed) / 4.0);
+            let tone = hash21(vec2f(area, floor((c.x - c.y) / 5.0)) + shift);
+            return vec3f(0.80 + tone * 0.36, select(0.0, 0.75, tone > 0.86), select(0.0, 0.35, tone > 0.86));
+        }
+        case 18u: { // A shell with large plates
+            let q = c - 6.0 * floor(c / 6.0);
+            let near = min(min(q.x, q.y), min(5.0 - q.x, 5.0 - q.y));
+            return vec3f(select(0.98 + near * 0.07, 0.68, min(q.x, q.y) < 0.5) + r * 0.05, 0.0, 0.0);
+        }
+        case 19u: { // The cap of a mushroom with square spots
+            let block = floor(c / 4.0);
+            let tone = hash21(block + shift);
+            let q = c - block * 4.0;
+            let is_spot = tone > 0.66 && max(q.x, q.y) < 2.5 && min(q.x, q.y) > 0.5;
+            return vec3f(0.90 + soft_noise((c + shift) * 0.35) * 0.18 + r * 0.03, select(0.0, 0.85, is_spot), select(0.0, 0.25, is_spot));
+        }
+        case 20u: { return vec3f(0.96 + r * 0.07 - select(0.0, 0.16, r > 0.94), 0.0, 0.0); } // Bone
+        case 21u: { // Dark rock with cracks of lava
+            let area = soft_noise((c + shift) * 0.24);
+            let crack = abs(area - 0.5) < 0.045;
+            let pulse = 0.75 + 0.25 * sin(u.camera.w * 1.6 + c.x * 0.4 + seed);
+            return vec3f(0.80 + floor(area * 4.0) * 0.10 + r * 0.10, select(0.0, 0.95, crack), select(0.0, 0.75 * pulse, crack));
+        }
+        case 22u: { // The night sky with stars
+            let star = r > 0.955;
+            let pulse = 0.7 + 0.3 * sin(u.camera.w * 1.8 + r * 900.0);
+            return vec3f(0.86 + soft_noise((c + shift) * 0.18) * 0.34, select(0.0, 0.9, star), select(0.0, 0.9 * pulse, star));
+        }
+        case 23u: { // Petals
+            let row = floor(c.y / 4.0);
+            let x = c.x + (row - 2.0 * floor(row / 2.0)) * 2.0;
+            let q = vec2f(x - 4.0 * floor(x / 4.0), c.y - row * 4.0);
+            let is_mark = hash21(vec2f(floor(x / 4.0), row) + shift) > 0.72;
+            return vec3f(0.90 + q.y * 0.05 - select(0.0, 0.14, q.x < 0.5), select(0.0, 0.45 + q.y * 0.1, is_mark && q.x > 0.5), 0.0);
+        }
+        case 24u: { // A storm: long clouds and small flashes
+            let cloud = soft_noise(vec2f(c.x * 0.14, c.y * 0.42) + shift);
+            let step = floor(hash21(vec2f(floor(c.x / 2.0), shift.y)) * 3.0);
+            let is_flash = abs(c.y - size.y * 0.5 - step + 1.0) < 0.6 && hash21(vec2f(floor(c.x / 9.0), shift.x)) > 0.62;
+            return vec3f(0.80 + cloud * 0.38 + r * 0.03, select(0.0, 0.9, is_flash), select(0.0, 0.30, is_flash));
+        }
+        case 28u: { // The thick skin of a cow, a horse, or a monster
+            return vec3f(0.84 + soft_noise((c + shift) * vec2f(0.45, 0.22)) * 0.24 + r * 0.09, 0.0, 0.0);
+        }
+        default: { return vec3f(1.0, 0.0, 0.0); }
+    }
+}
 
 @fragment fn shape_fragment(in: ShapeVertex) -> @location(0) vec4f {
     let n = normalize(in.normal);
@@ -247,7 +401,21 @@ fn shape_place(s: ShapeInput) -> vec3f { return s.x.xyz * s.point.x + s.y.xyz * 
     light += u.ambient_color.rgb * (0.65 + 0.35 * n.y) * pow(max(in.light.x, 0.0), 1.7);
     light += in.light.yzw * in.light.yzw * LAMP + least_light();
     let rim = pow(1.0 - saturate(dot(n, -normalize(in.relative))), 3.0);
-    let color = in.color * light * (1.0 + rim * 0.5) + in.color * in.glow;
+    // The picture becomes one flat color when its squares are smaller than the points of the screen.
+    let grid = fwidth(in.grid);
+    let near = 1.0 - smoothstep(0.45, 1.3, max(grid.x, grid.y));
+    var paint = in.color;
+    var glow = in.glow;
+    let skin = u32(in.side.z);
+    if (skin != 0u && near > 0.0) {
+        let cell = clamp(floor(in.grid), vec2f(0.0), max(ceil(in.side.xy) - 1.0, vec2f(0.0)));
+        let picture = skin_at(skin, cell, in.side.xy, in.side.w);
+        let edge = min(cell, in.side.xy - 1.0 - cell);
+        let shade = picture.x * select(1.0, 0.93, min(edge.x, edge.y) < 0.5 && min(in.side.x, in.side.y) > 5.0);
+        paint = mix(paint, mix(paint * shade, in.mark, picture.y), near);
+        glow += picture.z * near;
+    }
+    let color = paint * light * (1.0 + rim * 0.5) + paint * glow;
     return vec4f(add_fog(color, in.relative), 1.0);
 }
 

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    pub const VERSION: u16 = 13;
+    pub const VERSION: u16 = 14;
     pub const LARGEST_CLIENT_MESSAGE: usize = 16 * 1024;
     pub const LARGEST_HOST_MESSAGE: usize = 1024 * 1024;
     pub const LARGEST_PLAYER_COUNT: usize = 8;
@@ -122,7 +122,7 @@ pub struct EntityState {
     /// The health and the condition of a living object.
     pub condition: u16,
     /// The coat and the armor of an animal.
-    pub coat: u16,
+    pub coat: u32,
     pub position: DVec3,
     pub yaw: f32,
 }

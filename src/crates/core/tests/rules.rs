@@ -523,11 +523,29 @@ fn vitals_are_kind_to_players() {
 }
 
 #[test]
+fn a_baby_dragon_is_a_new_type() {
+    let usual = |breed: u8| (breed, AnimalCoat { family: [breed; 4], ..Default::default() });
+    for _ in 0..50 {
+        let (breed, coat) = AnimalCoat::child(usual(7), usual(8));
+        assert!([7, 8].contains(&breed) && coat.is_mixed(breed) && coat.pattern > 0);
+        assert_eq!(coat.dragon_name(breed), if breed == 7 { "Tidesol" } else { "Soltide" });
+        let (tide, sol) = (AnimalKind::dragon_scale(7), AnimalKind::dragon_scale(8));
+        assert!(coat.dragon_scale(breed) > tide.min(sol) && coat.dragon_scale(breed) < tide.max(sol));
+        // The next generation can have more than two types.
+        let (next, second) = AnimalCoat::child((breed, coat), usual(1));
+        assert!(second.ancestors(next).contains(&1) && second.ancestors(next).contains(&breed));
+    }
+    // A coat that does not know the body shows a usual animal.
+    assert!(!AnimalCoat::default().is_mixed(5));
+    assert_eq!(AnimalCoat { family: [1, 1, 2, 2], ..Default::default() }.dragon_name(1), "Cinderime");
+}
+
+#[test]
 fn small_formats_keep_all_values() {
     for breed in 0..8 {
         let look = AnimalLook { is_young: breed % 2 == 0, is_tame: true, is_sitting: breed > 3, is_flying: true, breed, owner_color: 7 - breed, ..Default::default() };
         assert_eq!(AnimalLook::from_detail(look.detail()), look);
-        let coat = AnimalCoat { mate: Some(breed), pattern: 7 - breed, armor: breed % 4, is_growling: breed > 2 };
+        let coat = AnimalCoat { family: [breed, 15 - breed, 3, 9], pattern: 255 - breed, armor: breed % 4, is_growling: breed > 2 };
         assert_eq!(AnimalCoat::from_value(coat.value()), coat);
     }
     for value in 0..=u16::MAX >> 1 {

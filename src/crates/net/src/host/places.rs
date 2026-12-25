@@ -17,7 +17,7 @@ pub struct PetPlace {
 
 /// One half of the free space that a pet needs.
 fn radius(animal: &Animal) -> f64 {
-    let size = match animal.kind { A::Dragon => 3.2 * A::dragon_scale(animal.breed), A::Horse => 1.15, A::Cat => 0.6, A::Bird => 0.4, _ => 0.85 };
+    let size = match animal.kind { A::Dragon => 3.2 * animal.coat.dragon_scale(animal.breed), A::Horse => 1.15, A::Cat => 0.6, A::Bird => 0.4, _ => 0.85 };
     if animal.youth > 0.0 { size * 0.6 } else { size }
 }
 

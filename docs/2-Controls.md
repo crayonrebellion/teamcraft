@@ -76,9 +76,31 @@ When you look at an animal or a monster, its name and its health are below the c
 - Select an item, and then select **Drop** to throw it on the ground.
 - Use **Search** to find a recipe. Select **Ready now** to see only the recipes that you can make at this time.
 
+## Make an item
+
+1. Press E. The crafting panel shows all items that you can make.
+2. Click the item that you want. Its page shows each material, how many you have, and how many you need.
+3. If you do not know a material, click it. Its page tells you where to find it or how to make it.
+4. Select how many you want, and then select **Make**.
+
+If an item needs a special block, such as a workbench, the page shows its name. Stand near this block to make the item.
+
+Select **Remember on the screen** to keep the list of materials on the screen while you play. The list changes when you find a material. You can set this to on or off for each item in the crafting panel.
+
 ## Map
 
 - Drag the map to move it. North is at the top.
 - Use the plus and minus buttons to change the size.
 - Select **Find Me** to go back to your position.
 - The map shows the players, the nearest village, the villages that you saw, and the nearest ancient well.
+
+## Waypoints
+
+A waypoint marks a place that you want to find again.
+
+1. Open the map, and right-click a place. You can also select **Mark this place** to mark the place where you stand.
+2. Write a name, and select a symbol and a color.
+3. Select **Save**.
+4. Open the page of the waypoint, and select **Show me the direction** to see the direction and the distance at the top of the screen.
+
+A new waypoint is only for you. To share it, open its page and select the players who can see it. You can stop this at any time. Only the player who made a waypoint can change it or remove it.

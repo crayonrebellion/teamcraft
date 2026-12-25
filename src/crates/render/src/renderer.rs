@@ -1,7 +1,7 @@
 //! Draws the world with the graphics system of the computer: Metal, Vulkan, or Direct3D 12.
 
 use crate::camera::{Camera, Daylight, rows};
-use crate::figures::Shape;
+use crate::figures::{self, Shape};
 use crate::mesher::{ColumnMesh, Quad};
 use crate::paint::{SIZE, TextureID, paint};
 use bytemuck::{Pod, Zeroable, cast_slice};
@@ -271,7 +271,7 @@ impl Renderer {
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
 
         let data: Vec<Vec4> = picture.shapes.iter().chain(picture.overlays).flat_map(|s| {
-            [s.axes.x_axis.extend(0.0), s.axes.y_axis.extend(0.0), s.axes.z_axis.extend(0.0), (s.position - camera.position).as_vec3().extend(s.glow), s.color.extend(1.0), s.light]
+            [s.axes.x_axis.extend(s.skin as u8 as f32), s.axes.y_axis.extend(s.grain), s.axes.z_axis.extend(s.seed), (s.position - camera.position).as_vec3().extend(s.glow), s.color.extend(figures::packed(s.mark)), s.light]
         }).collect();
         self.shape_data.write(&self.device, &self.queue, cast_slice(&data));
         let (shape_count, all_count) = (picture.shapes.len() as u32, (picture.shapes.len() + picture.overlays.len()) as u32);

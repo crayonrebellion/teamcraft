@@ -42,10 +42,8 @@ pub struct Animal {
     pub find_delay: f64,
     /// A place that a curious wolf wants to see.
     pub wish: DVec3,
-    /// The second look and the marks of a baby with a mixed coat.
-    pub mate: Option<u8>,
-    pub pattern: u8,
-    pub armor: u8,
+    /// The ancestors, the marks, and the armor.
+    pub coat: AnimalCoat,
     /// A pet without health lies on the ground until somebody feeds it honeycomb.
     pub is_fallen: bool,
     /// A villager and a cat stay near this place.
@@ -71,7 +69,7 @@ impl Animal {
         Self {
             kind, body: PlayerBody::new(position), yaw: 0.0, youth: 0.0, gift_delay: 0.0, happy_time: 0.0, rest_time: 0.0, think_delay: 0.0, input: MoveInput::default(), breed, owner: None,
             owner_color: 0, trust: 0, is_sitting: false, joy_time: 0.0, attack_delay: 0.0, flight_time: 0.0, is_fighting: false, is_walking: false, is_hopping: false, health: kind.health(),
-            hurt_time: 0.0, fear_time: 0.0, foe: 0, ailments: Ailments::default(), find_delay: chance::between(40.0, 90.0), wish: DVec3::ZERO, mate: None, pattern: 0, armor: 0, is_fallen: false,
+            hurt_time: 0.0, fear_time: 0.0, foe: 0, ailments: Ailments::default(), find_delay: chance::between(40.0, 90.0), wish: DVec3::ZERO, coat: AnimalCoat { family: [breed; 4], ..Default::default() }, is_fallen: false,
             home: None, growl_time: 0.0, power, character, name: None, leash: None, is_kept: false,
         }
     }
@@ -313,8 +311,7 @@ impl GameHost {
                 if let Some(partner) = self.animals.get_mut(&other) { (partner.happy_time, partner.rest_time, partner.is_kept) = (0.0, 200.0, true); }
                 let child = self.add_animal(kind, position, true, 0);
                 let child = self.animals.get_mut(&child).unwrap();
-                let (breed, coat) = AnimalCoat::child((animal.breed, animal.mate), (partner.breed, partner.mate));
-                (child.breed, child.mate, child.pattern) = (breed, coat.mate, coat.pattern);
+                (child.breed, child.coat) = AnimalCoat::child((animal.breed, animal.coat), (partner.breed, partner.coat));
                 if kind.is_fighter() { child.power = if chance::coin() { animal.power } else { partner.power }; }
                 (child.home, child.is_kept) = (animal.home, true);
                 // The child of tame parents is also tame.
@@ -451,7 +448,7 @@ impl GameHost {
             let look = AnimalLook { is_young: a.youth > 0.0, is_bare: a.kind.gift_tool() == Some(Thing::Shears.into()) && a.gift_delay > 0.0, is_happy: a.happy_time > 0.0 || a.joy_time > 0.0,
                 is_tame: a.owner.is_some(), is_sitting: a.is_sitting, is_fighting: a.is_fighting, is_flying: a.body.is_flying, is_hurt: a.hurt_time > 0.0, breed: a.breed, owner_color: a.owner_color & 7,
                 is_fallen: a.is_fallen };
-            let coat = AnimalCoat { mate: a.mate, pattern: a.pattern, armor: a.armor, is_growling: a.growl_time > 0.0 && !a.is_fighting }.value();
+            let coat = AnimalCoat { is_growling: a.growl_time > 0.0 && !a.is_fighting, ..a.coat }.value();
             let condition = Condition { power: a.power, character: a.character, ..a.ailments.condition(a.health / a.kind.health()) }.value();
             EntityState { condition, coat, ..EntityState::simple(*id, a.kind.into(), look.detail(), a.body.position, a.yaw) }
         }));
@@ -473,9 +470,7 @@ impl GameHost {
             w.write_text(animal.owner.as_deref().unwrap_or(""));
             w.write(animal.power.map_or(0, |p| p as u8));
             w.write(animal.character as u8);
-            w.write(animal.mate.unwrap_or(255));
-            w.write(animal.pattern);
-            w.write(animal.armor);
+            w.write(animal.coat.value());
             w.write(animal.is_fallen);
             w.write(animal.health as f64);
             w.write(animal.home.is_some());
@@ -500,7 +495,7 @@ pub(super) fn load_animals(store: Option<&WorldStore>, first_id: u32) -> Result<
     let (mut result, mut leashes) = (BTreeMap::new(), vec![]);
     let Some(store) = store else { return Ok((result, leashes)) };
     // Older versions saved fewer values. Their data has a different name.
-    for version in (0..=4).rev() {
+    for version in (0..=5).rev() {
         let Some(data) = store.detail(&format!("animals {version}"))? else { continue };
         let mut r = ByteReader::new(&data);
         for index in 0..r.read::<u32>()? { result.insert(first_id + index, read_animal(&mut r, version, &mut leashes)?); }
@@ -509,7 +504,7 @@ pub(super) fn load_animals(store: Option<&WorldStore>, first_id: u32) -> Result<
     Ok((result, leashes))
 }
 
-fn read_animal(r: &mut ByteReader, version: u8, leashes: &mut Vec<DVec3>) -> Result<Animal, DataError> {
+pub(super) fn read_animal(r: &mut ByteReader, version: u8, leashes: &mut Vec<DVec3>) -> Result<Animal, DataError> {
     let kind = AnimalKind::from_raw(r.read()?).ok_or(DataError::Incorrect("animal"))?;
     let mut animal = Animal::new(kind, DVec3::get(r)?, 0);
     (animal.youth, animal.gift_delay, animal.rest_time) = (r.read()?, r.read()?, r.read()?);
@@ -522,9 +517,12 @@ fn read_animal(r: &mut ByteReader, version: u8, leashes: &mut Vec<DVec3>) -> Res
         animal.character = WolfCharacter::from_raw(r.read()?).unwrap_or(WolfCharacter::Loyal);
     }
     if version >= 3 {
-        animal.mate = Some(r.read::<u8>()?).filter(|m| *m != 255).map(|m| m % kind.breed_count());
-        animal.pattern = r.read::<u8>()? & 7;
-        animal.armor = r.read::<u8>()?.min(3);
+        animal.coat = if version >= 5 { AnimalCoat { is_growling: false, ..AnimalCoat::from_value(r.read()?) } } else {
+            // An old baby with two looks gets the new blended coat.
+            let (mate, pattern, armor) = (r.read::<u8>()?, r.read::<u8>()? & 7, r.read::<u8>()?.min(3));
+            let family = if mate == 255 { [animal.breed; 4] } else { [animal.breed, animal.breed, mate % kind.breed_count(), mate % kind.breed_count()] };
+            AnimalCoat { family, pattern: if mate == 255 { pattern } else { pattern * 30 + 1 }, armor, is_growling: false }
+        };
         animal.is_fallen = r.read()?;
         animal.health = (r.read::<f64>()? as f32).clamp(0.0, kind.health());
         // Only a pet can be in the world without health.

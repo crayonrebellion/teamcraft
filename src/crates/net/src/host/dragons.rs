@@ -9,6 +9,8 @@ pub struct Breath {
     pub velocity: DVec3,
     pub yaw: f32,
     pub power: WolfPower,
+    /// The type and the coat of the dragon. The breath of a mixed dragon has a new color.
+    pub look: (u8, AnimalCoat),
     /// The player who flies on the dragon.
     pub by: u16,
     /// A dragon with three heads has three breaths, and each of them is weaker.
@@ -44,7 +46,7 @@ impl GameHost {
         dragon.yaw = yaw_to(place - position);
         dragon.is_fighting = dragon.growl_time > GROWL_LENGTH;
         if !dragon.is_fighting { return true; }
-        let scale = AnimalKind::dragon_scale(dragon.breed);
+        let scale = dragon.coat.dragon_scale(dragon.breed);
         dragon.run(place, 3.0 * scale, true);
         if place.distance(position) < 1.4 + 3.0 * scale && dragon.attack_delay == 0.0 {
             dragon.attack_delay = 1.3;
@@ -97,7 +99,8 @@ impl GameHost {
         let Some(power) = dragon.power else { return };
         if !player.vitals.is_alive() || self.step_number - player.last_breath < 50 { return; }
         let (pose, step) = (player.pose, self.step_number);
-        let (scale, heads) = (AnimalKind::dragon_scale(dragon.breed), AnimalKind::dragon_heads(dragon.breed));
+        let (scale, heads) = (dragon.coat.dragon_scale(dragon.breed), AnimalKind::dragon_heads(dragon.breed));
+        let look = (dragon.breed, dragon.coat);
         self.player_mut(number).last_breath = step;
         let (center, chest) = (pose.view(), pose.position + v(0.0, 2.4 * scale, 0.0));
         // The breath starts at the mouth. When a block is between the body and the mouth, it starts in front of this block.
@@ -107,7 +110,7 @@ impl GameHost {
             let mut far = 0.0;
             while far < 3.2 * scale && self.is_open(BlockPosition::at(chest + view * (far + 0.4))) { far += 0.4; }
             let id = self.new_id();
-            self.breaths.insert(id, Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, by: number, strength: [1.0, 0.7, 0.5][heads - 1], age: 0.0, hits: HashSet::new() });
+            self.breaths.insert(id, Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, look, by: number, strength: [1.0, 0.7, 0.5][heads - 1], age: 0.0, hits: HashSet::new() });
         }
     }
 

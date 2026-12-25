@@ -1,8 +1,8 @@
 # Recipes
 
-This page shows the recipes of version 0.8.
+This page shows the recipes of version 0.9.
 
-Press E to open the satchel. The list on the right shows all recipes. Stand near the correct block to use its recipes.
+Press E to open the satchel. The crafting panel shows all items that you can make. Click an item to see its materials and where to find them. Stand near the correct block to use its recipes.
 
 ## By hand
 
