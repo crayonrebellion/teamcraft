@@ -33,6 +33,9 @@ pub struct App {
     is_hidden: bool,
     last_pad: Instant,
     problem: Option<String>,
+    /// The game ends when the window is not in full screen, or at this time.
+    #[cfg(target_os = "macos")]
+    ending: Option<(u32, Instant)>,
 }
 
 fn icon() -> Option<Icon> {
@@ -63,13 +66,30 @@ fn open_view(event_loop: &ActiveEventLoop, game: &Game) -> Result<View, String> 
 
 impl App {
     pub fn new(game: Game) -> Self {
-        Self { game, view: None, pad: Pad::default(), is_focused: true, is_captured: false, is_full_screen: false, is_hidden: false, last_pad: Instant::now(), problem: None }
+        Self { game, view: None, pad: Pad::default(), is_focused: true, is_captured: false, is_full_screen: false, is_hidden: false, last_pad: Instant::now(), problem: None, #[cfg(target_os = "macos")] ending: None }
     }
 
     /// Opens the window, and returns when the player closes it.
     pub fn run(mut self, event_loop: EventLoop<Work>) -> Result<(), String> {
         event_loop.run_app(&mut self).map_err(|e| e.to_string())?;
         self.problem.map_or(Ok(()), Err)
+    }
+
+    /// Ends the game. On macOS, the window leaves full screen first.
+    fn end(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "macos")]
+        if let Some(view) = self.view.as_ref().filter(|v| v.window.fullscreen().is_some()) {
+            if self.ending.is_none() {
+                self.ending = Some((crate::mac::full_screen_exits(), Instant::now() + Duration::from_secs(4)));
+                // The world goes into its file during the animation.
+                self.game.model.leave(None);
+                view.window.set_fullscreen(None);
+            }
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if self.ending.is_some() { return; }
+        event_loop.exit();
     }
 
     fn capture_mouse(&mut self) {
@@ -88,6 +108,8 @@ impl App {
     fn draw(&mut self) {
         let Some(view) = &mut self.view else { return };
         let is_full_screen = settings::read(|s| s.is_full_screen);
+        #[cfg(target_os = "macos")]
+        let is_full_screen = if self.ending.is_some() { self.is_full_screen } else { is_full_screen };
         if is_full_screen != self.is_full_screen {
             self.is_full_screen = is_full_screen;
             view.window.set_fullscreen(is_full_screen.then_some(Fullscreen::Borderless(None)));
@@ -155,6 +177,8 @@ impl App {
 impl ApplicationHandler<Work> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.view.is_some() { return; }
+        #[cfg(target_os = "macos")]
+        crate::mac::prepare();
         match open_view(event_loop, &self.game) {
             Ok(view) => self.view = Some(view),
             Err(problem) => { self.problem = Some(problem); event_loop.exit(); }
@@ -168,7 +192,7 @@ impl ApplicationHandler<Work> for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let is_used = match &event {
-            WindowEvent::CloseRequested => return event_loop.exit(),
+            WindowEvent::CloseRequested => return self.end(event_loop),
             WindowEvent::RedrawRequested => return self.draw(),
             WindowEvent::Resized(size) => {
                 if let Some(view) = self.view.as_mut().filter(|_| size.width > 0 && size.height > 0) {
@@ -197,6 +221,10 @@ impl ApplicationHandler<Work> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "macos")]
+        if self.ending.is_some_and(|(exits, limit)| crate::mac::full_screen_exits() != exits || Instant::now() > limit) { return event_loop.exit(); }
+        #[cfg(target_os = "macos")]
+        if crate::mac::wants_quit() { self.end(event_loop); }
         let Some(view) = &mut self.view else { return };
         // The game continues when the window is not visible, because this player can be the host.
         if self.game.now() - self.game.last_update > 0.25 { self.game.update(&mut view.screen); }

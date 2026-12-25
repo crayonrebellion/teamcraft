@@ -984,7 +984,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-audio"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "cpal",
  "glam",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "glam",
  "lzfse_rust",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-net"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "glimmer-core",
  "mdns-sd",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-render"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1032,8 +1032,9 @@ dependencies = [
 
 [[package]]
 name = "glimmerdeep"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
+ "block2 0.6.2",
  "chrono",
  "egui",
  "egui-wgpu",
@@ -1046,6 +1047,9 @@ dependencies = [
  "glimmer-render",
  "if-addrs",
  "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "pollster",
  "rayon",
  "serde",

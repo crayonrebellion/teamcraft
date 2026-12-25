@@ -3,6 +3,8 @@
 pub mod demo;
 pub mod game;
 pub mod guide;
+#[cfg(target_os = "macos")]
+pub mod mac;
 pub mod map;
 pub mod model;
 pub mod pad;

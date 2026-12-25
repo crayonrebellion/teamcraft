@@ -1,0 +1,64 @@
+//! Parts that only macOS needs.
+//!
+//! macOS keeps the last picture of a full screen window on the display for about 15 seconds when its program ends.
+//! The player then sees a frozen game. So the window must leave full screen before the game ends.
+
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{NSApplication, NSMenuItem, NSWindowDidExitFullScreenNotification};
+use objc2_foundation::{NSNotification, NSNotificationCenter};
+use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+static EXIT_COUNT: AtomicU32 = AtomicU32::new(0);
+static WANTS_QUIT: AtomicBool = AtomicBool::new(false);
+
+define_class!(
+    /// Gets the Quit command from the menu.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct Quitter;
+
+    impl Quitter {
+        #[unsafe(method(quitGame:))]
+        fn quit_game(&self, _: Option<&AnyObject>) { WANTS_QUIT.store(true, Ordering::Relaxed); }
+    }
+);
+
+/// Did the player select Quit?
+pub fn wants_quit() -> bool { WANTS_QUIT.load(Ordering::Relaxed) }
+
+/// How many times a window left full screen. The number changes at the end of the animation.
+pub fn full_screen_exits() -> u32 { EXIT_COUNT.load(Ordering::Relaxed) }
+
+fn quit_item() -> Option<Retained<NSMenuItem>> {
+    let menu = NSApplication::sharedApplication(MainThreadMarker::new()?).mainMenu()?;
+    let items = (0..menu.numberOfItems()).filter_map(|i| menu.itemAtIndex(i)?.submenu()).flat_map(|m| (0..m.numberOfItems()).filter_map(move |i| m.itemAtIndex(i)));
+    items.into_iter().find(|item| item.keyEquivalent().to_string() == "q")
+}
+
+/// Counts the exits from full screen, and sends Command-Q to the game. Without this change, Command-Q ends the program immediately.
+pub fn prepare() {
+    let count = RcBlock::new(|_: NonNull<NSNotification>| { EXIT_COUNT.fetch_add(1, Ordering::Relaxed); });
+    // The observer stays until the program ends.
+    std::mem::forget(unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(NSWindowDidExitFullScreenNotification), None, None, &count) });
+    let (Some(item), Some(main)) = (quit_item(), MainThreadMarker::new()) else { return };
+    let quitter: Retained<Quitter> = unsafe { msg_send![Quitter::alloc(main), init] };
+    unsafe {
+        item.setTarget(Some(&quitter));
+        item.setAction(Some(sel!(quitGame:)));
+    }
+    // The menu item does not keep its target.
+    std::mem::forget(quitter);
+}
+
+/// The self-test uses the menu item in the same way as the player. The old way ends the program immediately.
+pub fn quit(is_old_way: bool) {
+    let (Some(item), Some(main)) = (quit_item(), MainThreadMarker::new()) else { return };
+    if is_old_way {
+        let app = NSApplication::sharedApplication(main);
+        let _: () = unsafe { msg_send![&*app, performSelector: sel!(terminate:), withObject: None::<&AnyObject>, afterDelay: 0.1f64] };
+    } else if let Some(menu) = unsafe { item.menu() } { menu.performActionForItemAtIndex(menu.indexOfItem(&item)); }
+}

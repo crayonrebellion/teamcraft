@@ -3,6 +3,7 @@
 //!   --demo-join <folder> --port <number>    joins the world
 //!   --demo-look <folder>                    makes pictures of all panels
 //!   --demo-tour <folder>                    visits a village, a storm, and the Underglow, and flies on a dragon
+//!   --demo-exit <folder>                    ends the game with Command-Q in full screen on macOS (with --old-way: immediately)
 //!   --demo-speed <folder>                   measures the time of each picture
 //! Each test can also have "--no-window" and "--mode survival".
 
@@ -23,7 +24,7 @@ pub fn value(name: &str) -> Option<String> { std::env::args().skip_while(|a| a !
 pub fn has(name: &str) -> bool { std::env::args().any(|a| a == name) }
 
 /// The name of the test and its folder.
-pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-tour", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
+pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-tour", "--demo-exit", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
 
 /// Sends work to the main thread from the thread of the test.
 pub struct Remote { send: Box<dyn Fn(Work) + Send>, folder: PathBuf, name: String, report: Vec<String> }
@@ -87,7 +88,7 @@ pub fn prepare(name: &str, folder: &Path) {
 pub fn start(name: &'static str, folder: PathBuf, send: Box<dyn Fn(Work) + Send>) {
     let player = if name == "--demo-join" { "Leo" } else { "Mia" };
     let remote = Remote { send, folder, name: player.into(), report: vec![format!("player {player}")] };
-    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-tour" => tour(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
+    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-tour" => tour(remote), "--demo-exit" => exit(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
 }
 
 /// Runs the game without a window until the test ends.
@@ -229,6 +230,19 @@ fn tour(mut remote: Remote) {
         let id = host.wake_warden(); host.move_creature(id, place); });
     remote.wait(0.8);
     remote.picture("warden");
+    remote.finish();
+}
+
+/// Ends the game in full screen in the same way as the player.
+fn exit(mut remote: Remote) {
+    if !open(&mut remote, false) { return remote.finish(); }
+    settings::change(|s| s.is_full_screen = true);
+    remote.wait(4.0);
+    remote.say(format!("size in full screen {:?}", remote.run(|game, _| game.size)));
+    let _ = std::fs::write(remote.folder.join("Mia.txt"), remote.report.join("\n") + "\n");
+    #[cfg(target_os = "macos")]
+    remote.run(|_, _| crate::mac::quit(has("--old-way")));
+    #[cfg(not(target_os = "macos"))]
     remote.finish();
 }
 
