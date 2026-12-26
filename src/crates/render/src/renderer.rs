@@ -151,7 +151,7 @@ impl Renderer {
     }
 
     pub fn new(device: &Device, queue: &Queue, output: TextureFormat) -> Self {
-        let world = device.create_shader_module(include_wgsl!("shaders.wgsl"));
+        let world = device.create_shader_module(ShaderModuleDescriptor { label: Some("shaders.wgsl and pencils.wgsl"), source: ShaderSource::Wgsl(concat!(include_str!("shaders.wgsl"), include_str!("pencils.wgsl")).into()) });
         let ending = device.create_shader_module(include_wgsl!("finish.wgsl"));
         let entry = |binding: u32, visibility: ShaderStages, ty: BindingType| BindGroupLayoutEntry { binding, visibility, ty, count: None };
         let layout = |entries: &[BindGroupLayoutEntry]| device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: None, entries });
@@ -276,6 +276,8 @@ impl Renderer {
             }
         }
         if wanted == self.style { return; }
+        // These styles use the same pictures, and only the shader is different.
+        if wanted.has_squares() && self.style.has_squares() { self.style = wanted; return; }
         let (sender, receiver) = channel();
         let (device, queue) = (self.device.clone(), self.queue.clone());
         std::thread::spawn(move || { let _ = sender.send(make_textures(&device, &queue, wanted)); });
@@ -455,10 +457,10 @@ fn make_target(device: &Device, format: TextureFormat, (width, height): (u32, u3
 
 /// Paints all block pictures. The smaller copies use the mean of the light, and not the mean of the screen values.
 fn make_textures(device: &Device, queue: &Queue, style: Style) -> TextureView {
-    let wide = if style == Style::Original { SIZE as usize } else { FINE };
+    let wide = if style.has_squares() { SIZE as usize } else { FINE };
     let levels = wide.ilog2() + 1;
     let layers: Vec<Vec<u8>> = TextureID::ALL.par_iter().map(|id| {
-        let (mut all, mut level, mut size) = (if style == Style::Original { paint(*id) } else { paint_styled(*id, style) }, vec![], wide);
+        let (mut all, mut level, mut size) = (if style.has_squares() { paint(*id) } else { paint_styled(*id, style) }, vec![], wide);
         level.extend(all.chunks(4).map(|c| Vec4::new(light(c[0]), light(c[1]), light(c[2]), c[3] as f32 / 255.0)));
         while size > 1 {
             size /= 2;

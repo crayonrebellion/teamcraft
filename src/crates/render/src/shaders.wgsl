@@ -208,6 +208,7 @@ fn wash(paint: vec3f, world: vec3f, normal: vec3f) -> vec3f {
 }
 
 @fragment fn block_fragment(in: BlockVertex) -> @location(0) vec4f {
+    let dots = max(fwidth(in.uv), vec2f(0.00001));
     let paint = paint_at(in.uv, in.paint);
     if (is_hole(in.uv, in.paint, in.flags, paint.a)) { discard; }
     let world = in.relative + u.camera.xyz;
@@ -222,6 +223,7 @@ fn wash(paint: vec3f, world: vec3f, normal: vec3f) -> vec3f {
     let sun = u.sun_color.rgb * facing * mix(1.0, shadow, u.sun_direction.w) * smoothstep(0.25, 0.8, sky);
     let ambient = u.ambient_color.rgb * (0.62 + 0.38 * normal.y) * pow(max(sky, 0.0), 1.7);
     let total = (ambient + light * light * LAMP + least_light()) * mix(0.42, 1.0, in.open) + sun * mix(0.75, 1.0, in.open);
+    if (has_pencils()) { return pencil_block(in, paint, total, dots); }
     var result = color * styled_light(total);
     if ((in.flags & 4u) != 0u) { result += paint.rgb * (1.0 - paint.a) * 2.2; }
     if (u.chosen.w > 0.5) {
@@ -499,7 +501,7 @@ fn styled_light(light: vec3f) -> vec3f {
     var glow = in.glow;
     let skin = u32(in.side.z);
     let style = u32(u.sun_color.w);
-    if (style != 0u) {
+    if (style != 0u && !has_pencils()) {
         let s = styled_paint(style, skin, in.grid, in.side.xy, in.side.w, in.color, in.mark, max(grid.x, grid.y));
         paint = s.rgb;
         glow += s.w;
@@ -512,11 +514,13 @@ fn styled_light(light: vec3f) -> vec3f {
         paint = mix(paint, mix(paint * shade, in.mark, picture.y), near);
         glow += picture.z * near;
     }
+    if (has_pencils()) { return pencil_shape(in, paint, light, glow, grid); }
     let color = paint * light * (1.0 + rim * 0.5) + paint * glow;
     return vec4f(add_fog(color, in.relative), 1.0);
 }
 
 @fragment fn water_fragment(in: BlockVertex) -> @location(0) vec4f {
+    let dots = fwidth(in.uv);
     let world = in.relative + u.camera.xyz;
     let t = u.camera.w;
     let p = world.xz * 0.55;
@@ -529,6 +533,7 @@ fn styled_light(light: vec3f) -> vec3f {
     let edge = 0.04 + 0.96 * pow(1.0 - saturate(abs(dot(normal, to_eye))), 5.0);
     let sky = in.light.x;
     let shadow = shadow_at(in.relative, in.normal);
+    if (has_pencils()) { return pencil_water(in, smoothstep(0.52, 0.60, soft_noise(vec2f(p.x * 0.8 + a * 0.6, p.y * 3.4) + b * 0.3)), shadow, dots); }
     let base = paint * (u.ambient_color.rgb * sky * 0.8 + u.sun_color.rgb * 0.25 * shadow * sky + in.light.yzw * in.light.yzw * 1.6 + 0.01);
     var mirror = reflect(-to_eye, normal);
     mirror.y = abs(mirror.y);
@@ -546,10 +551,8 @@ struct ScreenVertex { @builtin(position) position: vec4f, @location(0) uv: vec2f
 
 fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(fract(grid.y) - 0.5)); }
 
-@fragment fn sky_fragment(in: ScreenVertex) -> @location(0) vec4f {
-    let far = u.inverse_view_projection * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1.0, 1.0);
-    let d = normalize(far.xyz / far.w);
-    if (u.fog.z > 0.5) { return vec4f(add_fog(vec3f(0.0), d * 60.0), 1.0); }
+fn sky_picture(d: vec3f) -> vec3f {
+    if (u.fog.z > 0.5) { return add_fog(vec3f(0.0), d * 60.0); }
     var color = sky_color(d);
     if (u.sky_horizon.w < 0.0) {
         // Square crystals are in the roof of the Underglow.
@@ -560,7 +563,7 @@ fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(frac
             let crystal = mix(vec3f(0.25, 0.95, 0.88), vec3f(0.95, 0.45, 0.75), step(0.5, fract(value * 91.0)));
             color += step(0.93, value) * form * crystal * (0.5 + 0.25 * sin(u.camera.w + value * 60.0)) * smoothstep(0.05, 0.4, d.y);
         }
-        return vec4f(color, 1.0);
+        return color;
     }
     // The sun is a square.
     let s = u.sun_direction.xyz;
@@ -575,5 +578,14 @@ fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(frac
         let cloud = step(0.56 - 0.30 * u.fog.w, cloud_noise(floor(p * 9.0) / 9.0)) * smoothstep(0.02, 0.22, d.y);
         color = mix(color, u.ambient_color.rgb * 0.75 + u.sun_color.rgb * 0.30, cloud * 0.75);
     }
+    return color;
+}
+
+@fragment fn sky_fragment(in: ScreenVertex) -> @location(0) vec4f {
+    let far = u.inverse_view_projection * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1.0, 1.0);
+    let d = normalize(far.xyz / far.w);
+    let change = fwidth(d);
+    let color = sky_picture(d);
+    if (has_pencils()) { return pencil_sky(color, d, change, in.position.xy); }
     return vec4f(color, 1.0);
 }

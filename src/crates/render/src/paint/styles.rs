@@ -19,10 +19,15 @@ pub enum Style {
     #[default]
     Original,
     Storybook, Ink, Watercolor,
+    /// A drawing on paper. The strokes come from `pencils.wgsl`.
+    ColorPencils,
 }
 
 impl Style {
-    pub const ALL: [Style; 4] = [Style::Original, Style::Storybook, Style::Ink, Style::Watercolor];
+    pub const ALL: [Style; 5] = [Style::Original, Style::Storybook, Style::Ink, Style::Watercolor, Style::ColorPencils];
+
+    /// The style uses the block pictures with large square pixels. The shader does all other work.
+    pub fn has_squares(self) -> bool { matches!(self, Style::Original | Style::ColorPencils) }
 
     /// The style with this number. An unknown number gives the original look.
     pub fn number(number: usize) -> Style { Self::ALL.get(number).copied().unwrap_or_default() }
@@ -34,13 +39,14 @@ impl Style {
             Style::Storybook => "Storybook",
             Style::Ink => "Ink and watercolor",
             Style::Watercolor => "Watercolor",
+            Style::ColorPencils => "Color pencils",
         }
     }
 
     /// Each style has its own greens. Other colors change only a small amount.
     fn grade(self, c: Vec3) -> Vec3 {
         let (green, all) = match self {
-            Style::Original => return c,
+            Style::Original | Style::ColorPencils => return c,
             Style::Storybook => (Vec3::new(0.70, 0.72, 0.62), Vec3::new(0.98, 0.95, 0.95)),
             Style::Ink => (Vec3::new(0.80, 0.82, 0.70), Vec3::new(0.98, 0.96, 0.94)),
             Style::Watercolor => (Vec3::new(0.70, 0.84, 0.66), Vec3::new(0.98, 0.95, 0.97)),
@@ -52,7 +58,7 @@ impl Style {
     pub(crate) fn mood(self) -> Option<[Vec3; 4]> {
         let v = Vec3::new;
         Some(match self {
-            Style::Original => return None,
+            Style::Original | Style::ColorPencils => return None,
             Style::Storybook => [v(1.30, 1.04, 0.70), v(0.66, 0.70, 0.88), v(0.86, 0.68, 0.46), v(0.24, 0.40, 0.50)],
             Style::Ink => [v(1.0, 0.98, 0.92), v(1.0, 0.98, 0.94), v(0.92, 0.87, 0.74), v(0.52, 0.66, 0.70)],
             Style::Watercolor => [v(0.90, 0.86, 0.80), v(1.10, 1.08, 1.18), v(0.78, 0.86, 0.92), v(0.26, 0.52, 0.82)],
@@ -321,7 +327,7 @@ pub fn paint_styled(id: TextureID, style: Style) -> Vec<u8> {
             let base = |tone: f32| if class == Class::Other { fixed[i].truncate() } else { colors.at(tone) };
             let ground = Ground { p, relief, x, y, u, v, seed, class, is_side };
             let mut color = match style {
-                Style::Original => base(p.tone),
+                Style::Original | Style::ColorPencils => base(p.tone),
                 Style::Storybook => ground.storybook(&colors, base),
                 Style::Ink => ground.ink(&colors, base),
                 Style::Watercolor => ground.watercolor(&colors, base),

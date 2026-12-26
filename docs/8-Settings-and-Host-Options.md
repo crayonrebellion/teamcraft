@@ -33,7 +33,7 @@ Select **Settings** in the menu, or press Esc and select **Settings**.
 | Mouse speed | Slow to fast |
 | Reverse up and down | On or off |
 | Show the guide | On or off |
-| Look of the world | Original, Storybook, Ink and watercolor, or Watercolor |
+| Look of the world | Original, Storybook, Ink and watercolor, Watercolor, or Color pencils |
 | View distance | 128 to 256 blocks. Select a smaller distance on a slow Mac. |
 | Keys | Click a key, and then press the new key |
 | Usual Keys | Sets all keys back to their first values |
@@ -52,6 +52,7 @@ A look changes the pictures of the blocks, the skins of the creatures, and the l
 | Storybook | Brush marks and warm light |
 | Ink and watercolor | Lines from a pen and thin color on paper |
 | Watercolor | Layers of clear color, without lines |
+| Color pencils | Strokes from color pencils on paper. This look needs the most work from the graphics card, so select a different look on a slow computer. |
 
 ## Saved worlds
 

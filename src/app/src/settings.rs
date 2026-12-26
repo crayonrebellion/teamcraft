@@ -238,6 +238,7 @@ mod tests {
         // An older file has no look, and a newer version can have more looks.
         assert!(serde_json::from_str::<Settings>("{\"music_volume\": 0.1}").unwrap().style() == Style::Original);
         assert!(serde_json::from_str::<Settings>("{\"look\": 3}").unwrap().style() == Style::Watercolor);
+        assert!(serde_json::from_str::<Settings>("{\"look\": 4}").unwrap().style() == Style::ColorPencils);
         assert!(serde_json::from_str::<Settings>("{\"look\": 99}").unwrap().style() == Style::Original);
     }
 }
