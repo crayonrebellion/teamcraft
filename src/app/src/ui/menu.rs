@@ -12,9 +12,16 @@ struct NewWorld { name: String, seed: String, mode: Mode, is_peaceful: bool, kee
 enum Dialog { NewWorld(NewWorld), Join { game: Option<FoundGame>, address: String, code: String }, Trash(SavedWorld), Settings }
 
 /// The condition of the first screen.
-pub struct Menu { is_shared: bool, dialog: Option<Dialog>, wants_focus: bool, pub options: options::Options }
+pub struct Menu {
+    is_shared: bool,
+    dialog: Option<Dialog>,
+    wants_focus: bool,
+    pub options: options::Options,
+    /// The player clicked Exit. The window ends the game.
+    pub wants_exit: bool,
+}
 
-impl Default for Menu { fn default() -> Self { Self { is_shared: true, dialog: None, wants_focus: false, options: Default::default() } } }
+impl Default for Menu { fn default() -> Self { Self { is_shared: true, dialog: None, wants_focus: false, options: Default::default(), wants_exit: false } } }
 
 /// The colors of the sky behind the menu, from the top to the bottom.
 const SKY: [(f32, u32); 3] = [(0.0, 0x0D1B26), (0.55, 0x1D5058), (1.0, 0xC9793F)];
@@ -96,7 +103,11 @@ impl Menu {
                     if response.clicked() { s.player_color = i; }
                 }
             });
-            right(ui, |ui| if button(ui, "Settings", false).clicked() { self.open(Dialog::Settings); });
+            right(ui, |ui| {
+                // The first button is at the right end.
+                self.wants_exit |= button(ui, "Exit", false).clicked();
+                if button(ui, "Settings", false).clicked() { self.open(Dialog::Settings); }
+            });
         });
     }
 

@@ -2,12 +2,13 @@
 
 use super::*;
 use crate::settings::{self, Settings};
-use egui::{Align2, Grid, Sense, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
+use egui::{Align, Align2, Grid, Layout, Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, pos2, vec2};
 use glimmer_render::paint::Style;
 
 const LIST_WIDTH: f32 = 176.0;
 const PAGE_WIDTH: f32 = 584.0;
-const HEIGHT: f32 = 418.0;
+/// The height of each page. The page "Keys" is the longest, and the letters of some systems are taller than the letters of macOS.
+const HEIGHT: f32 = 450.0;
 const CARD: Vec2 = Vec2::new(184.0, 103.5);
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -62,16 +63,15 @@ pub fn show(ctx: &Context, options: &mut Options) -> bool {
             let line = ui.cursor().min;
             ui.painter().vline(line.x, line.y..=line.y + HEIGHT, Stroke::new(1.0, MIST.gamma_multiply(0.14)));
             ui.add_space(20.0);
-            ui.vertical(|ui| {
-                ui.set_width(PAGE_WIDTH);
-                ui.set_height(HEIGHT);
-                settings::change(|s| match options.topic {
-                    Topic::Look => look(ui, s, &mut options.cards),
-                    Topic::Screen => screen(ui, s),
-                    Topic::Sound => sound(ui, s),
-                    Topic::Mouse => mouse(ui, s),
-                    Topic::Keys => keys(ui, s, &mut options.waiting),
-                });
+            // The page has a fixed place, so the panel keeps its size when the player selects a different topic.
+            let place = ui.allocate_exact_size(vec2(PAGE_WIDTH, HEIGHT), Sense::hover()).0;
+            let ui = &mut ui.new_child(UiBuilder::new().max_rect(place).layout(Layout::top_down(Align::Min)));
+            settings::change(|s| match options.topic {
+                Topic::Look => look(ui, s, &mut options.cards),
+                Topic::Screen => screen(ui, s),
+                Topic::Sound => sound(ui, s),
+                Topic::Mouse => mouse(ui, s),
+                Topic::Keys => keys(ui, s, &mut options.waiting),
             });
         });
         ui.add_space(6.0);

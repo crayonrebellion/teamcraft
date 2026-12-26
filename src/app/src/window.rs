@@ -283,6 +283,7 @@ impl ApplicationHandler<Work> for App {
         if self.ending.is_some_and(|(exits, limit)| crate::mac::full_screen_exits() != exits || Instant::now() > limit) { return event_loop.exit(); }
         #[cfg(target_os = "macos")]
         if crate::mac::wants_quit() { self.end(event_loop); }
+        if self.game.menu.wants_exit { self.end(event_loop); }
         let Some(view) = &mut self.view else { return };
         // The game continues when the window is not visible, because this player can be the host.
         if self.game.now() - self.game.last_update > 0.25 { self.game.update(&mut view.screen); }

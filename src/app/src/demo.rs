@@ -282,6 +282,8 @@ fn exit(mut remote: Remote) {
     let size = remote.run(|game, _| game.size);
     remote.say(format!("size {old_size:?}, in full screen {size:?}{}", if size == old_size { ": THE WINDOW IS NOT IN FULL SCREEN" } else { "" }));
     let _ = std::fs::write(remote.folder.join("Mia.txt"), remote.report.join("\n") + "\n");
+    // The button Exit is on the first screen, so the player leaves the world first.
+    if has("--exit-button") { return remote.run(|game, _| { game.model.leave(None); game.menu.wants_exit = true; }); }
     #[cfg(target_os = "macos")]
     remote.run(|_, _| if has("--buttons") { crate::mac::push(false) } else { crate::mac::quit(has("--old-way")) });
     #[cfg(not(target_os = "macos"))]
