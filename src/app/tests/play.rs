@@ -437,3 +437,26 @@ fn the_keys_open_and_close_the_panels() {
     play.click("Leave the World");
     assert!(play.leaves);
 }
+
+#[test]
+fn escape_goes_back_one_step_from_the_settings() {
+    let mut play = Play::new(Mode::Survival);
+    play.tap(KeyCode::Escape);
+    play.run(0.2);
+    play.click("Keys and controls");
+    assert_eq!(play.session().panel, Panel::Settings);
+    play.run(0.2);
+    play.control("Map: J");
+    play.tap(KeyCode::Escape);
+    play.run(0.2);
+    assert_eq!(play.session().panel, Panel::Pause);
+    play.click("Continue");
+    assert_eq!(play.session().panel, Panel::None);
+    // The button with the cross closes the other panels.
+    for panel in [Panel::Satchel, Panel::Map, Panel::Runes] {
+        play.session().open(panel);
+        play.run(0.2);
+        play.click("Close");
+        assert_eq!(play.session().panel, Panel::None);
+    }
+}

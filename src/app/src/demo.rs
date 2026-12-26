@@ -12,6 +12,7 @@ use crate::game::Game;
 use crate::screen::Screen;
 use crate::session::{Panel, Session};
 use crate::settings;
+use crate::ui::options::Topic;
 use crate::window::Work;
 use glam::DVec3;
 use glimmer_core::*;
@@ -323,9 +324,17 @@ fn speed(mut remote: Remote) {
 
 /// One player looks at all the panels.
 fn look(mut remote: Remote) {
+    if let Some((width, height)) = value("--size").and_then(|v| { let (w, h) = v.split_once('x')?; Some((w.parse().ok()?, h.parse().ok()?)) }) { remote.run(move |game, _| game.size = (width, height)); }
     remote.picture("menu");
+    remote.run(|game, _| for (i, (name, mode)) in [("Treehouse Island", Mode::Survival), ("Castle of Leo", Mode::Creative), ("The long river", Mode::Survival)].into_iter().enumerate() {
+        let date = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000 - 90_000 * i as u64);
+        game.model.worlds.push(crate::model::SavedWorld { path: format!("{i}.glimmer").into(), name: name.into(), mode, date });
+    });
+    remote.picture("menu-worlds");
     remote.run(|game, _| game.menu.show_new_world());
     remote.picture("menu-new");
+    remote.run(|game, _| game.menu.show_settings());
+    remote.picture("menu-settings");
     if !open(&mut remote, true) { return remote.finish(); }
     remote.session(|s| (s.yaw, s.pitch) = (0.4, -0.15));
     let number = remote.session(|s| s.client.number);
@@ -364,7 +373,11 @@ fn look(mut remote: Remote) {
     });
     remote.picture("map-page");
     remote.session(|s| s.close_panel());
-    for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("settings", Panel::Settings), ("chat", Panel::Chat)] { remote.panel(name, panel); }
+    for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("chat", Panel::Chat)] { remote.panel(name, panel); }
+    for topic in Topic::ALL {
+        remote.run(move |game, _| game.panels.options.topic = topic);
+        remote.panel(&format!("settings-{topic:?}"), Panel::Settings);
+    }
     remote.session(move |s| { s.client.open_chest(feet + glam::IVec3::new(-2, 0, 0)); s.open(Panel::Satchel); });
     remote.wait(0.6);
     remote.picture("chest");

@@ -72,7 +72,7 @@ pub fn strong(ui: &mut Ui, text: impl Into<String>, size: f32, color: Color32) -
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response { colored(ui, text, 12.0, MIST.gamma_multiply(0.7)) }
 
 pub fn panel_frame() -> Frame {
-    Frame::new().fill(NIGHT.gamma_multiply(0.92)).inner_margin(Margin::same(22)).corner_radius(3).stroke(Stroke::new(1.0, MIST.gamma_multiply(0.14)))
+    Frame::new().fill(NIGHT.gamma_multiply(0.96)).inner_margin(Margin::same(22)).corner_radius(3).stroke(Stroke::new(1.0, MIST.gamma_multiply(0.14)))
 }
 
 /// The surface for a small text on top of the world.
@@ -82,12 +82,23 @@ pub fn row_frame() -> Frame { Frame::new().fill(MIST.gamma_multiply(0.07)).inner
 
 /// A panel in the center of the screen.
 pub fn panel<R>(ctx: &Context, name: &str, content: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Area::new(Id::unique(name)).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fade_in(false).show(ctx, |ui| panel_frame().show(ui, content).inner).inner
+    // Without this size, a list in the panel cannot be higher than 400 points.
+    egui::Area::new(Id::unique(name)).default_size(ctx.content_rect().size()).anchor(Align2::CENTER_CENTER, Vec2::ZERO).fade_in(false).show(ctx, |ui| panel_frame().show(ui, content).inner).inner
 }
 
 /// A panel that stops all the clicks behind it.
 pub fn dialog<R>(ctx: &Context, name: &str, content: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Modal::new(Id::unique(name)).frame(panel_frame().fill(NIGHT)).backdrop_color(NIGHT.gamma_multiply(0.6)).show(ctx, content).inner
+}
+
+/// A button that is only a text until the pointer is on it.
+pub fn quiet_button(ui: &mut Ui, name: &str) -> Response {
+    let galley = ui.painter().layout_no_wrap(name.into(), plain(13.0), MIST.gamma_multiply(0.75));
+    let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, 36.0), Sense::click());
+    if response.hovered() { ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(0.18)); }
+    ui.painter().galley(rect.center() - galley.size() / 2.0, galley, MIST);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), name));
+    response
 }
 
 pub fn button(ui: &mut Ui, name: &str, is_main: bool) -> Response { named_button(ui, name, is_main, name) }
@@ -103,6 +114,46 @@ pub fn named_button(ui: &mut Ui, name: &str, is_main: bool, long_name: &str) -> 
     ui.painter().galley(rect.center() - galley.size() / 2.0, galley, MIST);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), long_name));
     response
+}
+
+/// The strength of a wide button.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tone { Main, Usual, Quiet }
+
+/// A button with the full width of its column. The name starts at the left side.
+pub fn wide_button(ui: &mut Ui, name: &str, tone: Tone) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+    let fill = match (tone, response.hovered()) {
+        (Tone::Main, false) => AMBER,
+        (Tone::Main, true) => hex(0xFFC468),
+        (Tone::Usual, false) => MIST.gamma_multiply(0.13),
+        (_, true) => MIST.gamma_multiply(0.24),
+        (Tone::Quiet, false) => Color32::TRANSPARENT,
+    };
+    ui.painter().rect_filled(rect, 3.0, fill);
+    ui.painter().text(pos2(rect.min.x + 14.0, rect.center().y), Align2::LEFT_CENTER, name, bold(14.0), if tone == Tone::Main { NIGHT } else { MIST });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), tone == Tone::Main, name));
+    response.clicked()
+}
+
+/// A square button with a cross. It closes the panel.
+pub fn close_button(ui: &mut Ui) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::click());
+    ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(if response.hovered() { 0.28 } else { 0.13 }));
+    for step in -2..=2 {
+        let step = step as f32 * 3.0;
+        for y in [step, -step] { ui.painter().rect_filled(Rect::from_center_size(rect.center() + vec2(step, y), Vec2::splat(3.0)), 0.0, MIST); }
+    }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Close"));
+    response.clicked()
+}
+
+/// The title of a panel, with the button that closes the panel. Returns true after a click on the button.
+pub fn title_row(ui: &mut Ui, name: &str) -> bool {
+    ui.horizontal(|ui| {
+        strong(ui, name, 23.0, MIST);
+        right(ui, close_button)
+    }).inner
 }
 
 /// A small button for one group of a list.

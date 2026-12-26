@@ -185,7 +185,7 @@ impl Game {
 
     /// Handles a key. Returns true when the interface must not get the key.
     pub fn key(&mut self, code: KeyCode, meaning: &NamedKey, is_pressed: bool, is_repeat: bool) -> bool {
-        let waiting = if self.model.session.is_some() { &mut self.panels.waiting } else { &mut self.menu.waiting };
+        let waiting = if self.model.session.is_some() { &mut self.panels.options.waiting } else { &mut self.menu.options.waiting };
         if let Some(action) = *waiting {
             // The settings panel waits for a new key.
             if !is_pressed { return true; }

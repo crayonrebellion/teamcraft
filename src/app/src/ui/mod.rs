@@ -5,6 +5,7 @@ mod crafting;
 pub mod hud;
 mod map;
 pub mod menu;
+pub mod options;
 mod panels;
 mod satchel;
 mod style;
@@ -69,7 +70,7 @@ pub const WHOLE: Rect = Rect { min: Pos2::ZERO, max: Pos2::new(1.0, 1.0) };
 #[derive(Clone, Copy, PartialEq)]
 struct HostRules { is_peaceful: bool, hurts_players: bool, keeps_items: bool, is_guarded: bool }
 
-/// The condition of the open panel. It starts again for each new panel.
+/// The condition of the open panel. It starts again for each new panel, but the settings keep their topic.
 #[derive(Default)]
 pub struct Panels {
     /// Facts about the speed of the game for the pause panel.
@@ -98,8 +99,7 @@ pub struct Panels {
     map: map::MapView,
     /// The item below the mouse pointer.
     hover: Option<(ItemStack, Pos2)>,
-    /// The action that waits for a new key.
-    pub waiting: Option<Action>,
+    pub options: options::Options,
 }
 
 impl Panels {
@@ -114,7 +114,10 @@ impl Panels {
 
 /// Shows all the parts of the screen that are on top of the world. Returns true when the player leaves the world.
 pub fn game(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) -> bool {
-    if panels.last != Some(session.panel) { *panels = Panels { last: Some(session.panel), wants_focus: true, ..Default::default() }; }
+    if panels.last != Some(session.panel) {
+        *panels = Panels { last: Some(session.panel), wants_focus: true, options: std::mem::take(&mut panels.options), ..Default::default() };
+        panels.options.waiting = None;
+    }
     panels.hover = None;
     let mut leaves = false;
     let is_open = matches!(session.panel, Panel::None | Panel::Chat);
@@ -128,7 +131,7 @@ pub fn game(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
         Panel::Map => map::show(ctx, session, panels),
         Panel::Trade => panels::trade(ctx, session, panels, pictures),
         Panel::PetName => panels::pet_name(ctx, session, panels),
-        Panel::Settings => if panels::settings(ctx, &mut panels.waiting) { session.open(Panel::Pause); },
+        Panel::Settings => if options::show(ctx, &mut panels.options) { session.open(Panel::Pause); },
         Panel::None | Panel::Chat => {}
     }
     if session.client.faint_reason.is_some() { panels::faint(ctx, session); }

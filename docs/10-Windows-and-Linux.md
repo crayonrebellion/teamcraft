@@ -35,7 +35,7 @@ The game works on all three systems. Version 0.9 adds waypoints, a new crafting 
 ## Help
 
 - **The list does not show the game:** select **Enter an Address**. The host sees the address after Esc.
-- **The game is slow:** press Esc, select **Settings**, and make the view distance smaller.
+- **The game is slow:** press Esc, select **Settings > Screen**, and make the view distance smaller.
 - **The game is still slow:** press Esc, and read the small lines at the bottom of the panel. They show the time for the game, the time for the graphics card, and the time that the game waits for the screen. They also show the name of the graphics card.
 - **The game is slow in Remote Desktop:** Remote Desktop shows a maximum of 30 pictures each second. A smaller size of the remote screen, such as 1920 x 1080, makes the pictures faster. For the best result, play at the computer itself.
 - **The graphics system:** on Windows, start the game with `--graphics dx12` or `--graphics vulkan` to select DirectX 12 or Vulkan.

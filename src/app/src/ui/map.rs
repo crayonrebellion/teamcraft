@@ -34,6 +34,7 @@ fn draw(map: &WorldMap, corner: DVec2, scale: f64) -> ColorImage {
 
 pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels) {
     let view = &mut panels.map;
+    let mut closes = false;
     panel(ctx, "map", |ui| {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 18.0;
@@ -44,10 +45,11 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels) {
             });
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                if let (Some(place), Some(me)) = (waypoints::side(ui, session, &mut view.page, HEIGHT as f32 + 60.0), session.map.markers.last()) { view.shift = me.place - place; }
+                if let (Some(place), Some(me)) = (waypoints::side(ui, session, &mut view.page, HEIGHT as f32 + 60.0, &mut closes), session.map.markers.last()) { view.shift = me.place - place; }
             });
         });
     });
+    if closes { session.close_panel(); }
 }
 
 /// The picture of the areas, with all markers.

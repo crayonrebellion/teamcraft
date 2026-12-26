@@ -1,10 +1,8 @@
-//! The other panels: the pause, the settings, the runes, the trade, and the names of the pets.
+//! The other panels: the pause, the runes, the trade, and the names of the pets.
 
 use super::*;
 use crate::session::{Hosting, cell};
-use crate::settings;
-use egui::{Grid, RichText, Ui, vec2};
-use glimmer_render::paint::Style;
+use egui::{RichText, Ui, vec2};
 
 /// The addresses of this computer on the home network.
 fn local_addresses() -> Vec<String> {
@@ -15,66 +13,63 @@ fn local_addresses() -> Vec<String> {
 /// Returns true when the player leaves the world.
 pub fn pause(ctx: &Context, session: &mut Session, panels: &mut Panels) -> bool {
     let (mut leaves, mut next) = (false, None);
+    let is_host = session.hosting.is_some();
     panel(ctx, "pause", |ui| {
-        ui.vertical_centered(|ui| {
-            ui.set_width(if session.hosting.is_some() { 700.0 } else { 440.0 });
-            strong(ui, "Rest stop", 28.0, MIST);
-            if let Some(hosting) = session.hosting.as_ref().filter(|h| h.listener.is_some()) {
-                note(ui, "Family code");
-                ui.add(egui::Label::new(RichText::new(&hosting.code).font(bold(44.0)).color(AMBER)).selectable(true));
-                for address in local_addresses() { ui.add(egui::Label::new(RichText::new(format!("{address}:{}", hosting.port)).font(plain(14.0))).selectable(true)); }
-            }
-            ui.add_space(4.0);
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 28.0;
+        ui.set_width(if is_host { 660.0 } else { 300.0 });
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 30.0;
+            ui.vertical(|ui| {
+                ui.set_width(if is_host { 250.0 } else { 300.0 });
+                strong(ui, "Rest stop", 28.0, MIST);
+                note(ui, &session.client.world_name);
+                ui.add_space(8.0);
+                if wide_button(ui, "Continue", Tone::Main) { next = Some(Panel::None); }
+                if wide_button(ui, "Settings", Tone::Usual) { next = Some(Panel::Settings); }
+                if wide_button(ui, "Keys and controls", Tone::Usual) { (next, panels.options.topic) = (Some(Panel::Settings), options::Topic::Keys); }
+                ui.add_space(10.0);
+                leaves = wide_button(ui, "Leave the World", Tone::Quiet);
+            });
+            if let Some(hosting) = &session.hosting {
                 ui.vertical(|ui| {
-                    ui.set_width(400.0);
-                    keys(ui, session.client.is_creative);
+                    ui.set_width(380.0);
+                    family(ui, hosting, session);
+                    ui.add_space(4.0);
+                    host_options(ui, hosting, cell(session.body.position), session.client.is_creative, &mut panels.rules);
                 });
-                if let Some(hosting) = &session.hosting {
-                    ui.vertical(|ui| {
-                        ui.set_width(270.0);
-                        host_options(ui, hosting, cell(session.body.position), session.client.is_creative, &mut panels.rules);
-                    });
-                }
-            });
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.add_space((ui.available_width() - 380.0) / 2.0);
-                leaves = button(ui, "Leave the World", false).clicked();
-                if button(ui, "Settings", false).clicked() { next = Some(Panel::Settings); }
-                if button(ui, "Continue", true).clicked() { next = Some(Panel::None); }
-            });
-            note(ui, format!("{} frames each second", session.frames_per_second));
-            for line in &panels.speed { note(ui, line); }
+            }
         });
+        ui.add_space(6.0);
+        ui.spacing_mut().item_spacing.y = 3.0;
+        for line in [&vec![format!("{} frames each second", session.frames_per_second)], &panels.speed].into_iter().flatten() { colored(ui, line, 11.0, MIST.gamma_multiply(0.55)); }
     });
     if let Some(next) = next { session.open(next); }
     leaves
 }
 
-fn keys(ui: &mut Ui, is_creative: bool) {
-    let key = settings::key;
-    let mut rows = vec![
-        (format!("{} {} {} {}", key(Action::Forward), key(Action::Left), key(Action::Back), key(Action::Right)), "Move"),
-        (key(Action::Jump), "Jump or rise"),
-        (key(Action::Sneak), "Sneak, sink, get off, or put the cat down"),
-        (format!("{}, or {} two times", key(Action::Run), key(Action::Forward)), "Run"),
-    ];
-    if is_creative { rows.push((format!("{}, or {} two times", key(Action::Fly), key(Action::Jump)), "Fly")); }
-    rows.extend([
-        ("Left button".into(), "Dig, attack, or use the breath of a dragon"),
-        ("Right button".into(), "Build, use, feed, ride, trade, or wear armor"),
-        (key(Action::Inventory), if is_creative { "Blocks" } else { "Satchel" }),
-        (key(Action::Map), "Map"),
-        (key(Action::Chat), "Chat"),
-    ]);
-    if !is_creative { rows.push((key(Action::Drop), "Throw one item")); }
-    Grid::new("keys").num_columns(2).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
-        for (key, action) in rows {
-            strong(ui, key, 13.0, AMBER);
-            text(ui, action, 13.0);
-            ui.end_row();
+/// The code and the addresses of the world, and the players in it.
+fn family(ui: &mut Ui, hosting: &Hosting, session: &Session) {
+    row_frame().inner_margin(14).show(ui, |ui| {
+        ui.set_width(352.0);
+        ui.spacing_mut().item_spacing.y = 4.0;
+        if hosting.listener.is_none() {
+            strong(ui, "Only you can play in this world", 14.0, AMBER);
+            note(ui, "Turn on \"Family can join\" on the first screen before you open the world.");
+            return;
+        }
+        ui.horizontal(|ui| {
+            strong(ui, "Family code", 14.0, AMBER);
+            right(ui, |ui| ui.add(egui::Label::new(RichText::new(&hosting.code).font(bold(34.0)).color(MIST)).selectable(true)));
+        });
+        note(ui, "Your family finds this world on the first screen.");
+        for address in local_addresses() {
+            ui.horizontal(|ui| {
+                note(ui, "Address");
+                right(ui, |ui| ui.add(egui::Label::new(RichText::new(format!("{address}:{}", hosting.port)).font(plain(13.0))).selectable(true)));
+            });
+        }
+        if !session.client.players.is_empty() {
+            let names: Vec<&str> = session.client.players.values().map(|p| p.name.as_str()).collect();
+            text(ui, format!("With you: {}", names.join(", ")), 13.0);
         }
     });
 }
@@ -100,83 +95,18 @@ fn host_options(ui: &mut Ui, hosting: &Hosting, place: BlockPosition, is_creativ
     if host.is_guarded(place) != rules.is_guarded { host.toggle_guard(place); }
 }
 
-/// One of two choices in a row. The present choice has the main color.
-fn choice(ui: &mut Ui, name: &str, is_chosen: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(132.0, 27.0), egui::Sense::click());
-    ui.painter().rect_filled(rect, 3.0, if is_chosen { AMBER } else { MIST.gamma_multiply(if response.hovered() { 0.22 } else { 0.12 }) });
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, bold(13.0), if is_chosen { NIGHT } else { MIST });
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), is_chosen, name));
-    response
-}
-
-/// The settings of this computer: sound, view, mouse, and keys. Returns true when the player closes the panel.
-pub fn settings(ctx: &Context, waiting: &mut Option<Action>) -> bool {
-    let mut closes = false;
-    dialog(ctx, "settings", |ui| {
-        ui.set_width(590.0);
-        strong(ui, "Settings", 23.0, MIST);
-        settings::change(|s| {
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 30.0;
-                ui.vertical(|ui| {
-                    ui.set_width(270.0);
-                    for (name, value, low, high) in [("Sounds", &mut s.sound_volume, 0.0, 1.0), ("Music", &mut s.music_volume, 0.0, 1.0), ("Mouse speed", &mut s.look_speed, 0.3, 2.5)] {
-                        text(ui, name, 14.0);
-                        slider(ui, value, low, high, None);
-                    }
-                    toggle(ui, &mut s.is_look_reversed, "Reverse up and down", true);
-                    toggle(ui, &mut s.shows_guide, "Show the guide", true);
-                    toggle(ui, &mut s.is_full_screen, "Full screen", true);
-                    text(ui, "Look of the world", 14.0);
-                    for pair in Style::ALL.chunks(2) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            for style in pair { if choice(ui, style.name(), s.style() == *style).clicked() { s.look = *style as usize; } }
-                        });
-                    }
-                    text(ui, format!("View distance: {} blocks", s.view_columns * 32), 14.0);
-                    let mut columns = s.view_columns as f64;
-                    slider(ui, &mut columns, 4.0, 8.0, Some(1.0));
-                    s.view_columns = columns as i32;
-                    note(ui, "Select a smaller distance on a slow computer.");
-                    note(ui, "Controller: the left stick moves, the right stick turns. The triggers dig and build. A jumps, X opens the satchel, and Y opens the map.");
-                });
-                ui.vertical(|ui| {
-                    ui.set_width(285.0);
-                    ui.spacing_mut().item_spacing.y = 5.0;
-                    for action in Action::ALL {
-                        ui.horizontal(|ui| {
-                            text(ui, action.name(), 13.0);
-                            right(ui, |ui| {
-                                let (rect, response) = ui.allocate_exact_size(vec2(112.0, 25.0), egui::Sense::click());
-                                let is_waiting = *waiting == Some(action);
-                                ui.painter().rect_filled(rect, 3.0, if is_waiting { AMBER.gamma_multiply(0.4) } else { MIST.gamma_multiply(if response.hovered() { 0.22 } else { 0.12 }) });
-                                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, if is_waiting { "Press a key" } else { s.key(action) }, bold(13.0), MIST);
-                                if response.clicked() { *waiting = Some(action); }
-                            });
-                        });
-                    }
-                });
-            });
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                if button(ui, "Usual Keys", false).clicked() { s.reset_keys(); }
-                right(ui, |ui| closes = button(ui, "Done", true).clicked());
-            });
-        });
-    });
-    if closes { *waiting = None; }
-    closes
-}
-
 /// The rune table: the player selects a tool and then a rune.
 pub fn runes(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
-    let mut chosen = None;
+    let (mut chosen, mut closes) = (None, false);
     panel(ctx, "runes", |ui| {
         ui.set_width(520.0);
         ui.horizontal(|ui| {
             strong(ui, "Rune table", 23.0, MIST);
-            right(ui, |ui| strong(ui, format!("{} glimmer", session.client.glimmer), 14.0, BLUE));
+            right(ui, |ui| {
+                closes = close_button(ui);
+                ui.add_space(6.0);
+                strong(ui, format!("{} glimmer", session.client.glimmer), 14.0, BLUE);
+            });
         });
         let satchel = &session.client.satchel;
         let tools: Vec<(usize, &ItemStack)> = satchel.slots().iter().enumerate().filter_map(|(i, s)| s.as_ref().filter(|s| s.item.tool().is_some()).map(|s| (i, s))).collect();
@@ -214,15 +144,16 @@ pub fn runes(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures
         note(ui, "You get glimmer when you dig ore, win against creatures, and harvest grain.");
     });
     if let Some((slot, rune)) = chosen { session.engrave(slot, rune); }
+    if closes { session.close_panel(); }
 }
 
 /// The offers of a villager: items for items.
 pub fn trade(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
     let Some((villager, job)) = session.trader else { return };
-    let mut chosen = None;
+    let (mut chosen, mut closes) = (None, false);
     panel(ctx, "trade", |ui| {
         ui.set_width(520.0);
-        strong(ui, job.name(), 23.0, MIST);
+        closes = title_row(ui, job.name());
         colored(ui, job.greeting(), 14.0, AMBER);
         for offer in session.offers() {
             let satchel = &session.client.satchel;
@@ -252,6 +183,7 @@ pub fn trade(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures
         session.play(glimmer_audio::Sound::Make, 0.6);
         session.client.trade(villager, offer);
     }
+    if closes { session.close_panel(); }
 }
 
 /// The name of a pet in a creative world.

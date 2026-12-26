@@ -60,10 +60,16 @@ impl Page {
 }
 
 /// Shows the list or the page. Returns the place that the map must show.
-pub fn side(ui: &mut Ui, session: &mut Session, page: &mut Option<Page>, height: f32) -> Option<DVec2> {
+pub fn side(ui: &mut Ui, session: &mut Session, page: &mut Option<Page>, height: f32, closes: &mut bool) -> Option<DVec2> {
     ui.set_width(WIDTH);
     ui.set_height(height);
     ui.spacing_mut().item_spacing.y = 8.0;
+    ui.horizontal(|ui| {
+        ui.set_min_height(36.0);
+        let title = page.as_ref().map_or("Waypoints", |p| if p.waypoint.number == 0 { "New waypoint" } else { "Waypoint" });
+        strong(ui, title, 18.0, MIST);
+        right(ui, |ui| *closes = close_button(ui));
+    });
     match page {
         Some(open) => {
             let is_done = if open.waypoint.owner == session.client.member { edit(ui, session, open) } else { shared(ui, session, open) };
@@ -75,7 +81,6 @@ pub fn side(ui: &mut Ui, session: &mut Session, page: &mut Option<Page>, height:
 }
 
 fn list(ui: &mut Ui, session: &mut Session, page: &mut Option<Page>, height: f32) -> Option<DVec2> {
-    strong(ui, "Waypoints", 18.0, MIST);
     if button(ui, "Mark this place", true).clicked() { *page = Some(Page::mark(session, BlockPosition::at(session.body.position))); }
     let mut waypoints: Vec<&Waypoint> = session.client.waypoints.iter().filter(|w| is_here(session, w)).collect();
     waypoints.sort_by(|a, b| distance(session, a).total_cmp(&distance(session, b)));
@@ -133,8 +138,7 @@ fn shared(ui: &mut Ui, session: &mut Session, page: &Page) -> bool {
 fn edit(ui: &mut Ui, session: &mut Session, page: &mut Page) -> bool {
     let waypoint = &mut page.waypoint;
     let is_new = waypoint.number == 0;
-    strong(ui, if is_new { "New waypoint" } else { "Change the waypoint" }, 18.0, MIST);
-    let mut is_done = field(ui, &mut waypoint.name, "Name of the place", WIDTH - 28.0, Waypoint::NAME_LIMIT, &mut page.wants_focus);
+    let mut is_done = field(ui, &mut waypoint.name, "Name of the place", WIDTH, Waypoint::NAME_LIMIT, &mut page.wants_focus);
     let tile = |ui: &mut Ui, name: String, is_on: bool, waypoint: Waypoint| {
         let (rect, response) = ui.allocate_exact_size(Vec2::splat(27.0), Sense::click());
         symbol(ui.painter(), rect.center(), 21.0, &waypoint, if is_on || response.hovered() { 1.0 } else { 0.55 });
