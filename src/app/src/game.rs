@@ -92,6 +92,7 @@ impl Game {
         match &mut self.model.session {
             Some(session) => {
                 screen.renderer.view_distance = session.view_distance();
+                screen.renderer.request_style(settings::read(|s| s.style()));
                 for (position, mesh) in session.meshes.drain(..) { match mesh { Some(mesh) => screen.renderer.set_mesh(mesh, position), None => screen.renderer.remove_mesh(position) } }
                 let right = DVec3::new(session.yaw.cos() as f64, 0.0, session.yaw.sin() as f64);
                 let played = std::mem::take(&mut session.played);

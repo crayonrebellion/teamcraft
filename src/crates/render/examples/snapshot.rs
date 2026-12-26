@@ -4,7 +4,7 @@
 use glam::{DVec3, Vec4};
 use glimmer_core::{BlockKind as K, *};
 use glimmer_render::figures::{explorer, *};
-use glimmer_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, rain};
+use glimmer_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, paint, rain};
 use rayon::prelude::*;
 use std::f32::consts::PI;
 use std::time::Instant;
@@ -19,6 +19,41 @@ impl Area {
         let p = BlockPosition::new(self.origin.x + x, self.origin.y + y, self.origin.z + z);
         let i = (p.column().x - self.first.x) + (p.column().z - self.first.z) * self.side;
         self.columns[i as usize].set(p.local_x(), p.y, p.local_z(), block);
+    }
+
+    fn block(&self, x: i32, y: i32, z: i32) -> Block {
+        let p = BlockPosition::new(x, y, z);
+        self.columns[((p.column().x - self.first.x) + (p.column().z - self.first.z) * self.side) as usize].get(p.local_x(), p.y, p.local_z())
+    }
+
+    /// Finds the cave with the longest views near the center, and puts lanterns on its floor. The result is the camera with its direction.
+    fn light_cave(&mut self, number: usize, low: i32, high: i32) -> (DVec3, f32) {
+        let ray = |area: &Area, from: DVec3, way: DVec3| (1..60).take_while(|i| { let p = from + way * *i as f64 * 0.5; area.block(p.x.floor() as i32, p.y.floor() as i32, p.z.floor() as i32).is_air() }).count() as f64 * 0.5;
+        let mut found: Vec<(f64, DVec3, f32)> = vec![];
+        for y in (low..high).step_by(4) { for dz in (-64..64).step_by(6) { for dx in (-64..64).step_by(6) {
+            let from = DVec3::new((self.origin.x + dx) as f64 + 0.5, y as f64 + 0.5, (self.origin.z + dz) as f64 + 0.5);
+            if !self.block(self.origin.x + dx, y, self.origin.z + dz).is_air() { continue; }
+            for turn in 0..8 {
+                let yaw = turn as f32 * PI / 4.0;
+                let far = (-3..=3).flat_map(|a| (-1..=1).map(move |b| (a, b))).map(|(a, b)| { let t = yaw as f64 + a as f64 * 0.16; ray(self, from, DVec3::new(t.sin(), b as f64 * 0.3, -t.cos()).normalize()) }).map(|d| if d > 26.0 { -10.0 } else { d.min(13.0) }).sum::<f64>();
+                let roof = ray(self, from, DVec3::Y);
+                if roof < 9.0 && roof > 2.0 { found.push((far, from, yaw)); }
+            }
+        } } }
+        found.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut chosen: Vec<(f64, DVec3, f32)> = vec![];
+        for f in found { if chosen.iter().all(|c| c.1.distance(f.1) > 24.0) { chosen.push(f); } if chosen.len() > number { break; } }
+        let (_, from, yaw) = chosen[number.min(chosen.len() - 1)];
+        for (i, (a, down)) in [(-0.45, 0.30), (0.40, 0.35), (0.05, 0.22), (-0.2, 0.14), (0.28, 0.12), (-0.6, 0.18), (0.62, 0.2)].into_iter().enumerate() {
+            let t = yaw as f64 + a;
+            let way = DVec3::new(t.sin(), -down, -t.cos()).normalize();
+            let p = from + way * (ray(self, from, way) - 0.8).max(2.0 + i as f64 * 0.2);
+            let (x, z) = (p.x.floor() as i32, p.z.floor() as i32);
+            let mut y = p.y.floor() as i32;
+            while y > 3 && self.block(x, y - 1, z).is_air() { y -= 1; }
+            self.put(x - self.origin.x, y - self.origin.y, z - self.origin.z, Block::new(K::Lantern));
+        }
+        (from, yaw)
     }
 
     /// Puts the furniture of version 0.8 in front of the camera: a kitchen, a living room, a bathroom, and a bedroom.
@@ -95,6 +130,7 @@ fn main() {
     let columns = (0..side * side).into_par_iter().map(|i| terrain.make_column(ColumnPosition::new(first.x + i % side, first.z + i / side))).collect();
     let mut area = Area { columns, first, side, origin: BlockPosition::new(x as i32, ground.height, z as i32) };
     if let Some(home) = option("home") { if home == "rooms" { area.add_rooms(); } else { area.add_home(home == "field"); } }
+    let cave = option("cave").and_then(|c| c.parse().ok()).map(|c: usize| area.light_cave(c, number("low", 12.0) as i32, number("high", 60.0) as i32));
     let terrain_time = start.elapsed();
     let start = Instant::now();
     let meshes: Vec<_> = (0..side * side).into_par_iter().filter(|i| i % side > 0 && i % side < side - 1 && i / side > 0 && i / side < side - 1).map(|i| {
@@ -110,9 +146,14 @@ fn main() {
     let mut renderer = Renderer::new(&device, &queue, wgpu::TextureFormat::Rgba8UnormSrgb);
     println!("renderer {:?}", start.elapsed());
     renderer.view_distance = radius as f32 * 32.0;
+    // --style 1 shows the second look of the list.
+    renderer.set_style(paint::Style::ALL[number("style", 0.0) as usize]);
     for (position, mesh) in meshes { renderer.set_mesh(mesh, position); }
 
-    let camera = Camera::new(DVec3::new(x + 0.5, y, z + 0.5), number("yaw", 30.0) as f32 * PI / 180.0, number("pitch", -12.0) as f32 * PI / 180.0);
+    let mut camera = Camera::new(DVec3::new(x + 0.5, y, z + 0.5), number("yaw", 30.0) as f32 * PI / 180.0, number("pitch", -12.0) as f32 * PI / 180.0);
+    // A small angle makes the picture larger.
+    if let Some(angle) = option("angle").and_then(|a| a.parse::<f32>().ok()) { camera.field_of_view = angle * PI / 180.0; }
+    if let Some((position, yaw)) = cave { (camera.position, camera.yaw) = (position, yaw); }
     let daylight = Daylight { time: number("time", 0.42) as f32, is_underglow: is_reef, clouds: number("clouds", 0.0) as f32, has_glimmer: option("glimmer").is_some(), ..Default::default() };
     let forward = DVec3::new(camera.yaw.sin() as f64, 0.0, -camera.yaw.cos() as f64);
     let (right, light) = (DVec3::new(-forward.z, 0.0, forward.x), Vec4::X);
@@ -139,6 +180,22 @@ fn main() {
             for (i, (kind, far, across)) in [(A::Cow, 7.0, -4.0), (A::Horse, 7.0, -1.4), (A::Horse, 7.0, 1.6), (A::Cow, 7.0, 4.2), (A::Sheep, 4.4, -2.4), (A::Pig, 4.2, 0.1), (A::Bird, 3.0, 0.9), (A::Wolf, 4.2, 2.4), (A::Cat, 2.6, -0.8), (A::Woolback, 4.4, -1.0), (A::Villager, 5.0, 3.6)].into_iter().enumerate() {
                 show(kind, AnimalLook { breed: i as u8 % kind.breed_count(), is_tame: i % 3 == 2, ..look }, 0, place(far, across, 0.0), 0.8, 0.0);
             }
+        }
+        // All types of one animal: --kind Wolf --far 4 --wide 1.2
+        Some("kind") => {
+            let kind = AnimalKind::ALL.iter().copied().find(|k| option("kind").is_some_and(|n| format!("{k:?}") == n)).unwrap();
+            let count = kind.breed_count().max(1);
+            for i in 0..count { show(kind, AnimalLook { breed: i, ..look }, 0, place(number("far", 4.0), (i as f64 - (count - 1) as f64 / 2.0) * number("wide", 1.2), 0.0), number("turn", 0.7) as f32, 0.0); }
+        }
+        // One monster near the camera: --number 0 to 8
+        Some("monster") => {
+            use night::EntityKindNumber as N;
+            let (p, yaw) = (place(number("far", 3.0), 0.0, number("rise", 0.0)), camera.yaw + PI + 0.5);
+            more.extend(match number("number", 0.0) as i32 {
+                0 => creatures::gloomcap(p, yaw, 1.3, false, light), 1 => creatures::rattlekin(p, yaw, 1.3, false, light), 2 => creatures::duskwing(p, yaw, 1.3, false, light), 3 => reef::tideling(p, yaw, 1.3, false, light),
+                4 => reef::warden(p, yaw, 1.0, 1.0, 0, false, light),
+                n => night::shapes([N::Murkstalker, N::Gloombell, N::Thornback, N::Umbrox][(n - 5) as usize], p, yaw, 1.3, 0.0, false, false, light),
+            });
         }
         // Two usual animals at the sides, and four babies between them: --kind Dragon --breed 7 --other 8
         Some("babies") => {
@@ -176,6 +233,7 @@ fn main() {
     }
     shapes.extend(more);
     if option("new").as_deref() == Some("people") { for i in 0..5 { shapes.extend(shapes_for_player(&camera, place(5.4, (i as f64 - 2.0) * 1.4, 0.0), i)); } }
+    if option("new").as_deref() == Some("players") { for i in 0..5 { shapes.extend(shapes_for_player(&camera, place(4.6, (i as f64 - 2.0) * 1.3, 0.0), i)); } }
     if option("home").as_deref() == Some("room") {
         for (i, (dx, dz, block)) in [(-3, -6, Block::new(K::Sofa)), (5, -4, Block::with(K::BlossomChair, 1)), (-5, -4, Block::with(K::Sofa, 3))].into_iter().enumerate() {
             let (position, yaw) = furniture::seat(block, BlockPosition::new(area.origin.x + dx, area.origin.y, area.origin.z + dz)).unwrap();

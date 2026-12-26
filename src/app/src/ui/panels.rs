@@ -4,6 +4,7 @@ use super::*;
 use crate::session::{Hosting, cell};
 use crate::settings;
 use egui::{Grid, RichText, Ui, vec2};
+use glimmer_render::paint::Style;
 
 /// The addresses of this computer on the home network.
 fn local_addresses() -> Vec<String> {
@@ -99,6 +100,15 @@ fn host_options(ui: &mut Ui, hosting: &Hosting, place: BlockPosition, is_creativ
     if host.is_guarded(place) != rules.is_guarded { host.toggle_guard(place); }
 }
 
+/// One of two choices in a row. The present choice has the main color.
+fn choice(ui: &mut Ui, name: &str, is_chosen: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(132.0, 27.0), egui::Sense::click());
+    ui.painter().rect_filled(rect, 3.0, if is_chosen { AMBER } else { MIST.gamma_multiply(if response.hovered() { 0.22 } else { 0.12 }) });
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, bold(13.0), if is_chosen { NIGHT } else { MIST });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), is_chosen, name));
+    response
+}
+
 /// The settings of this computer: sound, view, mouse, and keys. Returns true when the player closes the panel.
 pub fn settings(ctx: &Context, waiting: &mut Option<Action>) -> bool {
     let mut closes = false;
@@ -117,6 +127,13 @@ pub fn settings(ctx: &Context, waiting: &mut Option<Action>) -> bool {
                     toggle(ui, &mut s.is_look_reversed, "Reverse up and down", true);
                     toggle(ui, &mut s.shows_guide, "Show the guide", true);
                     toggle(ui, &mut s.is_full_screen, "Full screen", true);
+                    text(ui, "Look of the world", 14.0);
+                    for pair in Style::ALL.chunks(2) {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            for style in pair { if choice(ui, style.name(), s.style() == *style).clicked() { s.look = *style as usize; } }
+                        });
+                    }
                     text(ui, format!("View distance: {} blocks", s.view_columns * 32), 14.0);
                     let mut columns = s.view_columns as f64;
                     slider(ui, &mut columns, 4.0, 8.0, Some(1.0));

@@ -33,9 +33,25 @@ Select **Settings** in the menu, or press Esc and select **Settings**.
 | Mouse speed | Slow to fast |
 | Reverse up and down | On or off |
 | Show the guide | On or off |
+| Look of the world | Original, Storybook, Ink and watercolor, or Watercolor |
 | View distance | 128 to 256 blocks. Select a smaller distance on a slow Mac. |
 | Keys | Click a key, and then press the new key |
 | Usual Keys | Sets all keys back to their first values |
+
+### Look of the world
+
+A look changes the pictures of the blocks, the skins of the creatures, and the light. It does not change the world or the rules.
+
+- Each player selects their own look. The other players do not see a change.
+- You can change the look at any time in a game. The new look comes after about one second.
+- The game remembers your look.
+
+| Look | Description |
+|---|---|
+| Original | Large square pixels |
+| Storybook | Brush marks and warm light |
+| Ink and watercolor | Lines from a pen and thin color on paper |
+| Watercolor | Layers of clear color, without lines |
 
 ## Saved worlds
 

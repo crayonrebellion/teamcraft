@@ -3,12 +3,13 @@
 use crate::camera::{Camera, Daylight, rows};
 use crate::figures::{self, Shape};
 use crate::mesher::{ColumnMesh, Quad};
-use crate::paint::{SIZE, TextureID, paint};
+use crate::paint::{FINE, SIZE, Style, TextureID, paint, paint_styled};
 use bytemuck::{Pod, Zeroable, cast_slice};
 use glam::{DVec3, Mat4, Vec3, Vec4};
 use glimmer_core::{BlockPosition, ColumnPosition, underglow};
 use hashbrown::HashMap;
 use rayon::prelude::*;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::num::NonZeroU64;
 use std::ops::Range;
 use wgpu::util::DeviceExt;
@@ -87,6 +88,11 @@ pub struct Renderer {
     finish: RenderPipeline,
     uniforms: Buffer,
     world_group: BindGroup,
+    world_layout: BindGroupLayout,
+    paint_sampler: Sampler,
+    style: Style,
+    /// A different thread makes the pictures for this style.
+    coming: Option<(Style, Receiver<TextureView>)>,
     shadow_group: BindGroup,
     shadow_map: TextureView,
     origin_layout: BindGroupLayout,
@@ -205,7 +211,7 @@ impl Renderer {
         });
 
         let uniforms = device.create_buffer(&BufferDescriptor { label: Some("uniforms"), size: size_of::<Uniforms>() as u64, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
-        let paints = make_textures(device, queue);
+        let paints = make_textures(device, queue, Style::default());
         let filter = SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: MipmapFilterMode::Linear, ..Default::default() };
         let paint_sampler = device.create_sampler(&SamplerDescriptor { address_mode_u: AddressMode::Repeat, address_mode_v: AddressMode::Repeat, anisotropy_clamp: 4, ..filter.clone() });
         let smooth = device.create_sampler(&filter);
@@ -227,6 +233,7 @@ impl Renderer {
             shape_shadows: shadow_pipeline("shape_shadow_vertex", None, &boxes, list),
             finish,
             world_group: group(&world_layout, &[uniforms.as_entire_binding(), BindingResource::TextureView(&paints), BindingResource::Sampler(&paint_sampler)]),
+            world_layout, paint_sampler, style: Style::default(), coming: None,
             shadow_group: group(&shadow_layout, &[BindingResource::TextureView(&shadow_map), BindingResource::Sampler(&compare)]),
             origin_group: origin_group(device, &origin_layout, &origins.buffer),
             origin_step: device.limits().min_uniform_buffer_offset_alignment.max(16),
@@ -250,19 +257,60 @@ impl Renderer {
     pub fn has_mesh(&self, position: ColumnPosition) -> bool { self.columns.contains_key(&position) }
     pub fn column_count(&self) -> usize { self.columns.len() }
 
+    /// Changes the pictures of all blocks and figures.
+    pub fn set_style(&mut self, style: Style) {
+        if style == self.style { return; }
+        let paints = make_textures(&self.device, &self.queue, style);
+        self.use_textures(style, &paints);
+    }
+
+    pub fn style(&self) -> Style { self.style }
+
+    /// Asks for a style while the game continues. The game calls this for each picture. The style changes when its pictures are ready.
+    pub fn request_style(&mut self, wanted: Style) {
+        if let Some((style, receiver)) = &self.coming {
+            match receiver.try_recv() {
+                Ok(paints) => { let style = *style; self.coming = None; if style == wanted { self.use_textures(style, &paints); } }
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => self.coming = None,
+            }
+        }
+        if wanted == self.style { return; }
+        let (sender, receiver) = channel();
+        let (device, queue) = (self.device.clone(), self.queue.clone());
+        std::thread::spawn(move || { let _ = sender.send(make_textures(&device, &queue, wanted)); });
+        self.coming = Some((wanted, receiver));
+    }
+
+    fn use_textures(&mut self, style: Style, paints: &TextureView) {
+        self.style = style;
+        self.world_group = self.device.create_bind_group(&BindGroupDescriptor { label: None, layout: &self.world_layout, entries: &[
+            BindGroupEntry { binding: 0, resource: self.uniforms.as_entire_binding() },
+            BindGroupEntry { binding: 1, resource: BindingResource::TextureView(paints) },
+            BindGroupEntry { binding: 2, resource: BindingResource::Sampler(&self.paint_sampler) },
+        ] });
+    }
+
     // MARK: Drawing
 
     pub fn draw(&mut self, picture: &Picture, output: &TextureView, size: (u32, u32), encoder: &mut CommandEncoder) {
         self.prepare_targets(size);
         self.statistics = Statistics::default();
-        let (camera, daylight, colors) = (&picture.camera, &picture.daylight, picture.daylight.colors());
+        let (camera, daylight, mut colors) = (&picture.camera, &picture.daylight, picture.daylight.colors());
+        if let Some([sun, ambient, horizon, top]) = self.style.mood().filter(|_| !daylight.is_underglow) {
+            let day = (1.0 - colors.stars).clamp(0.0, 1.0) * (1.0 - daylight.clouds);
+            colors.sun *= sun;
+            colors.ambient *= ambient;
+            colors.horizon = colors.horizon.lerp(horizon, day * 0.85);
+            colors.top = colors.top.lerp(top, day * 0.85);
+        }
         let matrix = camera.view_projection(size.0 as f32 / size.1 as f32);
         let shadow_matrix = shadow_matrix(camera, colors.direction);
         // The numbers in the Underglow are large, so the shader gets a smaller position.
         let center = if underglow::contains_x(camera.position.x) { underglow::CENTER.x as f64 } else { 0.0 };
         let uniforms = Uniforms {
             matrices: [matrix, matrix.inverse(), shadow_matrix],
-            sun_direction: colors.direction.extend(0.94), sun_color: colors.sun.extend(0.0), ambient: colors.ambient.extend(daylight.night_sight),
+            sun_direction: colors.direction.extend(0.94), sun_color: colors.sun.extend(self.style as u8 as f32), ambient: colors.ambient.extend(daylight.night_sight),
             sky_top: colors.top.extend(0.0), sky_horizon: colors.horizon.extend(colors.stars),
             camera: (camera.position - DVec3::X * center).as_vec3().extend(picture.seconds),
             fog: Vec4::new(self.view_distance * if daylight.is_underglow { 0.35 } else { 0.62 - daylight.clouds * 0.25 }, self.view_distance * 0.97, picture.is_underwater as u8 as f32, daylight.clouds),
@@ -406,10 +454,11 @@ fn make_target(device: &Device, format: TextureFormat, (width, height): (u32, u3
 }
 
 /// Paints all block pictures. The smaller copies use the mean of the light, and not the mean of the screen values.
-fn make_textures(device: &Device, queue: &Queue) -> TextureView {
-    let levels = SIZE.ilog2() + 1;
+fn make_textures(device: &Device, queue: &Queue, style: Style) -> TextureView {
+    let wide = if style == Style::Original { SIZE as usize } else { FINE };
+    let levels = wide.ilog2() + 1;
     let layers: Vec<Vec<u8>> = TextureID::ALL.par_iter().map(|id| {
-        let (mut all, mut level, mut size) = (paint(*id), vec![], SIZE as usize);
+        let (mut all, mut level, mut size) = (if style == Style::Original { paint(*id) } else { paint_styled(*id, style) }, vec![], wide);
         level.extend(all.chunks(4).map(|c| Vec4::new(light(c[0]), light(c[1]), light(c[2]), c[3] as f32 / 255.0)));
         while size > 1 {
             size /= 2;
@@ -422,7 +471,7 @@ fn make_textures(device: &Device, queue: &Queue) -> TextureView {
         all
     }).collect();
     let descriptor = TextureDescriptor {
-        label: Some("block pictures"), size: Extent3d { width: SIZE as u32, height: SIZE as u32, depth_or_array_layers: layers.len() as u32 }, mip_level_count: levels, sample_count: 1,
+        label: Some("block pictures"), size: Extent3d { width: wide as u32, height: wide as u32, depth_or_array_layers: layers.len() as u32 }, mip_level_count: levels, sample_count: 1,
         dimension: TextureDimension::D2, format: TextureFormat::Rgba8UnormSrgb, usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST, view_formats: &[],
     };
     device.create_texture_with_data(queue, &descriptor, util::TextureDataOrder::LayerMajor, &layers.concat()).create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::D2Array), ..Default::default() })

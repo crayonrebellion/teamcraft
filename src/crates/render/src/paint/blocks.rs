@@ -250,10 +250,8 @@ impl TexturePainter {
                 self.fill(0xD3AF76);
                 self.dabs(110, &[0xDDBD87, 0xC49E68, 0xE4C892, 0xB98F60], 7.0..=18.0, 0.16, -0.08..=0.08, 0.55);
             }
-            TextureID::Ice => {
-                self.fill(0xA9D6E4);
-                self.dabs(60, &[0xC4E6EE, 0x90C5DA, 0xDDF3F6], 5.0..=14.0, 0.3, 0.0..=3.14, 0.5);
-            }
+            // Ice is smooth: each type has only one color.
+            TextureID::Ice => self.fill(0xA6DDF5),
             TextureID::Water => {
                 self.fill(0x2F8C9C);
                 self.dabs(60, &[0x3A9DAA, 0x277D90, 0x49ABB2], 6.0..=14.0, 0.3, -0.3..=0.3, 0.4);
@@ -483,11 +481,7 @@ impl TexturePainter {
                     self.glow(x, y - 6, x + wide, 64, 0.5);
                 }
             }
-            TextureID::BlueIce => {
-                self.fill(0x7DBCEB);
-                self.cells(60, &[0x8FC9F2, 0x6BABDF, 0x9FD5F7], 0.7, 0.0);
-                for (x0, y0, x1, y1) in [(4, 12, 24, 14), (22, 14, 24, 28), (36, 36, 60, 38), (36, 38, 38, 54), (44, 8, 56, 10)] { self.square(x0 as f32, y0 as f32, x1 as f32, y1 as f32, 0xDDF2FF, 0.8); }
-            }
+            TextureID::BlueIce => self.fill(0x7CC0EE),
             TextureID::GiantLog => self.log(0x5F4A34, &[0x705A40, 0x4F3D2B, 0x7F6849, 0x55663A], 0x3A2C20),
             TextureID::GiantRings => self.rings(0x4F3D2B, 0xC79A62, 0x94693F),
             TextureID::GiantLeaves => self.leaves(0x1F4A2C, &[0x2F6B3C, 0x3F8045, 0x5C9A4A, 0x265A35], 0.7),

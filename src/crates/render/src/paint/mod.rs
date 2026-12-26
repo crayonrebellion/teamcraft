@@ -4,6 +4,7 @@ mod blocks;
 mod food;
 mod home;
 mod items;
+mod styles;
 mod texture_id;
 
 use glam::Vec4;
@@ -12,6 +13,7 @@ use std::cell::Cell;
 use std::f32::consts::PI;
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
+pub use styles::{FINE, Style, paint_styled};
 pub use texture_id::{Faces, TextureID};
 
 /// The width and the height of a picture.
