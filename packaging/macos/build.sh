@@ -1,48 +1,50 @@
 #!/bin/zsh
-# Builds the app for macOS, signs it with the Developer ID certificate, and writes a zip file to ~/Downloads.
-# With --notarize, Apple also checks the app. This needs the saved sign-in with the name "glimmerdeep".
+# Builds the app for macOS, signs it with the Developer ID certificate, and writes it to ~/Downloads.
+# The variable OUTPUT selects a different folder.
+# With --notarize, Apple also checks the app, and the script writes a zip file for other Macs.
+# This needs the saved sign-in for notarytool with the name "glimmerdeep". All the games use it.
 set -euo pipefail
 cd "${0:A:h}/../.."
+name="Glimmerdeep" file=Glimmerdeep program=glimmerdeep id=family.glimmerdeep.game7 oldest=13.0
+output=${${OUTPUT:-$HOME/Downloads}:A}
+[[ $# == 0 || "$*" == --notarize ]] || { echo "usage: packaging/macos/build.sh [--notarize]" >&2; exit 1; }
 version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
 short=${version%.0}
-cargo build --release -p glimmerdeep
-work=$(mktemp -d) app="$work/Glimmerdeep $short.app" zip=~/Downloads/Glimmerdeep-$short-macOS.zip
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/icon.iconset"
-cp target/release/glimmerdeep "$app/Contents/MacOS/Glimmerdeep"
-for size in 16 32 128 256 512; do
-  cp "packaging/macos/icon/icon-$size@1.png" "$work/icon.iconset/icon_${size}x$size.png"
-  cp "packaging/macos/icon/icon-$size@2.png" "$work/icon.iconset/icon_${size}x$size@2x.png"
-done
-iconutil --convert icns "$work/icon.iconset" --output "$app/Contents/Resources/Glimmerdeep.icns"
-cat > "$app/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Glimmerdeep</string>
-  <key>CFBundleDisplayName</key><string>Glimmerdeep $short</string>
-  <key>CFBundleIdentifier</key><string>family.glimmerdeep.game7</string>
-  <key>CFBundleExecutable</key><string>Glimmerdeep</string>
-  <key>CFBundleIconFile</key><string>Glimmerdeep</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.adventure-games</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>The game finds and joins the games of your family on your home network.</string>
-  <key>NSBonjourServices</key><array><string>_glimmerdeep._tcp</string></array>
-</dict></plist>
-PLIST
+mkdir -p "$output"
 identity=$(security find-identity -v -p codesigning | awk '/Developer ID Application/ { print $2; exit }')
-[[ -n "$identity" ]] || { echo "This Mac has no Developer ID certificate."; exit 1; }
+[[ -n "$identity" ]] || { echo "This Mac has no Developer ID certificate." >&2; exit 1; }
+
+target=aarch64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=$oldest cargo build --locked --release -p $program --bin $program --target $target
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+app="$work/$name $short.app"
+resources="$app/Contents/Resources" icons="$work/icon.iconset"
+mkdir -p "$app/Contents/MacOS" "$resources" "$icons"
+cp target/$target/release/$program "$app/Contents/MacOS/$name"
+sed -e "s/\$(PRODUCT_NAME)/$name/; s/\$(EXECUTABLE_NAME)/$name/; s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$id/" \
+    -e "s/\$(MARKETING_VERSION)/$version/; s/\$(CURRENT_PROJECT_VERSION)/$version/; s/\$(MACOSX_DEPLOYMENT_TARGET)/$oldest/" \
+    packaging/macos/Info.plist > "$app/Contents/Info.plist"
+for size in 16 32 128 256 512; do
+    cp "packaging/macos/icon/icon-$size@1.png" "$icons/icon_${size}x$size.png"
+    cp "packaging/macos/icon/icon-$size@2.png" "$icons/icon_${size}x$size@2x.png"
+done
+iconutil --convert icns "$icons" --output "$resources/AppIcon.icns"
+# The About window shows this file.
+cp packaging/licenses.html "$resources/Credits.html"
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
-codesign --verify --strict --verbose=1 "$app"
-ditto -c -k --keepParent "$app" "$zip"
-if [[ "${1:-}" == "--notarize" ]]; then
-  xcrun notarytool submit "$zip" --keychain-profile glimmerdeep --wait
-  # The command stops here if Apple refused the app.
-  xcrun stapler staple "$app"
-  ditto -c -k --keepParent "$app" "$zip"
-  spctl --assess --type execute --verbose "$app"
+codesign --verify --strict "$app"
+if [[ "${1:-}" == --notarize ]]; then
+    zip="$output/$file-$short-macOS.zip"
+    ditto -c -k --keepParent "$app" "$work/app.zip"
+    xcrun notarytool submit "$work/app.zip" --keychain-profile glimmerdeep --wait
+    # The command stops here if Apple refused the app.
+    xcrun stapler staple "$app"
+    spctl --assess --type execute --verbose "$app"
+    ditto -c -k --keepParent "$app" "$zip"
+    echo "The file for other Macs is $zip"
 fi
-echo "The app is in $zip"
+# A new folder replaces the old one, so a copy of the game that runs now is not damaged.
+rm -rf "$output/$name $short.app"
+ditto "$app" "$output/$name $short.app"
+echo "The app is $output/$name $short.app"

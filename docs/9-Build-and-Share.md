@@ -18,14 +18,14 @@ cargo test --release --workspace
 
 ## Share with other computers
 
-This command makes the signed app for macOS in `~/Downloads`. Apple checks the app, so other Macs open it without a warning:
+This command makes the signed app for macOS in `~/Downloads`. Apple checks the app, so other Macs open it without a warning. The zip file is for the other Macs:
 
 ```bash
 ./packaging/macos/build.sh --notarize
 ```
 
 - The Mac must stay unlocked during the check, because the command reads the saved sign-in.
-- Without `--notarize`, the command makes the app without the check by Apple.
+- Without `--notarize`, the command makes only the app for this Mac, without the check by Apple and without the zip file.
 
 This command makes the files for Windows and Linux in `~/Downloads`. It needs Docker:
 
@@ -39,13 +39,23 @@ This command makes only the file for Windows:
 ./packaging/build.sh windows
 ```
 
-This command runs all tests on Linux:
+This command runs all tests on Linux, and it also starts the game in a window there:
 
 ```bash
 ./packaging/build.sh tests
 ```
 
 Make new files after each change, and copy them to all computers.
+
+The files contain a page with the licenses of the libraries. After a change of `Cargo.lock`, make this page again:
+
+```bash
+python3 packaging/licenses.py
+```
+
+The script stops if a new library has an unknown license.
+
+Loose Threads and Speeders have the same build scripts. Keep the three games equal.
 
 ## Listen to the sounds
 
