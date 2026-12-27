@@ -29,9 +29,9 @@ The folder [docs](docs/README.md) shows all options: controls, animals, villages
 |---|---|
 | `cargo run --release -p glimmerdeep` | Starts the game |
 | `cargo test --release --workspace` | Runs all tests |
-| `./packaging/macos/build.sh` | Makes the signed app for this Mac in `~/Downloads` |
+| `./packaging/macos/build.sh` | Makes the signed app for this Mac in the folder `dist` |
 | `./packaging/macos/build.sh --notarize` | Apple also checks the app. It also makes a zip file for other Macs. |
-| `./packaging/build.sh` | Makes the files for Windows and Linux in `~/Downloads` |
+| `./packaging/build.sh` | Makes the files for Windows and Linux in the folder `dist` |
 | `python3 packaging/licenses.py` | Makes the page with the licenses again after a change of the libraries |
 
 The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
@@ -47,6 +47,8 @@ The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
 | `src/crates/audio` | Sounds and music |
 | `docs` | Instructions for players and for the person who makes the game |
 | `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux` |
+| `scripts` | The script that stores the secrets for a release on GitHub |
+| `dist` | The files for the players, after a build. Git ignores this folder. |
 
 These parts can come later. Each part has its place:
 

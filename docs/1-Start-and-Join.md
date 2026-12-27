@@ -9,7 +9,7 @@
 
 ## Install the app on a different Mac
 
-Copy only one file: `Glimmerdeep.zip` from the Downloads folder. The complete game is in it.
+Copy only one file: `Glimmerdeep-0.9.4-macOS.zip` from the folder `dist` or from the GitHub release. The complete game is in it.
 
 1. Copy the zip file with AirDrop or a USB drive.
 2. Double-click the zip file.

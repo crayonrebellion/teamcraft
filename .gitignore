@@ -1,6 +1,7 @@
 # Build results
 /target/
 /packaging/out/
+/dist/
 
 # Files of the operating system
 .DS_Store
