@@ -3,6 +3,8 @@
 use super::*;
 use Thing as T;
 
+const COLUMNS: usize = 8;
+
 /// The items that are useful in a creative world. Most of them are for animals.
 const THINGS: [Thing; 27] = [
     T::Apple, T::Bone, T::Glimmerfin, T::Honeycomb, T::RawPoultry, T::Grain, T::GrainSeed, T::Berries, T::Stick, T::Shears, T::IronBlade,
@@ -10,26 +12,35 @@ const THINGS: [Thing; 27] = [
     T::Carrot, T::Potato, T::Tomato, T::Corn, T::Strawberry, T::Pumpkin, T::BakedPotato, T::RoastedCorn, T::VegetableStew, T::PumpkinPie, T::FruitSalad,
 ];
 
-fn items(search: &str) -> Vec<Item> {
+fn items(search: &str, group: Option<Group>) -> Vec<Item> {
     let kinds = || BlockKind::ALL.iter().copied().filter(|k| k.definition().is_breakable() && k.usual_kind() == *k);
     // The furniture comes before the other blocks.
     let blocks = kinds().filter(|k| k.is_furniture()).chain(kinds().filter(|k| !k.is_furniture())).map(Item::block);
     let search = search.to_lowercase();
-    THINGS.into_iter().map(Item::thing).chain(blocks).filter(|i| i.name().to_lowercase().contains(&search)).collect()
+    THINGS.into_iter().map(Item::thing).chain(blocks).filter(|i| group.is_none_or(|g| Group::of(*i) == g) && i.name().to_lowercase().contains(&search)).collect()
 }
 
 pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
-    let mut chosen = None;
+    let (mut chosen, mut closes) = (None, false);
     panel(ctx, "blocks", |ui| {
-        ui.set_width(586.0);
+        ui.set_width(COLUMNS as f32 * 94.0 + 6.0);
         ui.horizontal(|ui| {
             strong(ui, "Blocks and items", 23.0, MIST);
-            right(ui, |ui| field(ui, &mut panels.search, "Search", 200.0, 40, &mut false));
+            right(ui, |ui| {
+                closes = close_button(ui);
+                field(ui, &mut panels.search, "Search", 200.0, 40, &mut false);
+            });
         });
-        ui.add_space(6.0);
-        let items = items(&panels.search);
-        let (tile, columns) = (egui::vec2(86.0, 92.0), 6);
-        let height = 360f32.min(ctx.content_rect().height() - 150.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
+            if pill(ui, "All", panels.group.is_none()) { panels.group = None; }
+            for group in Group::ALL { if pill(ui, group.name(), panels.group == Some(*group)) { panels.group = Some(*group); } }
+        });
+        ui.add_space(4.0);
+        let items = items(&panels.search, panels.group);
+        if items.is_empty() { note(ui, "No item in this group has this name."); }
+        let (tile, columns) = (egui::vec2(86.0, 92.0), COLUMNS);
+        let height = 460f32.min(ctx.content_rect().height() - 190.0);
         egui::ScrollArea::vertical().auto_shrink(false).max_height(height).show_rows(ui, tile.y, items.len().div_ceil(columns), |ui, rows| {
             for row in rows {
                 ui.horizontal(|ui| {
@@ -50,6 +61,7 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
     });
     if let Some(item) = chosen {
         session.choose(item);
-        session.close_panel();
+        closes = true;
     }
+    if closes { session.close_panel(); }
 }

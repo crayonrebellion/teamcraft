@@ -92,7 +92,7 @@ impl Pad {
         if pressed.contains(&Button::South) { events.push(Event::PointerButton { pos: place, button: PointerButton::Primary, pressed: true, modifiers }); }
         if released.contains(&Button::South) { events.push(Event::PointerButton { pos: place, button: PointerButton::Primary, pressed: false, modifiers }); }
         if pressed.iter().any(|b| matches!(b, Button::East | Button::Start)) && let Some(session) = game.session() {
-            if session.client.faint_reason.is_some() { session.client.wake_up(); } else { session.close_panel(); }
+            if session.client.faint_reason.is_some() { session.client.wake_up(); } else { session.go_back(); }
         }
         events
     }

@@ -10,17 +10,19 @@ const SIDE: f32 = 48.0;
 pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
     panels.places.clear();
     let is_chest = session.client.chest.is_some();
+    let mut closes = false;
     panel(ctx, "satchel", |ui| {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 22.0;
             ui.vertical(|ui| {
                 ui.set_width(430.0);
                 ui.spacing_mut().item_spacing = vec2(6.0, 7.0);
-                items(ui, session, panels, pictures);
+                closes = items(ui, session, panels, pictures);
             });
-            if !is_chest { crafting::show(ui, session, panels, pictures); }
+            if !is_chest { closes = crafting::show(ui, session, panels, pictures); }
         });
     });
+    if closes { return session.close_panel(); }
     // The player releases the item above its new place.
     let pointer = ctx.input(|i| i.pointer.latest_pos());
     if let (Some((from, stack)), Some(point)) = (panels.drag.clone(), pointer) {
@@ -36,11 +38,13 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
 
 fn goal(panels: &Panels, point: Pos2) -> Option<ItemPlace> { panels.places.iter().find(|(_, rect)| rect.expand(3.0).contains(point)).map(|(place, _)| *place) }
 
-fn items(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
+/// Returns true when the player closes the chest. The crafting part has the button for the satchel.
+fn items(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) -> bool {
+    let mut closes = false;
     if let Some((place, chest)) = session.client.chest.clone() {
         // The title is the name of the furniture that holds the items.
         let name = session.client.at(place).filter(|b| b.kind().is_storage()).map_or("Chest", |b| b.definition().name.as_str());
-        strong(ui, name, 18.0, MIST);
+        closes = title_row(ui, name);
         grid(ui, session, panels, pictures, &chest, 0..chest.slots().len(), ItemPlace::chest);
     }
     strong(ui, "Satchel", 18.0, MIST);
@@ -67,6 +71,7 @@ fn items(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut
             }
         });
     });
+    closes
 }
 
 #[allow(clippy::too_many_arguments)]

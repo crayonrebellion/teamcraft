@@ -9,7 +9,7 @@
 
 ## Install the app on a different Mac
 
-Copy only one file: `Glimmerdeep.zip` from the Downloads folder. The complete game is in it.
+Copy only one file: `Glimmerdeep-0.9.4-macOS.zip` from the folder `dist` or from the GitHub release. The complete game is in it.
 
 1. Copy the zip file with AirDrop or a USB drive.
 2. Double-click the zip file.
@@ -58,4 +58,5 @@ Up to 8 players can play together. The world is on the Mac of the host, so the h
 
 - To stop, press Esc and select **Leave the World**. The game saves the world.
 - To continue, select **Play** next to the world.
-- To remove a world, select the trash symbol. The world goes to the Trash, so you can get it back.
+- To close the game, select **Exit** on the first screen. The button is next to **Settings**.
+- To remove a world, select **Delete**. The world goes to the Trash, so you can get it back.

@@ -18,16 +18,16 @@ cargo test --release --workspace
 
 ## Share with other computers
 
-This command makes the signed app for macOS in `~/Downloads`. Apple checks the app, so other Macs open it without a warning:
+This command makes the signed app for macOS in the folder `dist`. Apple checks the app, so other Macs open it without a warning. The zip file is for the other Macs:
 
 ```bash
 ./packaging/macos/build.sh --notarize
 ```
 
 - The Mac must stay unlocked during the check, because the command reads the saved sign-in.
-- Without `--notarize`, the command makes the app without the check by Apple.
+- Without `--notarize`, the command makes only the app for this Mac, without the check by Apple and without the zip file.
 
-This command makes the files for Windows and Linux in `~/Downloads`. It needs Docker:
+This command makes the files for Windows and Linux in the folder `dist`. It needs Docker:
 
 ```bash
 ./packaging/build.sh
@@ -39,13 +39,56 @@ This command makes only the file for Windows:
 ./packaging/build.sh windows
 ```
 
-This command runs all tests on Linux:
+This command runs all tests on Linux, and it also starts the game in a window there:
 
 ```bash
 ./packaging/build.sh tests
 ```
 
 Make new files after each change, and copy them to all computers.
+
+The files contain a page with the licenses of the libraries. After a change of `Cargo.lock`, make this page again:
+
+```bash
+python3 packaging/licenses.py
+```
+
+The script stops if a new library has an unknown license.
+
+Loose Threads and Speeders have the same build scripts. Keep the three games equal.
+
+## Release on GitHub
+
+The workflow `release.yml` makes the files for the three systems with the same scripts. It puts them in a GitHub release:
+
+- `Glimmerdeep-0.9.4-macOS.zip`, which Apple checked
+- `Glimmerdeep-0.9.4-Windows.zip`
+- `Glimmerdeep-0.9.4-Linux.tar.gz`
+
+GitHub needs your certificate and your key from Apple to sign the Mac app. Do these steps one time:
+
+1. Open Keychain Access, and select **login**, and then **My Certificates**.
+2. Export the certificate `Developer ID Application` as a `.p12` file with a password.
+3. Find the `AuthKey_XXXX.p8` file of your App Store Connect API key. The issuer ID is on the page [App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api).
+4. Run this command, and answer the questions:
+
+   ```bash
+   ./scripts/set-secrets.sh
+   ```
+
+5. Delete the `.p12` file.
+
+Do these steps for each release:
+
+1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
+2. Put the change on `main`.
+3. Push a tag with the same version:
+
+   ```bash
+   git tag -a v0.9.4 -m "v0.9.4" && git push origin v0.9.4
+   ```
+
+The workflow stops if the tag and the version in `Cargo.toml` are different, or if a secret is missing. A manual start of the workflow makes the files without a release.
 
 ## Listen to the sounds
 
@@ -61,10 +104,11 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 
 | Arguments | Work |
 |---|---|
-| `--demo-look <folder>` | Makes pictures of all panels |
+| `--demo-look <folder>` | Makes pictures of all panels. Add `--size 900x560` for a different window size. |
 | `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
-| `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--old-way` ends the game immediately, for a comparison) |
+| `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--exit-button` uses the button **Exit** of the first screen, `--old-way` ends the game immediately, for a comparison) |
 | `--demo-speed <folder>` | Measures the time of each picture |
+| `--demo-styles <folder>` | Selects each look of the world, measures the time of the change, and makes a picture of each look |
 | `--demo-host <folder> --port <number>` | Opens a world, and waits for a guest |
 | `--demo-join <folder> --port <number>` | Joins the world |
 

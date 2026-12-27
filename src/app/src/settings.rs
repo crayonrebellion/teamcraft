@@ -2,6 +2,7 @@
 
 use glimmer_core::chance;
 use glimmer_net::PlayerProfile;
+use glimmer_render::paint::Style;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -83,6 +84,8 @@ pub struct Settings {
     pub view_columns: i32,
     pub shows_guide: bool,
     pub is_full_screen: bool,
+    /// The number of the look of the world. Each player selects their own look.
+    pub look: usize,
     pub keys: BTreeMap<Action, Key>,
     /// The number of the present goal in each world.
     pub guides: HashMap<String, usize>,
@@ -98,7 +101,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             player_id: String::new(), player_name: String::new(), player_color: 0, look_speed: 1.0, is_look_reversed: false, sound_volume: 0.8, music_volume: 0.4,
-            view_columns: 6, shows_guide: true, is_full_screen: false, keys: BTreeMap::new(), guides: HashMap::new(), wishes: HashMap::new(), followed: HashMap::new(), hidden: HashMap::new(),
+            view_columns: 6, shows_guide: true, is_full_screen: false, look: 0, keys: BTreeMap::new(), guides: HashMap::new(), wishes: HashMap::new(), followed: HashMap::new(), hidden: HashMap::new(),
         }
     }
 }
@@ -177,6 +180,8 @@ impl Settings {
         self.keys.insert(action, key);
     }
 
+    pub fn style(&self) -> Style { Style::number(self.look) }
+
     pub fn reset_keys(&mut self) { self.keys = Action::ALL.iter().map(|a| (*a, a.usual_key())).collect(); }
 
     pub fn profile(&self) -> PlayerProfile { PlayerProfile { id: self.player_id.clone(), name: self.player_name.clone(), color: self.player_color.min(255) as u8 } }
@@ -230,5 +235,10 @@ mod tests {
         assert!(serde_json::from_str::<Settings>(&text).unwrap() == settings);
         assert!(serde_json::from_str::<Settings>("{\"music_volume\": 0.1}").unwrap().view_columns == 6);
         assert_eq!(new_id().len(), 36);
+        // An older file has no look, and a newer version can have more looks.
+        assert!(serde_json::from_str::<Settings>("{\"music_volume\": 0.1}").unwrap().style() == Style::Original);
+        assert!(serde_json::from_str::<Settings>("{\"look\": 3}").unwrap().style() == Style::Watercolor);
+        assert!(serde_json::from_str::<Settings>("{\"look\": 4}").unwrap().style() == Style::ColorPencils);
+        assert!(serde_json::from_str::<Settings>("{\"look\": 99}").unwrap().style() == Style::Original);
     }
 }

@@ -2,7 +2,7 @@
 
 ## Keys
 
-You can change the keys in this first table in **Settings**.
+You can change the keys in this first table in **Settings > Keys**. To see the controls in the game, press Esc and select **Keys and controls**.
 
 | Key | Action |
 |---|---|
@@ -22,7 +22,7 @@ These keys always stay the same:
 |---|---|
 | 1 to 8, or the scroll wheel | Select an item in the bar |
 | Return | Chat |
-| Esc | Pause, or close a panel |
+| Esc | Pause, or close a panel. In the settings, it goes back one step. |
 
 ## Mouse
 

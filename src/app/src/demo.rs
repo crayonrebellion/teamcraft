@@ -5,16 +5,19 @@
 //!   --demo-tour <folder>                    visits a village, a storm, and the Underglow, and flies on a dragon
 //!   --demo-exit <folder>                    ends the game with Command-Q in full screen on macOS (with --buttons: with the window buttons, with --old-way: immediately)
 //!   --demo-speed <folder>                   measures the time of each picture
-//! Each test can also have "--no-window" and "--mode survival".
+//!   --demo-styles <folder>                  shows each look of the world
+//! Each test can also have "--no-window", "--mode survival", and "--style <number>".
 
 use crate::game::Game;
 use crate::screen::Screen;
 use crate::session::{Panel, Session};
 use crate::settings;
+use crate::ui::options::Topic;
 use crate::window::Work;
 use glam::DVec3;
 use glimmer_core::*;
 use glimmer_net::{ClientState, GameHost};
+use glimmer_render::paint::Style;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -24,7 +27,7 @@ pub fn value(name: &str) -> Option<String> { std::env::args().skip_while(|a| a !
 pub fn has(name: &str) -> bool { std::env::args().any(|a| a == name) }
 
 /// The name of the test and its folder.
-pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-tour", "--demo-exit", "--demo-speed"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
+pub fn wanted() -> Option<(&'static str, PathBuf)> { ["--demo-host", "--demo-join", "--demo-look", "--demo-tour", "--demo-exit", "--demo-speed", "--demo-styles"].into_iter().find_map(|name| Some((name, value(name)?.into()))) }
 
 /// Sends work to the main thread from the thread of the test.
 pub struct Remote { send: Box<dyn Fn(Work) + Send>, folder: PathBuf, name: String, report: Vec<String> }
@@ -83,12 +86,13 @@ pub fn prepare(name: &str, folder: &Path) {
     let player = if name == "--demo-join" { "Leo" } else { "Mia" };
     settings::set_folder(folder.join(format!("{player}-data")));
     settings::change(|s| (s.player_id, s.player_name, s.player_color) = (player.into(), player.into(), if player == "Leo" { 3 } else { 0 }));
+    if let Some(look) = value("--style").and_then(|v| v.parse().ok()) { settings::change(|s| s.look = look); }
 }
 
 pub fn start(name: &'static str, folder: PathBuf, send: Box<dyn Fn(Work) + Send>) {
     let player = if name == "--demo-join" { "Leo" } else { "Mia" };
     let remote = Remote { send, folder, name: player.into(), report: vec![format!("player {player}")] };
-    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-tour" => tour(remote), "--demo-exit" => exit(remote), "--demo-speed" => speed(remote), _ => meet(remote, name == "--demo-host") });
+    std::thread::spawn(move || match name { "--demo-look" => look(remote), "--demo-tour" => tour(remote), "--demo-exit" => exit(remote), "--demo-speed" => speed(remote), "--demo-styles" => styles(remote), _ => meet(remote, name == "--demo-host") });
 }
 
 /// Runs the game without a window until the test ends.
@@ -165,6 +169,38 @@ fn meet(mut remote: Remote, is_host: bool) {
     remote.report.extend(facts);
     remote.picture("world");
     if is_host { remote.wait(5.0); }
+    remote.finish();
+}
+
+/// The player selects each look, and then opens the settings.
+fn styles(mut remote: Remote) {
+    if !open(&mut remote, false) { return remote.finish(); }
+    remote.host(|host| { host.settings.is_peaceful = true; host.set_time(0.4); });
+    remote.wait(2.0);
+    for style in Style::ALL {
+        // The game draws pictures without a pause, so the longest time shows if the player sees a stop.
+        let (time, mut all) = remote.run(move |game, screen| {
+            let extent = wgpu::Extent3d { width: 1280, height: 760, depth_or_array_layers: 1 };
+            let texture = screen.device.create_texture(&wgpu::TextureDescriptor {
+                label: None, size: extent, mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: screen.format, usage: wgpu::TextureUsages::RENDER_ATTACHMENT, view_formats: &[],
+            });
+            let view = texture.create_view(&Default::default());
+            settings::change(|s| s.look = style as usize);
+            let (start, mut time, mut all, mut after) = (Instant::now(), 0.0, vec![], 0);
+            while after < 60 && start.elapsed().as_secs_f64() < 20.0 {
+                let (input, begin) = (game.empty_input(), Instant::now());
+                game.frame(input, screen, &view);
+                let _ = screen.device.poll(wgpu::PollType::wait_indefinitely());
+                all.push(begin.elapsed().as_secs_f64() * 1000.0);
+                if screen.renderer.style() == style { if after == 0 { time = start.elapsed().as_secs_f64(); } after += 1; }
+            }
+            (time, all)
+        });
+        all.sort_by(f64::total_cmp);
+        remote.say(format!("{}: ready after {time:.2} s, pictures {}, middle {:.1} ms, slowest {:.1} ms", style.name(), all.len(), all[all.len() / 2], all[all.len() - 1]));
+        remote.picture(&format!("style-{}", style as u8));
+    }
+    remote.panel("settings", Panel::Settings);
     remote.finish();
 }
 
@@ -246,6 +282,8 @@ fn exit(mut remote: Remote) {
     let size = remote.run(|game, _| game.size);
     remote.say(format!("size {old_size:?}, in full screen {size:?}{}", if size == old_size { ": THE WINDOW IS NOT IN FULL SCREEN" } else { "" }));
     let _ = std::fs::write(remote.folder.join("Mia.txt"), remote.report.join("\n") + "\n");
+    // The button Exit is on the first screen, so the player leaves the world first.
+    if has("--exit-button") { return remote.run(|game, _| { game.model.leave(None); game.menu.wants_exit = true; }); }
     #[cfg(target_os = "macos")]
     remote.run(|_, _| if has("--buttons") { crate::mac::push(false) } else { crate::mac::quit(has("--old-way")) });
     #[cfg(not(target_os = "macos"))]
@@ -288,9 +326,17 @@ fn speed(mut remote: Remote) {
 
 /// One player looks at all the panels.
 fn look(mut remote: Remote) {
+    if let Some((width, height)) = value("--size").and_then(|v| { let (w, h) = v.split_once('x')?; Some((w.parse().ok()?, h.parse().ok()?)) }) { remote.run(move |game, _| game.size = (width, height)); }
     remote.picture("menu");
+    remote.run(|game, _| for (i, (name, mode)) in [("Treehouse Island", Mode::Survival), ("Castle of Leo", Mode::Creative), ("The long river", Mode::Survival)].into_iter().enumerate() {
+        let date = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000 - 90_000 * i as u64);
+        game.model.worlds.push(crate::model::SavedWorld { path: format!("{i}.glimmer").into(), name: name.into(), mode, date });
+    });
+    remote.picture("menu-worlds");
     remote.run(|game, _| game.menu.show_new_world());
     remote.picture("menu-new");
+    remote.run(|game, _| game.menu.show_settings());
+    remote.picture("menu-settings");
     if !open(&mut remote, true) { return remote.finish(); }
     remote.session(|s| (s.yaw, s.pitch) = (0.4, -0.15));
     let number = remote.session(|s| s.client.number);
@@ -329,7 +375,11 @@ fn look(mut remote: Remote) {
     });
     remote.picture("map-page");
     remote.session(|s| s.close_panel());
-    for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("settings", Panel::Settings), ("chat", Panel::Chat)] { remote.panel(name, panel); }
+    for (name, panel) in [("pause", Panel::Pause), ("blocks", Panel::Blocks), ("satchel", Panel::Satchel), ("map", Panel::Map), ("runes", Panel::Runes), ("chat", Panel::Chat)] { remote.panel(name, panel); }
+    for topic in Topic::ALL {
+        remote.run(move |game, _| game.panels.options.topic = topic);
+        remote.panel(&format!("settings-{topic:?}"), Panel::Settings);
+    }
     remote.session(move |s| { s.client.open_chest(feet + glam::IVec3::new(-2, 0, 0)); s.open(Panel::Satchel); });
     remote.wait(0.6);
     remote.picture("chest");

@@ -190,8 +190,11 @@ impl Session {
         self.open(Panel::None);
     }
 
+    /// Goes one step back: from the settings to the pause panel, and from the other panels to the world.
+    pub fn go_back(&mut self) { if self.panel == Panel::Settings { self.open(Panel::Pause) } else { self.close_panel() } }
+
     pub fn key_down(&mut self, code: KeyCode) {
-        if code == KeyCode::Escape { return if self.panel == Panel::None { self.open(Panel::Pause) } else { self.close_panel() }; }
+        if code == KeyCode::Escape { return if self.panel == Panel::None { self.open(Panel::Pause) } else { self.go_back() }; }
         if let Some(action) = settings::read(|s| s.action(code)) { return self.press(action); }
         if self.panel != Panel::None { return; }
         if matches!(code, KeyCode::Enter | KeyCode::NumpadEnter) { self.open(Panel::Chat); }

@@ -10,13 +10,18 @@ const PAGE_WIDTH: f32 = 296.0;
 /// The largest number of times that one click can make an item.
 const LARGEST_AMOUNT: usize = 20;
 
-pub fn show(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
+/// Returns true when the player closes the panel.
+pub fn show(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) -> bool {
     ui.vertical(|ui| grid(ui, session, panels, pictures));
     ui.vertical(|ui| {
         ui.set_width(PAGE_WIDTH);
         ui.spacing_mut().item_spacing.y = 7.0;
+        // The button stays in the corner, and the page continues to use the space on its left side.
+        let corner = Rect::from_min_size(ui.max_rect().min + vec2(PAGE_WIDTH - 30.0, 0.0), Vec2::splat(30.0));
+        let closes = close_button(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner)));
         page(ui, session, panels, pictures);
-    });
+        closes
+    }).inner
 }
 
 /// All items of the group as pictures. The player can make the bright items now.
@@ -62,7 +67,8 @@ fn grid(ui: &mut Ui, session: &Session, panels: &mut Panels, pictures: &mut Pict
 fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut Pictures) {
     // The panel opens with the item that the player wants to remember.
     let Some(item) = panels.pages.last().copied().or(session.wish) else {
-        strong(ui, "What do you want to make?", 18.0, MIST);
+        strong(ui, "What will you make?", 18.0, MIST);
+        ui.add_space(4.0);
         text(ui, "Click an item on the left. This panel then shows what you need, and where you find it.", 13.0);
         return;
     };
@@ -72,7 +78,7 @@ fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut 
         ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(0.1));
         pictures.stack(ui.painter(), rect, &recipe.map_or(ItemStack::new(item, 1), |r| r.result.clone()), 1.0);
         ui.vertical(|ui| {
-            ui.set_width(PAGE_WIDTH - 76.0);
+            ui.set_width(PAGE_WIDTH - 76.0 - 34.0);
             ui.spacing_mut().item_spacing.y = 2.0;
             strong(ui, item.name(), 18.0, MIST);
             if recipe.is_some() { note(ui, advice::use_of(item)); }

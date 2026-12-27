@@ -5,7 +5,7 @@ struct Uniforms {
     inverse_view_projection: mat4x4f,
     shadow_matrix: mat4x4f,
     sun_direction: vec4f,   // w: shadow strength
-    sun_color: vec4f,
+    sun_color: vec4f,       // w: the style of all pictures, with the numbers of the enum `Style`
     ambient_color: vec4f,   // w: night sight
     sky_top: vec4f,
     sky_horizon: vec4f,     // w: quantity of stars
@@ -122,11 +122,21 @@ fn place_corner(vid: u32, q: Quad) -> BlockVertex {
 fn paint_at(uv: vec2f, layer: u32) -> vec4f {
     let dx = dpdx(uv);
     let dy = dpdy(uv);
+    if (textureDimensions(paints).x > 64u) { return textureSampleGrad(paints, paint_sampler, uv, layer, dx, dy); }
     let place = uv * 64.0;
     let width = clamp((abs(dx) + abs(dy)) * 64.0, vec2f(0.0001), vec2f(1.0));
     let seam = floor(place + 0.5);
     let sharp = (seam + clamp((place - seam) / width, vec2f(-0.5), vec2f(0.5))) / 64.0;
     return textureSampleGrad(paints, paint_sampler, sharp, layer, dx, dy);
+}
+
+// Is there no surface at this place of the picture?
+fn is_hole(uv: vec2f, layer: u32, flags: u32, alpha: f32) -> bool {
+    if ((flags & 2u) == 0u) { return false; }
+    if (alpha < 0.5) { return true; }
+    // The edge of a plant must not show the opposite side of its picture. The large squares do not have this problem.
+    if ((flags & 8u) == 0u || textureDimensions(paints).x <= 64u) { return false; }
+    return textureSampleLevel(paints, paint_sampler, clamp(uv, vec2f(0.008), vec2f(0.992)), layer, 0.0).a < 0.5;
 }
 
 struct ShadowVertex {
@@ -148,7 +158,7 @@ struct ShadowVertex {
 
 @fragment fn shadow_fragment(in: ShadowVertex) {
     let paint = paint_at(in.uv, in.paint);
-    if ((in.flags & 2u) != 0u && paint.a < 0.5) { discard; }
+    if (is_hole(in.uv, in.paint, in.flags, paint.a)) { discard; }
 }
 
 fn shadow_at(relative: vec3f, normal: vec3f) -> f32 {
@@ -182,11 +192,28 @@ fn add_fog(color: vec3f, relative: vec3f) -> vec3f {
 const LAMP = vec3f(1.9, 1.7, 1.6);
 fn least_light() -> vec3f { return vec3f(0.012, 0.016, 0.022) + u.ambient_color.w * vec3f(0.30, 0.34, 0.42); }
 
+// Large pools of water go across many blocks, so the eye does not see a pattern that repeats.
+fn wash(paint: vec3f, world: vec3f, normal: vec3f) -> vec3f {
+    let n = abs(normal);
+    var p = world.xz;
+    if (n.x > 0.7) { p = world.zy + 40.0; } else if (n.z > 0.7) { p = world.xy + 80.0; }
+    p += (vec2f(soft_noise(p * 1.3), soft_noise(p * 1.3 + 19.0)) - 0.5) * 0.9;
+    let first = soft_noise(p * 0.31) * 0.62 + soft_noise(p * 0.83) * 0.28 + soft_noise(p * 3.1) * 0.10;
+    let second = soft_noise(p * 0.55 + 57.0) * 0.62 + soft_noise(p * 1.4 + 23.0) * 0.28 + soft_noise(p * 4.3) * 0.10;
+    let a = smoothstep(0.500, 0.515, first) * (1.0 + 0.9 * exp(-max(first - 0.5, 0.0) * 38.0));
+    let b = smoothstep(0.560, 0.575, second) * (1.0 + 0.9 * exp(-max(second - 0.56, 0.0) * 38.0));
+    let wet = 0.76 + a * 0.20 + b * 0.18 + (first - 0.5) * 0.5;
+    let hue = mix(vec3f(1.07, 1.0, 0.90), vec3f(0.92, 1.0, 1.10), smoothstep(0.35, 0.65, soft_noise(p * 0.17 + 7.0)));
+    return pow(max(paint, vec3f(0.001)), vec3f(wet)) * hue;
+}
+
 @fragment fn block_fragment(in: BlockVertex) -> @location(0) vec4f {
+    let dots = max(fwidth(in.uv), vec2f(0.00001));
     let paint = paint_at(in.uv, in.paint);
-    if ((in.flags & 2u) != 0u && paint.a < 0.5) { discard; }
+    if (is_hole(in.uv, in.paint, in.flags, paint.a)) { discard; }
     let world = in.relative + u.camera.xyz;
-    let color = paint.rgb * (0.9 + 0.2 * soft_noise(world.xz * 0.09 + world.y * 0.05));
+    var color = paint.rgb * (0.9 + 0.2 * soft_noise(world.xz * 0.09 + world.y * 0.05));
+    if (u.sun_color.w == 3.0) { color = wash(paint.rgb, world, in.normal); }
     let normal = normalize(in.normal);
     let light = in.light.yzw;
     let sky = in.light.x;
@@ -196,7 +223,8 @@ fn least_light() -> vec3f { return vec3f(0.012, 0.016, 0.022) + u.ambient_color.
     let sun = u.sun_color.rgb * facing * mix(1.0, shadow, u.sun_direction.w) * smoothstep(0.25, 0.8, sky);
     let ambient = u.ambient_color.rgb * (0.62 + 0.38 * normal.y) * pow(max(sky, 0.0), 1.7);
     let total = (ambient + light * light * LAMP + least_light()) * mix(0.42, 1.0, in.open) + sun * mix(0.75, 1.0, in.open);
-    var result = color * total;
+    if (has_pencils()) { return pencil_block(in, paint, total, dots); }
+    var result = color * styled_light(total);
     if ((in.flags & 4u) != 0u) { result += paint.rgb * (1.0 - paint.a) * 2.2; }
     if (u.chosen.w > 0.5) {
         let near = in.relative - u.chosen.xyz;
@@ -394,6 +422,71 @@ fn skin_at(skin: u32, c: vec2f, size: vec2f, seed: f32) -> vec3f {
     }
 }
 
+// The picture of a skin without hard squares. The marks stay at the same places, and their edges become soft.
+fn soft_skin(skin: u32, grid: vec2f, size: vec2f, seed: f32) -> vec3f {
+    let p = grid - 0.5;
+    let low = floor(p);
+    let f = smoothstep(vec2f(0.15), vec2f(0.85), p - low);
+    let top = max(ceil(size) - 1.0, vec2f(0.0));
+    let a = skin_at(skin, clamp(low, vec2f(0.0), top), size, seed);
+    let b = skin_at(skin, clamp(low + vec2f(1.0, 0.0), vec2f(0.0), top), size, seed);
+    let c = skin_at(skin, clamp(low + vec2f(0.0, 1.0), vec2f(0.0), top), size, seed);
+    let d = skin_at(skin, clamp(low + 1.0, vec2f(0.0), top), size, seed);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// The material of a figure in each style. x, y, z: the color, w: the part that gives light.
+fn styled_paint(style: u32, skin: u32, grid: vec2f, size: vec2f, seed: f32, color: vec3f, mark: vec3f, dot_size: f32) -> vec4f {
+    let shift = vec2f(seed * 7.0, seed * 13.0);
+    let g = grid + shift;
+    let detail = 1.0 - smoothstep(0.10, 0.45, dot_size);
+    let border = min(min(grid.x, grid.y), min(size.x - grid.x, size.y - grid.y));
+    let is_large = min(size.x, size.y) > 3.5;
+    switch style {
+        case 1u: { // Brush marks
+            let bend = vec2f(soft_noise(g * 0.55), soft_noise(g * 0.55 + 31.0)) - 0.5;
+            let s = soft_skin(skin, grid + bend * 2.2, size, seed);
+            let hair = (soft_noise(vec2f(g.x * 3.4, g.y * 0.38) + bend * 1.5) - 0.5) * detail;
+            let tone = s.x + hair * 0.24 + (soft_noise(g * 0.20) - 0.5) * 0.20;
+            var c = mix(color * tone, mark, s.y);
+            c = mix(c * vec3f(0.88, 0.91, 1.06), c * vec3f(1.05, 1.01, 0.95), smoothstep(0.80, 1.12, tone));
+            return vec4f(c, s.z);
+        }
+        case 3u: { // Layers of clear color on paper, without lines
+            let bend = vec2f(soft_noise(g * 0.5), soft_noise(g * 0.5 + 31.0)) - 0.5;
+            let s = soft_skin(skin, grid + bend * 2.0, size, seed);
+            let pool = soft_noise(g * 0.16) * 0.55 + soft_noise(g * 0.37) * 0.30 + soft_noise(g * 0.9) * 0.15;
+            let level = 0.50;
+            let layer = smoothstep(level - 0.012, level + 0.012, pool) * (1.0 + 1.1 * exp(-max(pool - level, 0.0) * 30.0));
+            let hue = mix(vec3f(1.10, 1.0, 0.88), vec3f(0.88, 0.98, 1.14), smoothstep(0.35, 0.65, soft_noise(g * 0.12 + 9.0)));
+            let pigment = clamp(mix(color * mix(1.0, s.x, 0.75) * hue, mark, s.y), vec3f(0.004), vec3f(0.95));
+            let wet = 0.66 + layer * 0.16 + (pool - 0.5) * 0.6 + smoothstep(0.9, 0.15, border) * 0.30 + (soft_noise(g * 7.0) - 0.5) * 0.25 * detail;
+            return vec4f(vec3f(0.98, 0.95, 0.89) * pow(pigment, vec3f(clamp(mix(wet, 1.0, s.y * 0.8), 0.3, 1.6))), s.z);
+        }
+        default: { // Thin color on paper with lines from a pen
+            let s = soft_skin(skin, grid + (soft_noise(g * 0.6) - 0.5) * 2.0, size, seed);
+            let pool = soft_noise(g * 0.22) * 0.6 + soft_noise(g * 0.55) * 0.4;
+            var c = mix(color * mix(1.0, s.x, 0.5), mark, s.y);
+            c = mix(vec3f(0.95, 0.89, 0.74), c, clamp(0.88 + (pool - 0.5) * 0.6 + smoothstep(1.6, 0.4, border) * 0.2, 0.3, 1.0));
+            let press = 0.10 + 0.16 * soft_noise(g * 0.8);
+            let line = smoothstep(press + dot_size, press, border) * 0.88;
+            let is_hatch = is_large && soft_noise(g * 0.25) > 0.60 && fract((g.x + g.y) * 0.42) < 0.16;
+            c = mix(c, vec3f(0.022, 0.018, 0.045), max(line, select(0.0, 0.55 * detail, is_hatch)));
+            return vec4f(c, s.z);
+        }
+    }
+}
+
+// The light of each style: painted styles have cool shadows, and a drawing has only a small number of steps.
+fn styled_light(light: vec3f) -> vec3f {
+    let style = u32(u.sun_color.w);
+    let bright = dot(light, vec3f(0.30, 0.59, 0.11));
+    if (style == 1u) { return light * mix(vec3f(0.88, 0.91, 1.06), vec3f(1.10, 1.02, 0.86), smoothstep(0.25, 1.5, bright)); }
+    if (style == 3u) { return light * mix(vec3f(0.96, 0.92, 1.12), vec3f(1.03, 1.0, 0.95), smoothstep(0.25, 1.4, bright)) * 0.94 + 0.07 * smoothstep(0.05, 0.3, bright); }
+    if (style == 2u) { return mix(light, vec3f(bright), 0.35) * 0.92 + 0.10 * smoothstep(0.05, 0.3, bright); }
+    return light;
+}
+
 @fragment fn shape_fragment(in: ShapeVertex) -> @location(0) vec4f {
     let n = normalize(in.normal);
     let facing = saturate(dot(n, u.sun_direction.xyz) * 0.8 + 0.2);
@@ -407,7 +500,13 @@ fn skin_at(skin: u32, c: vec2f, size: vec2f, seed: f32) -> vec3f {
     var paint = in.color;
     var glow = in.glow;
     let skin = u32(in.side.z);
-    if (skin != 0u && near > 0.0) {
+    let style = u32(u.sun_color.w);
+    if (style != 0u && !has_pencils()) {
+        let s = styled_paint(style, skin, in.grid, in.side.xy, in.side.w, in.color, in.mark, max(grid.x, grid.y));
+        paint = s.rgb;
+        glow += s.w;
+        light = styled_light(light);
+    } else if (skin != 0u && near > 0.0) {
         let cell = clamp(floor(in.grid), vec2f(0.0), max(ceil(in.side.xy) - 1.0, vec2f(0.0)));
         let picture = skin_at(skin, cell, in.side.xy, in.side.w);
         let edge = min(cell, in.side.xy - 1.0 - cell);
@@ -415,11 +514,13 @@ fn skin_at(skin: u32, c: vec2f, size: vec2f, seed: f32) -> vec3f {
         paint = mix(paint, mix(paint * shade, in.mark, picture.y), near);
         glow += picture.z * near;
     }
+    if (has_pencils()) { return pencil_shape(in, paint, light, glow, grid); }
     let color = paint * light * (1.0 + rim * 0.5) + paint * glow;
     return vec4f(add_fog(color, in.relative), 1.0);
 }
 
 @fragment fn water_fragment(in: BlockVertex) -> @location(0) vec4f {
+    let dots = fwidth(in.uv);
     let world = in.relative + u.camera.xyz;
     let t = u.camera.w;
     let p = world.xz * 0.55;
@@ -432,6 +533,7 @@ fn skin_at(skin: u32, c: vec2f, size: vec2f, seed: f32) -> vec3f {
     let edge = 0.04 + 0.96 * pow(1.0 - saturate(abs(dot(normal, to_eye))), 5.0);
     let sky = in.light.x;
     let shadow = shadow_at(in.relative, in.normal);
+    if (has_pencils()) { return pencil_water(in, smoothstep(0.52, 0.60, soft_noise(vec2f(p.x * 0.8 + a * 0.6, p.y * 3.4) + b * 0.3)), shadow, dots); }
     let base = paint * (u.ambient_color.rgb * sky * 0.8 + u.sun_color.rgb * 0.25 * shadow * sky + in.light.yzw * in.light.yzw * 1.6 + 0.01);
     var mirror = reflect(-to_eye, normal);
     mirror.y = abs(mirror.y);
@@ -449,10 +551,8 @@ struct ScreenVertex { @builtin(position) position: vec4f, @location(0) uv: vec2f
 
 fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(fract(grid.y) - 0.5)); }
 
-@fragment fn sky_fragment(in: ScreenVertex) -> @location(0) vec4f {
-    let far = u.inverse_view_projection * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1.0, 1.0);
-    let d = normalize(far.xyz / far.w);
-    if (u.fog.z > 0.5) { return vec4f(add_fog(vec3f(0.0), d * 60.0), 1.0); }
+fn sky_picture(d: vec3f) -> vec3f {
+    if (u.fog.z > 0.5) { return add_fog(vec3f(0.0), d * 60.0); }
     var color = sky_color(d);
     if (u.sky_horizon.w < 0.0) {
         // Square crystals are in the roof of the Underglow.
@@ -463,7 +563,7 @@ fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(frac
             let crystal = mix(vec3f(0.25, 0.95, 0.88), vec3f(0.95, 0.45, 0.75), step(0.5, fract(value * 91.0)));
             color += step(0.93, value) * form * crystal * (0.5 + 0.25 * sin(u.camera.w + value * 60.0)) * smoothstep(0.05, 0.4, d.y);
         }
-        return vec4f(color, 1.0);
+        return color;
     }
     // The sun is a square.
     let s = u.sun_direction.xyz;
@@ -478,5 +578,14 @@ fn cell_edge(grid: vec2f) -> f32 { return max(abs(fract(grid.x) - 0.5), abs(frac
         let cloud = step(0.56 - 0.30 * u.fog.w, cloud_noise(floor(p * 9.0) / 9.0)) * smoothstep(0.02, 0.22, d.y);
         color = mix(color, u.ambient_color.rgb * 0.75 + u.sun_color.rgb * 0.30, cloud * 0.75);
     }
+    return color;
+}
+
+@fragment fn sky_fragment(in: ScreenVertex) -> @location(0) vec4f {
+    let far = u.inverse_view_projection * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1.0, 1.0);
+    let d = normalize(far.xyz / far.w);
+    let change = fwidth(d);
+    let color = sky_picture(d);
+    if (has_pencils()) { return pencil_sky(color, d, change, in.position.xy); }
     return vec4f(color, 1.0);
 }

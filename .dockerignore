@@ -1,5 +1,6 @@
-# Only the source code goes into the container.
+# Only the source code and the window test go into the container.
 *
 !Cargo.toml
 !Cargo.lock
 !src
+!packaging/linux
