@@ -88,7 +88,13 @@ Do these steps for each release:
    git tag -a v0.9.5 -m "v0.9.5" && git push origin v0.9.5
    ```
 
-The workflow stops if the tag and the version in `Cargo.toml` are different, or if a secret is missing. A manual start of the workflow makes the files without a release.
+The workflow stops a release if the tag and the version in `Cargo.toml` are different, or if a secret is missing.
+
+## Builds without a release
+
+The workflow also makes the files for the three systems after each change of the game on `main`, and after a manual start. It does not make a release then. The files stay on the page of the run for 30 days.
+
+If the secrets of Apple do not exist, the file for macOS has the name `Glimmerdeep-0.9.5-macOS-test.zip`. macOS blocks this app at the first start. To open it, click **Open Anyway** in **System Settings**, **Privacy & Security**.
 
 ## Listen to the sounds
 
