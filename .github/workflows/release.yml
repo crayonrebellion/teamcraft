@@ -2,11 +2,15 @@ name: Release
 
 # This workflow makes the files for the players with the same scripts as a build on a Mac.
 # A tag such as v1.2.0 also puts the files in a GitHub release.
-# A manual start makes only the files. They stay on the page of the run for 30 days.
+# A change of the game on main and a manual start make only the files. They stay on the page of the run for 30 days.
+# Without the secrets of Apple, the Mac app is only for tests. A release needs the secrets.
 # docs/9-Build-and-Share.md explains the release and the secrets.
 
 on:
   push:
+    branches: [main]
+    # A change of only the documents does not need a new build. Tags ignore this filter.
+    paths-ignore: ['docs/**', '**.md']
     tags: ['v*']
   workflow_dispatch:
 
@@ -22,6 +26,8 @@ jobs:
     name: Check the version and the secrets
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      has-secrets: ${{ steps.secrets.outputs.complete }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,6 +42,7 @@ jobs:
           fi
 
       - name: Look for the secrets of Apple
+        id: secrets
         env:
           DEVID_CERT_BASE64: ${{ secrets.DEVID_CERT_BASE64 }}
           DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
@@ -47,9 +54,13 @@ jobs:
           for name in DEVID_CERT_BASE64 DEVID_CERT_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_BASE64; do
             [[ -n "${!name}" ]] || missing="$missing $name"
           done
-          if [[ -n "$missing" ]]; then
+          if [[ -z "$missing" ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
             echo "::error::These secrets are missing:$missing. Run scripts/set-secrets.sh on a Mac."
             exit 1
+          else
+            echo "::warning::The Mac app is only for tests, because these secrets are missing:$missing."
           fi
 
   windows-linux:
@@ -91,7 +102,12 @@ jobs:
           rustup default stable
           rustup target add aarch64-apple-darwin
 
+      - name: Build the app for tests
+        if: needs.check.outputs.has-secrets != 'true'
+        run: packaging/macos/build.sh --test
+
       - name: Import the Developer ID certificate
+        if: needs.check.outputs.has-secrets == 'true'
         env:
           DEVID_CERT_BASE64: ${{ secrets.DEVID_CERT_BASE64 }}
           DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
@@ -110,6 +126,7 @@ jobs:
           security list-keychains -d user -s "$keychain" login.keychain-db
 
       - name: Build, sign, and notarize
+        if: needs.check.outputs.has-secrets == 'true'
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -129,7 +146,7 @@ jobs:
           retention-days: 30
 
       - name: Delete the keychain
-        if: always()
+        if: always() && needs.check.outputs.has-secrets == 'true'
         run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
 
   github-release:
