@@ -53,7 +53,7 @@ impl Drop for HostListener { fn drop(&mut self) { self.stop(); } }
 fn show_game(name: &str, port: u16) -> mdns_sd::Result<(ServiceDaemon, String)> {
     let daemon = ServiceDaemon::new()?;
     // Each game has its own computer name, so it cannot be the same as the name from the system.
-    let computer = format!("glimmerdeep-{:08x}.local.", glimmer_core::chance::number() as u32);
+    let computer = format!("glimmerdeep-{:08x}.local.", glimmer_rules::chance::number() as u32);
     // One part of a name can have a maximum of 63 bytes.
     let mut short = name.replace('.', " ");
     while short.len() > 60 { short.pop(); }

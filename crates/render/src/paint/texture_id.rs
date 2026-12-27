@@ -1,6 +1,6 @@
 //! The list of all painted pictures, and the pictures for the sides of each block.
 
-use glimmer_core::{*, numbered};
+use glimmer_rules::{*, numbered};
 use {BlockKind as K, TextureID as T};
 
 numbered! {

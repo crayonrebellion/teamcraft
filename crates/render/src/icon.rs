@@ -4,7 +4,7 @@ use crate::figures::rgb;
 use crate::paint::{SIZE, TextureID, TexturePainter, is_cutout, paint, paint_thing};
 use crate::view::mean_color;
 use glam::{Vec2, Vec3, Vec4};
-use glimmer_core::*;
+use glimmer_rules::*;
 use std::collections::HashMap;
 
 /// The width and the height of an icon.

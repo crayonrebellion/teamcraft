@@ -41,7 +41,7 @@ The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
 | Folder | Contents |
 |---|---|
 | `crates/app` | The game: the window, the controls, the menus, and the panels |
-| `crates/core` | Blocks, items, recipes, terrain, light, rules, and saved worlds |
+| `crates/rules` | The rules of the game: blocks, items, recipes, terrain, light, and saved worlds |
 | `crates/net` | Messages, the host, the client, and the search for games |
 | `crates/render` | The renderer with `wgpu`, the textures, the icons, and the figures |
 | `crates/audio` | Sounds and music |
@@ -54,7 +54,7 @@ These parts can come later. Each part has its place:
 
 | Part | Place | Notes |
 |---|---|---|
-| Server | `crates/server` | `Cargo.toml` finds it automatically. It can use `core` and `net`, because they do not need a window, graphics, or sound. |
+| Server | `crates/server` | `Cargo.toml` finds it automatically. It can use `rules` and `net`, because they do not need a window, graphics, or sound. |
 | Website | `website` | It is not a part of the Rust workspace. |
 | Installer for Windows | `packaging/windows` | It installs the program from `packaging/build.sh`. |
 

@@ -8,7 +8,7 @@ use crate::ui::{self, Panels, Pictures, menu::Menu};
 use egui::{Context, PlatformOutput, RawInput, Rect, Vec2};
 use glam::DVec3;
 use glimmer_audio::AudioPlayer;
-use glimmer_core::BlockHit;
+use glimmer_rules::BlockHit;
 use glimmer_net::ClientState;
 use glimmer_render::{Camera, Daylight, Picture, Shape};
 use std::time::Instant;

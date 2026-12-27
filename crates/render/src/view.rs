@@ -1,6 +1,6 @@
 use crate::paint::{TextureID, paint};
 use glam::Vec3;
-use glimmer_core::*;
+use glimmer_rules::*;
 use std::sync::LazyLock;
 
 /// A column from above: the height and the color of each place. The map and the rain use this data.

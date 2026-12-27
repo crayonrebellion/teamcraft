@@ -1,7 +1,7 @@
 //! Changes blocks into rectangles, and joins equal faces to decrease their number.
 
 use crate::paint::TextureID;
-use glimmer_core::*;
+use glimmer_rules::*;
 use std::ops::Range;
 use std::sync::LazyLock;
 

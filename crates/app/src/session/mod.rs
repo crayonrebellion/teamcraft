@@ -9,7 +9,7 @@ use crate::map::WorldMap;
 use crate::settings::{self, Action, Key};
 use glam::{DVec3, Vec2, Vec4};
 use glimmer_audio::{Sound, Tune};
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::*;
 use glimmer_render::figures::explorer::SITTING_DROP;
 use glimmer_render::{Camera, ColumnMesh, ColumnView, Daylight, DragonMotion, build_mesh};
@@ -142,7 +142,7 @@ pub struct Session {
     has_loaded_plans: bool,
 }
 
-pub use glimmer_core::Job as Job_;
+pub use glimmer_rules::Job as Job_;
 
 /// The block that contains a position.
 pub fn cell(p: DVec3) -> BlockPosition { BlockPosition::at(p) }

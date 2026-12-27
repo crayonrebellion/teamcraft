@@ -3,7 +3,7 @@
 use crate::session::Session;
 use crate::settings;
 use glam::DVec2;
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_render::ColumnView;
 use std::collections::HashMap;
 use std::path::PathBuf;

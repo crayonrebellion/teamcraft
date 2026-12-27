@@ -1,4 +1,4 @@
-use glimmer_core::*;
+use glimmer_rules::*;
 use std::collections::HashMap;
 
 #[test]

@@ -14,7 +14,7 @@ mod waypoints;
 use crate::session::{Panel, Session};
 use crate::settings::Action;
 use egui::{Color32, Context, Pos2, Rect, TextureId, Vec2};
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::ItemPlace;
 use glimmer_render::icon::{ICON_SIZE, icon};
 use std::collections::HashMap;

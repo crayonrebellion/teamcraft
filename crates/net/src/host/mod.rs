@@ -19,7 +19,7 @@ mod wild;
 
 use crate::link::Link;
 use crate::messages::*;
-use glimmer_core::*;
+use glimmer_rules::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

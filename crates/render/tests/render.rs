@@ -1,5 +1,5 @@
 use glam::{DVec3, Vec4};
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_render::figures::*;
 use glimmer_render::{ColumnMesh, build_mesh, icon};
 use std::collections::HashSet;

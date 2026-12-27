@@ -2,7 +2,7 @@
 
 use crate::session::{Hosting, Session};
 use crate::settings;
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::*;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};

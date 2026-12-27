@@ -1,5 +1,5 @@
 use super::*;
-use glimmer_core::underglow as deep;
+use glimmer_rules::underglow as deep;
 
 /// The actions of the Tide Warden. The client shows each action before it hurts, so players can move away.
 #[derive(Clone, Copy, Debug, PartialEq)]

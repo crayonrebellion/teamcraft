@@ -3,7 +3,7 @@
 use crate::session::{Panel, Session};
 use crate::settings::{self, Action};
 use glimmer_audio::Sound;
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::{ClientState, EntityKind};
 
 #[derive(Clone, Copy, PartialEq, Debug)]

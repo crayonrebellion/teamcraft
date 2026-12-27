@@ -1,7 +1,7 @@
 //! The work of the mouse buttons: dig, attack, build, and use.
 
 use super::*;
-use glimmer_core::placement;
+use glimmer_rules::placement;
 
 /// Everything that a player can hit, except for other players.
 fn is_living(kind: EntityKind) -> bool { kind.animal().is_some() || kind.creature().is_some() }

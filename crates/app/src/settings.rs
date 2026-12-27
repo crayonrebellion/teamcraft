@@ -1,6 +1,6 @@
 //! The personal settings on this computer, and the folder of the game.
 
-use glimmer_core::chance;
+use glimmer_rules::chance;
 use glimmer_net::PlayerProfile;
 use glimmer_render::paint::Style;
 use serde::{Deserialize, Serialize};

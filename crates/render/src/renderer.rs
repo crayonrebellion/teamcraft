@@ -6,7 +6,7 @@ use crate::mesher::{ColumnMesh, Quad};
 use crate::paint::{FINE, SIZE, Style, TextureID, paint, paint_styled};
 use bytemuck::{Pod, Zeroable, cast_slice};
 use glam::{DVec3, Mat4, Vec3, Vec4};
-use glimmer_core::{BlockPosition, ColumnPosition, underglow};
+use glimmer_rules::{BlockPosition, ColumnPosition, underglow};
 use hashbrown::HashMap;
 use rayon::prelude::*;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};

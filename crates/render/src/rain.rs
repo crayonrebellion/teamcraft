@@ -3,7 +3,7 @@
 use crate::camera::Camera;
 use crate::figures::Shape;
 use glam::{DVec3, Mat3, Vec3, Vec4};
-use glimmer_core::*;
+use glimmer_rules::*;
 
 /// The function gives the height of the ground and tells if the area is cold, or None when the area is not in memory.
 pub fn shapes(camera: &Camera, seconds: f32, count: usize, ground: impl Fn(i32, i32) -> Option<(i32, bool)>) -> Vec<Shape> {

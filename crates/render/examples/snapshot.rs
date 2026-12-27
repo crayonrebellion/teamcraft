@@ -2,7 +2,7 @@
 //! Example: cargo run -p glimmer-render --example snapshot -- --seed 42 --new dragons --out picture.png
 
 use glam::{DVec3, Vec4};
-use glimmer_core::{BlockKind as K, *};
+use glimmer_rules::{BlockKind as K, *};
 use glimmer_render::figures::{explorer, *};
 use glimmer_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, paint, rain};
 use rayon::prelude::*;

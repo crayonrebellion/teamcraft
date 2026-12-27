@@ -1,5 +1,5 @@
 [package]
-name = "glimmer-core"
+name = "glimmer-rules"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

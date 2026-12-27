@@ -9,7 +9,7 @@ license = "LicenseRef-Proprietary"
 publish = false
 
 [workspace.dependencies]
-glimmer-core = { path = "crates/core" }
+glimmer-rules = { path = "crates/rules" }
 glimmer-net = { path = "crates/net" }
 glimmer-render = { path = "crates/render" }
 glimmer-audio = { path = "crates/audio" }

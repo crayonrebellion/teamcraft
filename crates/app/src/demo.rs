@@ -15,7 +15,7 @@ use crate::settings;
 use crate::ui::options::Topic;
 use crate::window::Work;
 use glam::DVec3;
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::{ClientState, GameHost};
 use glimmer_render::paint::Style;
 use std::net::SocketAddr;

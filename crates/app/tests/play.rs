@@ -2,7 +2,7 @@
 
 use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
 use glam::{DVec3, IVec3};
-use glimmer_core::*;
+use glimmer_rules::*;
 use glimmer_net::*;
 use glimmerdeep::model::Model;
 use glimmerdeep::session::{LEFT, MIDDLE, Panel, RIGHT, Session};

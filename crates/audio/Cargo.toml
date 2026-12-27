@@ -7,6 +7,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-glimmer-core.workspace = true
+glimmer-rules.workspace = true
 glam.workspace = true
 cpal = "0.18"
