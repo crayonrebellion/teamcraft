@@ -15,7 +15,7 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
 WORKDIR /src
 COPY . .
 # Cargo compares the times of the files with its saved results. New times make sure that it uses the newest code.
-RUN find src -type f -exec touch {} +
+RUN find crates -type f -exec touch {} +
 
 FROM base AS build-linux
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=glimmerdeep-linux,target=/src/target,sharing=locked \

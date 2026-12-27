@@ -42,7 +42,7 @@ for system in $systems; do
         (cd "$work/windows" && zip -qrX "$zip" "$name $short")
     else
         cp "$work/programs/linux/$program" "$folder/"
-        cp src/app/assets/icon.png "$folder/icon.png"
+        cp crates/app/assets/icon.png "$folder/icon.png"
         # The tar program of macOS must not add its own data. The tar program of Linux does not know these options.
         flags=(); [[ $OSTYPE == darwin* ]] && flags=(--no-xattrs --no-mac-metadata)
         tar $flags -C "$work/linux" -czf "$output/$file-$short-Linux.tar.gz" "$name $short"

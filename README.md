@@ -40,11 +40,11 @@ The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
 
 | Folder | Contents |
 |---|---|
-| `src/app` | The game: the window, the controls, the menus, and the panels |
-| `src/crates/core` | Blocks, items, recipes, terrain, light, rules, and saved worlds |
-| `src/crates/net` | Messages, the host, the client, and the search for games |
-| `src/crates/render` | The renderer with `wgpu`, the textures, the icons, and the figures |
-| `src/crates/audio` | Sounds and music |
+| `crates/app` | The game: the window, the controls, the menus, and the panels |
+| `crates/core` | Blocks, items, recipes, terrain, light, rules, and saved worlds |
+| `crates/net` | Messages, the host, the client, and the search for games |
+| `crates/render` | The renderer with `wgpu`, the textures, the icons, and the figures |
+| `crates/audio` | Sounds and music |
 | `docs` | Instructions for players and for the person who makes the game |
 | `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux` |
 | `scripts` | The script that stores the secrets for a release on GitHub |
@@ -54,12 +54,12 @@ These parts can come later. Each part has its place:
 
 | Part | Place | Notes |
 |---|---|---|
-| Server | `src/server` | Add it to `members` in `Cargo.toml`. It can use `core` and `net`, because they do not need a window, graphics, or sound. |
+| Server | `crates/server` | `Cargo.toml` finds it automatically. It can use `core` and `net`, because they do not need a window, graphics, or sound. |
 | Website | `website` | It is not a part of the Rust workspace. |
 | Installer for Windows | `packaging/windows` | It installs the program from `packaging/build.sh`. |
 
 The game keeps five backups of each world.
 
-When you change the messages or the blocks, increase `VERSION` in `src/crates/net/src/messages.rs`. All players in one game must have the same number.
+When you change the messages or the blocks, increase `VERSION` in `crates/net/src/messages.rs`. All players in one game must have the same number.
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
