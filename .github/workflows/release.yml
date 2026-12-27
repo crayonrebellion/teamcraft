@@ -1,10 +1,13 @@
 name: Release
 
-# This workflow makes the files for the players with the same scripts as a build on a Mac.
-# A tag such as v1.2.0 also puts the files in a GitHub release.
-# A change of the game on main and a manual start make only the files. They stay on the page of the run for 30 days.
-# Without the secrets of Apple, the Mac app is only for tests. A release needs the secrets.
-# docs/9-Build-and-Share.md explains the release and the secrets.
+# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+#
+# It makes the files for macOS, Windows, and Linux with the same scripts as a build on a Mac.
+#  * A change of the game on main makes only the files. They stay on the page of the run for 30 days.
+#  * "Run workflow" with the option "Make a release" also puts the files in a new GitHub release.
+#    The release gets the version from Cargo.toml.
+#  * A tag such as v1.2.0 also makes a release.
+# Without the secrets of Apple, the Mac app is only for tests, and macOS shows a warning.
 
 on:
   push:
@@ -13,9 +16,15 @@ on:
     paths-ignore: ['docs/**', '**.md']
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Make a release
+        type: boolean
+        default: false
 
+# A new change on main must not stop a release.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -27,18 +36,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       has-secrets: ${{ steps.secrets.outputs.complete }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Compare the tag with Cargo.toml
-        if: github.ref_type == 'tag'
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKES_RELEASE: ${{ inputs.release }}
         run: |
           version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
-          if [[ "$GITHUB_REF_NAME" != "v$version" && "$GITHUB_REF_NAME" != "v${version%.0}" ]]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $version."
-            exit 1
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" && "$GITHUB_REF_NAME" != "v${version%.0}" ]]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $version."
+              exit 1
+            fi
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [[ "$MAKES_RELEASE" == true ]]; then
+            if [[ "$GITHUB_REF_NAME" != main ]]; then
+              echo "::error::Select the branch main to make a release."
+              exit 1
+            fi
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name')
+            if grep -qxF -e "v$version" -e "v${version%.0}" <<< "$tags"; then
+              echo "::error::The version $version already has a release or a tag. Increase the version in Cargo.toml first."
+              exit 1
+            fi
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Look for the secrets of Apple
@@ -56,19 +83,21 @@ jobs:
           done
           if [[ -z "$missing" ]]; then
             echo "complete=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            echo "::error::These secrets are missing:$missing. Run scripts/set-secrets.sh on a Mac."
-            exit 1
           else
-            echo "::warning::The Mac app is only for tests, because these secrets are missing:$missing."
+            echo "::warning::The Mac app is only for tests, because these secrets are missing:$missing. Run scripts/set-secrets.sh on a Mac."
           fi
 
   windows-linux:
-    name: Windows and Linux
+    name: ${{ matrix.name }}
     needs: check
     # The container has the same processor type as the container on a Mac.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { name: Windows, system: windows }
+          - { name: Linux, system: linux }
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -77,13 +106,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh zip
 
       - name: Build
-        run: packaging/build.sh
+        run: packaging/build.sh ${{ matrix.system }}
 
-      - name: Keep the files
+      - name: Keep the file
         uses: actions/upload-artifact@v7
         with:
-          name: Glimmerdeep-Windows-Linux
-          path: dist/Glimmerdeep-*
+          name: ${{ matrix.name }}
+          path: dist/*-${{ matrix.name }}.*
           if-no-files-found: error
           retention-days: 30
 
@@ -137,11 +166,11 @@ jobs:
           echo "$ASC_KEY_BASE64" | base64 --decode > "$ASC_KEY_FILE"
           packaging/macos/build.sh --notarize
 
-      - name: Keep the files
+      - name: Keep the file
         uses: actions/upload-artifact@v7
         with:
-          name: Glimmerdeep-macOS
-          path: dist/Glimmerdeep-*
+          name: macOS
+          path: dist/*-macOS*.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -151,8 +180,8 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: [windows-linux, macos]
-    if: github.ref_type == 'tag'
+    needs: [check, windows-linux, macos]
+    if: needs.check.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -161,15 +190,27 @@ jobs:
       - name: Get the files
         uses: actions/download-artifact@v8
         with:
-          path: ${{ runner.temp }}/files
+          path: files
           merge-multiple: true
 
       - name: Put the files in the release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            ${{ runner.temp }}/files/Glimmerdeep-*-macOS.zip
-            ${{ runner.temp }}/files/Glimmerdeep-*-Windows.zip
-            ${{ runner.temp }}/files/Glimmerdeep-*-Linux.tar.gz
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+          HAS_SECRETS: ${{ needs.check.outputs.has-secrets }}
+        run: |
+          set -euo pipefail
+          files=(files/*)
+          ls -l files
+          (( ${#files[@]} == 3 )) || { echo "::error::The release needs 3 files, but there are ${#files[@]}."; exit 1; }
+          notes="Download the file for your system: macOS, Windows, or Linux."
+          if [[ "$HAS_SECRETS" != true ]]; then
+            notes="$notes Apple did not check the Mac app of this release. Try to open it one time, and then click **Open Anyway** in **System Settings**, **Privacy & Security**."
+          fi
+          # The release already exists if somebody made it on the web page of GitHub.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" --notes "$notes" --generate-notes
+          fi
