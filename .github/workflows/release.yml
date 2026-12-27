@@ -142,7 +142,7 @@ jobs:
       contents: write
     steps:
       - name: Get the files
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/files
           merge-multiple: true

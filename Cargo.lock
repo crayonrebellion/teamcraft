@@ -988,27 +988,14 @@ version = "0.9.5"
 dependencies = [
  "cpal",
  "glam",
- "glimmer-core",
-]
-
-[[package]]
-name = "glimmer-core"
-version = "0.9.5"
-dependencies = [
- "glam",
- "lzfse_rust",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "unicode-segmentation",
+ "glimmer-rules",
 ]
 
 [[package]]
 name = "glimmer-net"
 version = "0.9.5"
 dependencies = [
- "glimmer-core",
+ "glimmer-rules",
  "mdns-sd",
  "serde",
  "socket2",
@@ -1022,12 +1009,25 @@ version = "0.9.5"
 dependencies = [
  "bytemuck",
  "glam",
- "glimmer-core",
+ "glimmer-rules",
  "hashbrown 0.17.2",
  "image",
  "pollster",
  "rayon",
  "wgpu",
+]
+
+[[package]]
+name = "glimmer-rules"
+version = "0.9.5"
+dependencies = [
+ "glam",
+ "lzfse_rust",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1042,9 +1042,9 @@ dependencies = [
  "gilrs",
  "glam",
  "glimmer-audio",
- "glimmer-core",
  "glimmer-net",
  "glimmer-render",
+ "glimmer-rules",
  "if-addrs",
  "image",
  "objc2 0.6.5",
