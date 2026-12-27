@@ -28,8 +28,9 @@ impl Default for Pictures {
     fn default() -> Self {
         let (sender, made) = channel();
         std::thread::spawn(move || {
-            let blocks = BlockKind::ALL.iter().filter(|k| k.definition().is_breakable()).map(|k| Item::block(*k));
-            for item in Thing::ALL.iter().map(|t| Item::thing(*t)).chain(blocks) { if sender.send((item, icon(item))).is_err() { return; } }
+            let blocks = || BlockKind::ALL.iter().filter(|k| k.definition().is_breakable()).map(|k| Item::block(*k));
+            // The other colors are the last pictures, because the lists do not show them first.
+            for item in Thing::ALL.iter().map(|t| Item::thing(*t)).chain(blocks()).chain(blocks().flat_map(|i| i.looks().skip(1))) { if sender.send((item, icon(item))).is_err() { return; } }
         });
         Self { made, waiting: HashMap::new(), textures: HashMap::new() }
     }
@@ -98,17 +99,32 @@ pub struct Panels {
     rules: Option<HostRules>,
     map: map::MapView,
     /// The item below the mouse pointer.
-    hover: Option<(ItemStack, Pos2)>,
+    hover: Option<Hover>,
+    /// The color or the picture that the player wants for the new furniture.
+    look: u8,
     pub options: options::Options,
 }
 
+/// A name and a detail next to the mouse pointer.
+struct Hover { name: String, detail: Option<String>, place: Pos2 }
+
 impl Panels {
+    /// Opens the page of an item in the crafting panel or in the panel of the blocks. The self-test uses it.
+    pub fn show_item(&mut self, item: Item) { (self.pages, self.look) = (vec![item.base()], item.look()); }
+
     /// Opens the page of a waypoint next to the map.
     pub fn show_waypoint(&mut self, waypoint: glimmer_net::Waypoint) { self.map.open(waypoint); }
 
     /// Shows the name of an item when the mouse pointer is on it.
     fn name(&mut self, response: &egui::Response, stack: Option<&ItemStack>) {
-        if let (Some(stack), Some(place)) = (stack, response.hover_pos()) { self.hover = Some((stack.clone(), place)); }
+        if let (Some(stack), Some(place)) = (stack, response.hover_pos()) { self.hover = Some(Hover { name: title(stack), detail: detail(stack), place }); }
+    }
+
+    /// Shows the name of an item in a list. The item can still get each color, so the name has no color.
+    fn kind_name(&mut self, response: &egui::Response, item: Item) {
+        let Some(place) = response.hover_pos() else { return };
+        let look = item.as_block().and_then(furniture::look_word).map(|word| format!("Click it to select a {word}."));
+        self.hover = Some(Hover { name: item.name(), detail: look.or_else(|| detail(&ItemStack::new(item, 1))), place });
     }
 }
 
@@ -136,13 +152,13 @@ pub fn game(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
     }
     if session.client.faint_reason.is_some() { panels::faint(ctx, session); }
     if let Some(problem) = &session.save_problem { hud::problem(ctx, problem); }
-    if let Some((stack, place)) = &panels.hover { hover_name(ctx, stack, *place); }
+    if let Some(hover) = &panels.hover { hover_name(ctx, hover); }
     leaves
 }
 
 /// The name of the item and of its rune.
 pub fn title(stack: &ItemStack) -> String {
-    let name = stack.item.name();
+    let name = stack.item.full_name();
     if let Some(label) = stack.label() { return format!("{name}: {label}"); }
     stack.rune().map_or(name.clone(), |rune| format!("{name}, {} {}", rune.name(), stack.rune_level()))
 }
@@ -162,10 +178,11 @@ fn detail(stack: &ItemStack) -> Option<String> {
     Some(text.into())
 }
 
-fn hover_name(ctx: &Context, stack: &ItemStack, place: Pos2) {
+fn hover_name(ctx: &Context, hover: &Hover) {
+    let place = hover.place;
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("item name")));
-    let name = painter.layout_no_wrap(title(stack), bold(14.0), Color32::WHITE);
-    let detail = detail(stack).map(|text| painter.layout_no_wrap(text, plain(12.0), MIST.gamma_multiply(0.85)));
+    let name = painter.layout_no_wrap(hover.name.clone(), bold(14.0), Color32::WHITE);
+    let detail = hover.detail.clone().map(|text| painter.layout_no_wrap(text, plain(12.0), MIST.gamma_multiply(0.85)));
     let size = Vec2::new(name.size().x.max(detail.as_ref().map_or(0.0, |d| d.size().x)), name.size().y + detail.as_ref().map_or(0.0, |d| d.size().y + 1.0)) + Vec2::new(20.0, 10.0);
     let screen = ctx.content_rect();
     let corner = Pos2::new((place.x + 16.0).min(screen.max.x - size.x - 4.0), (place.y - size.y - 6.0).max(screen.min.y + 4.0));

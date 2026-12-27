@@ -35,6 +35,8 @@ static ALL: LazyLock<Vec<Recipe>> = LazyLock::new(make_all);
 
 impl Recipe {
     pub fn all() -> &'static [Recipe] { &ALL }
+    /// The same recipe for an item with a different color or picture. The materials are the same.
+    pub fn with_look(&self, look: u8) -> Recipe { Recipe { result: self.result.with_look(look), ..self.clone() } }
     pub fn is_meal(&self) -> bool { self.result.item.food().is_some() }
     /// True when one of these stations is correct for the recipe.
     pub fn fits(&self, mut stations: impl Iterator<Item = Station>) -> bool { stations.any(|s| s == self.station || (s == S::Stove && self.is_meal())) }

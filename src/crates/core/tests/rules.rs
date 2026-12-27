@@ -337,6 +337,42 @@ fn items_keep_their_numbers_and_have_names() {
     assert_eq!([Item::from_raw(0), Item::from_raw(1023), Item::from_raw(u16::MAX)], [None; 3]);
 }
 
+#[test]
+fn an_item_keeps_the_look_of_the_furniture() {
+    let mut names = HashSet::new();
+    for kind in BlockKind::ALL[1..].iter().copied().filter(|k| k.usual_kind() == *k) {
+        let item = Item::block(kind);
+        assert_eq!((item.look(), item.looks().count()), (0, if furniture::has_looks(kind) { 8 } else { 1 }), "{kind:?}");
+        assert_eq!(furniture::look_word(kind).is_some(), furniture::has_looks(kind));
+        for (look, choice) in item.looks().enumerate() {
+            assert_eq!((Item::from_raw(choice.raw()), choice.look() as usize, choice.as_block(), choice.base()), (Some(choice), look, Some(kind), item));
+            assert!(names.insert(choice.full_name()), "Two items have the name {}", choice.full_name());
+            // The item makes only furniture with its own look, and the furniture gives the same item.
+            let block = furniture::with_look(kind.into(), look as u8);
+            assert!(choice.makes(block) && item.looks().filter(|i| i.makes(block)).count() == 1);
+            if furniture::has_looks(kind) { assert_eq!(mining::drops(block, None, 0.5), vec![ItemStack::new(choice, 1)]); }
+        }
+    }
+    let lit = furniture::with_look(BlockKind::LitTelevision.into(), 5);
+    assert_eq!(mining::drops(lit, None, 0.5), vec![ItemStack::new(Item::block(BlockKind::Television).with_look(5), 1)]);
+    // Stone and a stick have only one look.
+    for item in [Item::block(BlockKind::Stone), Item::thing(Thing::Stick)] { assert_eq!((item.with_look(3), Item::from_raw(item.raw() | 3 << 13)), (item, None)); }
+    assert_eq!([Item::block(BlockKind::Rug).with_look(5).full_name(), Item::block(BlockKind::Painting).with_look(6).full_name()], ["Blue Rug", "Painting (Cat)"]);
+}
+
+#[test]
+fn colors_have_different_places_and_no_recipe_needs_a_color() {
+    let rug = |look, count| ItemStack::new(Item::block(BlockKind::Rug).with_look(look), count);
+    let mut satchel = Satchel::default();
+    for stack in [rug(5, 3), rug(1, 2), rug(5, 4)] { assert_eq!(satchel.add(stack), None); }
+    assert_eq!((satchel.get(0), satchel.get(1), satchel.get(2)), (Some(&rug(5, 7)), Some(&rug(1, 2)), None));
+    let mut writer = ByteWriter::default();
+    satchel.write(&mut writer);
+    assert_eq!(Satchel::read_any(&mut ByteReader::new(&writer.bytes)).unwrap(), satchel);
+    // Only the first look can be a material, so a colored item would not fit.
+    assert!(Recipe::all().iter().flat_map(|r| &r.ingredients).flat_map(|i| &i.options).all(|i| !i.has_looks()));
+}
+
 /// A new player starts with empty hands. This test finds each item that the player can get.
 #[test]
 fn player_can_get_every_tool() {

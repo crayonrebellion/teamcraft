@@ -61,9 +61,9 @@ Loose Threads and Speeders have the same build scripts. Keep the three games equ
 
 The workflow `release.yml` makes the files for the three systems with the same scripts. It puts them in a GitHub release:
 
-- `Glimmerdeep-0.9.4-macOS.zip`, which Apple checked
-- `Glimmerdeep-0.9.4-Windows.zip`
-- `Glimmerdeep-0.9.4-Linux.tar.gz`
+- `Glimmerdeep-0.9.5-macOS.zip`, which Apple checked
+- `Glimmerdeep-0.9.5-Windows.zip`
+- `Glimmerdeep-0.9.5-Linux.tar.gz`
 
 GitHub needs your certificate and your key from Apple to sign the Mac app. Do these steps one time:
 
@@ -85,7 +85,7 @@ Do these steps for each release:
 3. Push a tag with the same version:
 
    ```bash
-   git tag -a v0.9.4 -m "v0.9.4" && git push origin v0.9.4
+   git tag -a v0.9.5 -m "v0.9.5" && git push origin v0.9.5
    ```
 
 The workflow stops if the tag and the version in `Cargo.toml` are different, or if a secret is missing. A manual start of the workflow makes the files without a release.

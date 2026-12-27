@@ -42,11 +42,11 @@ fn recipe_needs_its_station() {
     let mut game = Game::new();
     for stack in [ItemStack::of(K::Rubble, 10), item(T::Stick, 5), item(T::Cord, 2)] { game.host.give(stack, game.c[MIA].number); }
     let pick = Recipe::all().iter().find(|r| r.result.item == T::StonePick.into()).unwrap();
-    game.c[MIA].make(pick);
+    game.c[MIA].make(pick, 0);
     game.step(6);
     assert_eq!(game.count(T::StonePick), 0);
     game.block(2, 1, 0, K::Workbench);
-    game.c[MIA].make(pick);
+    game.c[MIA].make(pick, 0);
     game.step(6);
     assert_eq!(game.count(T::StonePick), 1);
     assert_eq!(game.c[MIA].satchel.count(K::Rubble), 7);

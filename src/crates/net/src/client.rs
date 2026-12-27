@@ -326,7 +326,7 @@ impl GameClient {
 
     pub fn place_block(&mut self, block: Block, position: BlockPosition) {
         self.send(ClientMessage::PlaceBlock(position, block));
-        if self.is_creative || self.held_stack().and_then(|s| s.item.as_block()) == Some(block.kind()) { self.set_block(block, position); }
+        if self.is_creative || self.held_stack().is_some_and(|s| s.item.makes(block)) { self.set_block(block, position); }
     }
 
     pub fn select(&mut self, slot: usize) {
@@ -337,7 +337,8 @@ impl GameClient {
 
     pub fn move_item(&self, from: ItemPlace, to: ItemPlace, count: u16) { self.send(ClientMessage::MoveItem(from, to, count)); }
     pub fn drop_item(&self, slot: usize, count: u16) { self.send(ClientMessage::DropItem(slot.min(255) as u8, count)); }
-    pub fn make(&self, recipe: &Recipe) { self.send(ClientMessage::Make(recipe.id)); }
+    /// The look is the color or the picture of the new furniture. Other items do not use it.
+    pub fn make(&self, recipe: &Recipe, look: u8) { self.send(ClientMessage::Make(recipe.id, look)); }
     pub fn eat(&self) { self.send(ClientMessage::Eat); }
     pub fn open_chest(&self, position: BlockPosition) { self.send(ClientMessage::OpenChest(position)); }
     pub fn attack(&self, id: u32) { self.send(ClientMessage::Attack(id)); }

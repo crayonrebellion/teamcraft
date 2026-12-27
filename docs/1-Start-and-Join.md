@@ -9,7 +9,7 @@
 
 ## Install the app on a different Mac
 
-Copy only one file: `Glimmerdeep-0.9.4-macOS.zip` from the folder `dist` or from the GitHub release. The complete game is in it.
+Copy only one file: `Glimmerdeep-0.9.5-macOS.zip` from the folder `dist` or from the GitHub release. The complete game is in it.
 
 1. Copy the zip file with AirDrop or a USB drive.
 2. Double-click the zip file.
@@ -41,6 +41,7 @@ The game had the version numbers 1.3, 1.4, and 1.5 before. The present game has 
 - The houses and the fields of a village get the new furniture and plants. A part of a village that a player changed can stay as it was.
 - In version **0.8**, a world from version 0.6 or 0.7 gets the five newest areas, the new furniture, and the new dragons only in places that nobody visited before.
 - Version **0.9** adds no new areas. You can continue your present world. Young animals with two coats from an older version get the new blended look.
+- In version **0.9.5**, furniture keeps its color as an item. Furniture items from an older version have the first color. An older version of the game cannot read a satchel or a chest with the new colored items.
 - All computers in one game must have the same version.
 - A world from version 1.3 or older does not have the 13 areas. Make a **new world** to see them. The new parts of such an old world do not fit at the edges.
 

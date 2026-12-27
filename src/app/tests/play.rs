@@ -178,9 +178,11 @@ fn a_creative_player_digs_builds_and_flies() {
     play.session().release(Action::Jump);
     let height = play.session().body.position.y;
     assert!(height > 151.5, "The height is {height}.");
+    // The player lands first, because the height of the flight is not the same on a slow computer.
+    play.session().press(Action::Fly);
+    play.wait_for("the ground", |s| s.body.is_on_ground);
     // The middle button selects the block that the player sees.
-    let stone = play.near(0, 0, -3);
-    let floor = BlockPosition::new(stone.x, 150, stone.z);
+    let floor = play.near(2, -1, 0);
     play.look_at(floor.center());
     play.press(MIDDLE, 0.05);
     assert_eq!(play.session().held().unwrap().item, Item::block(BlockKind::Stone));
@@ -275,7 +277,7 @@ fn a_player_trades_and_the_panel_closes() {
     let number = play.session().client.number;
     for part in &offer.recipe.ingredients { let stack = ItemStack::new(part.options[0], part.count); play.host(|host| host.give(stack, number)); }
     play.run(0.4);
-    play.click(&format!("Trade for {}", offer.recipe.result.item.name()));
+    play.click(&format!("Trade for {}", offer.recipe.result.item.full_name()));
     play.wait_for("the item of the villager", |s| s.client.satchel.slots().iter().flatten().any(|i| i.item == offer.recipe.result.item));
     play.host(|host| host.remove_for_test(villager));
     play.run(0.5);
@@ -459,4 +461,47 @@ fn escape_goes_back_one_step_from_the_settings() {
         play.click("Close");
         assert_eq!(play.session().panel, Panel::None);
     }
+}
+
+#[test]
+fn a_player_makes_a_blue_rug_and_it_stays_blue() {
+    let mut play = Play::new(Mode::Survival);
+    let (blue, bench) = (Item::block(BlockKind::Rug).with_look(5), play.near(2, 0, 0));
+    play.host(|host| host.edit(BlockKind::Workbench, bench));
+    play.give(Thing::Wool, 2);
+    play.tap(KeyCode::KeyE);
+    play.run(0.5);
+    play.click("Furniture");
+    play.click("Recipe Rug");
+    play.click("Blue Rug");
+    play.click("Make Rug");
+    play.wait_for("the blue rugs", |s| s.client.satchel.count(blue) == 2);
+    play.tap(KeyCode::KeyE);
+    let slot = play.session().client.satchel.slots().iter().position(|s| s.as_ref().is_some_and(|s| s.item == blue)).unwrap();
+    play.session().select(slot);
+    let ground = play.near(0, -1, -2);
+    play.run(0.3);
+    play.look_at(ground.floor_center() + DVec3::Y * 0.99);
+    play.press(RIGHT, 0.05);
+    play.run(0.3);
+    let rug = ground + IVec3::Y;
+    assert_eq!(play.session().client.at(rug), Some(furniture::with_look(BlockKind::Rug.into(), 5)));
+    play.press(LEFT, 0.8);
+    assert_eq!(play.block(rug), BlockKind::Air);
+    let number = play.session().client.number;
+    play.host(|host| host.move_player(number, rug.floor_center()));
+    play.wait_for("the same rug", |s| s.client.satchel.count(blue) == 2);
+}
+
+#[test]
+fn a_creative_player_selects_a_color() {
+    let mut play = Play::new(Mode::Creative);
+    let red = Item::block(BlockKind::Rug).with_look(1);
+    play.tap(KeyCode::KeyE);
+    assert_eq!(play.session().panel, Panel::Blocks);
+    play.run(0.1);
+    play.click("Rug");
+    assert_eq!(play.session().panel, Panel::Blocks);
+    play.click("Red Rug");
+    assert_eq!((play.session().panel, play.session().held().map(|s| s.item)), (Panel::None, Some(red)));
 }

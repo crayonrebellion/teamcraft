@@ -86,7 +86,8 @@ impl ToolInfo {
     }
 }
 
-/// Anything that a player can carry.
+/// Anything that a player can carry. The three high bits of the number hold the look of furniture, such as its color.
+/// Thus items with different colors have different places in a satchel. Items from older worlds have the first look.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
 pub struct Item(u16);
 
@@ -95,18 +96,32 @@ impl From<Thing> for Item { fn from(thing: Thing) -> Item { Item::thing(thing) }
 
 impl Item {
     const FIRST_THING: u16 = 1024;
+    const LOOK_SHIFT: u16 = 13;
 
     /// Returns None when the number does not belong to an item.
     pub fn from_raw(value: u16) -> Option<Item> {
-        let is_known = if value < Self::FIRST_THING { value != 0 && K::from_raw(value).is_some() } else { Thing::from_raw(value - Self::FIRST_THING).is_some() };
-        is_known.then_some(Item(value))
+        let item = Item(value);
+        let is_known = item.as_block().map_or(item.as_thing().is_some(), |k| k != K::Air);
+        (is_known && (item.look() == 0 || item.has_looks())).then_some(item)
     }
 
     pub fn raw(self) -> u16 { self.0 }
     pub fn block(kind: BlockKind) -> Item { assert!(kind != K::Air); Item(kind as u16) }
     pub const fn thing(thing: Thing) -> Item { Item(Self::FIRST_THING + thing as u16) }
-    pub fn as_block(self) -> Option<BlockKind> { if self.0 < Self::FIRST_THING { K::from_raw(self.0) } else { None } }
-    pub fn as_thing(self) -> Option<Thing> { if self.0 < Self::FIRST_THING { None } else { Thing::from_raw(self.0 - Self::FIRST_THING) } }
+    pub fn as_block(self) -> Option<BlockKind> { Some(self.base().0).filter(|n| *n < Self::FIRST_THING).and_then(K::from_raw) }
+    pub fn as_thing(self) -> Option<Thing> { self.base().0.checked_sub(Self::FIRST_THING).and_then(Thing::from_raw) }
+
+    /// The same item with the first look. Recipes and lists use it.
+    pub fn base(self) -> Item { Item(self.0 & ((1 << Self::LOOK_SHIFT) - 1)) }
+    /// The color or the picture, from 0 to 7.
+    pub fn look(self) -> u8 { (self.0 >> Self::LOOK_SHIFT) as u8 }
+    pub fn has_looks(self) -> bool { self.as_block().is_some_and(furniture::has_looks) }
+    /// The same item with a different look. An item with only one look does not change.
+    pub fn with_look(self, look: u8) -> Item { if self.has_looks() { Item(self.base().0 | ((look % furniture::LOOK_COUNT) as u16) << Self::LOOK_SHIFT) } else { self } }
+    /// All looks of this item, or only the item when it has one look.
+    pub fn looks(self) -> impl Iterator<Item = Item> { (0..if self.has_looks() { furniture::LOOK_COUNT } else { 1 }).map(move |look| self.with_look(look)) }
+    /// True when a player puts this block in the world with this item. The look must also be the same.
+    pub fn makes(self, block: Block) -> bool { self.as_block() == Some(block.kind()) && self.look() == furniture::look(block) }
 
     pub fn largest_count(self) -> u16 {
         if self.tool().is_none() && self.armor().is_none() && self.pet_armor().is_none() && self.as_thing() != Some(T::FishingRod) { 50 } else { 1 }
@@ -165,6 +180,10 @@ impl Item {
         })
     }
 
+    /// The name with the look, for example "Blue Rug".
+    pub fn full_name(self) -> String { self.as_block().map_or_else(|| self.name(), |kind| furniture::full_name(kind, self.look())) }
+
+    /// The name without the look.
     pub fn name(self) -> String {
         if let Some(block) = self.as_block() { return block.definition().name.clone(); }
         let Some(thing) = self.as_thing() else { return String::new() };
@@ -211,6 +230,9 @@ impl ItemStack {
 
     /// The same items with a different count.
     pub fn with_count(&self, count: u16) -> Self { Self { count, ..self.clone() } }
+
+    /// The same items with a different color or picture.
+    pub fn with_look(&self, look: u8) -> Self { Self { item: self.item.with_look(look), ..self.clone() } }
 
     /// A name tag with this text. Returns None when the text has no letters.
     pub fn name_tag(text: &str, count: u16) -> Option<Self> {
@@ -282,7 +304,8 @@ pub mod mining {
         if !furniture::is_first_half(broken) { return vec![]; }
         let result = kind_drops(kind, tool, random);
         if kind.form().is_some_and(|f| f.0 == BlockForm::Slab) && state == 2 { return result.into_iter().map(|d| s(d.item, 2)).collect(); }
-        result
+        // The item keeps the color or the picture of the furniture.
+        result.into_iter().map(|d| d.with_look(furniture::look(broken))).collect()
     }
 
     pub fn kind_drops(kind: BlockKind, tool: Option<&ToolInfo>, random: f32) -> Vec<ItemStack> {

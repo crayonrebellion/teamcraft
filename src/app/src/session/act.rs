@@ -38,7 +38,7 @@ impl Session {
             self.stop_dig();
             if self.is_controlling() && self.buttons != [false; 3] && now >= self.next_action {
                 self.next_action = now + 0.22;
-                if self.buttons[RIGHT] { self.use_or_place(hit); } else if let Some(kind) = hit.and_then(|h| self.kind(h.position)) { self.pick(kind); }
+                if self.buttons[RIGHT] { self.use_or_place(hit); } else if let Some(block) = hit.and_then(|h| self.client.at(h.position)) { self.pick(block); }
             }
             return;
         }
@@ -250,6 +250,7 @@ impl Session {
         }
         let Some(new_kind) = item.and_then(|i| i.as_block()) else { return false };
         let Some((new, place)) = placement::find(new_kind, hit, self.direction(), &self.client) else { return true };
+        let new = furniture::with_look(new, item.map_or(0, |i| i.look()));
         if new.definition().shape == BlockShape::Plant {
             let ground = self.kind(place + glam::IVec3::NEG_Y);
             if !ground.is_some_and(|g| farming::can_stand(new_kind, g)) { return true; }
@@ -261,12 +262,14 @@ impl Session {
     }
 
     /// Puts a block in the bar, or selects it if it is already there.
-    fn pick(&mut self, kind: BlockKind) {
-        let kind = kind.usual_kind();
+    fn pick(&mut self, block: Block) {
+        let kind = block.kind().usual_kind();
         if kind == BlockKind::Air { return; }
-        let item = Item::block(kind);
+        let item = Item::block(kind).with_look(furniture::look(block));
         if self.client.is_creative { return self.choose(item); }
-        if let Some(slot) = (0..Satchel::BAR_COUNT).find(|i| self.client.satchel.get(*i).is_some_and(|s| s.item == item)) { self.select(slot); }
+        let find = |is_correct: &dyn Fn(Item) -> bool| (0..Satchel::BAR_COUNT).find(|i| self.client.satchel.get(*i).is_some_and(|s| is_correct(s.item)));
+        // Without the same color, a different color of the same furniture is also good.
+        if let Some(slot) = find(&|i| i == item).or_else(|| find(&|i| i.base() == item.base())) { self.select(slot); }
     }
 
     /// Puts an item in the bar of a creative world.

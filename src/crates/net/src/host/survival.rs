@@ -75,10 +75,10 @@ impl GameHost {
 
     pub(super) fn send_satchel(&self, number: u16) { if let Some(player) = self.players.get(&number) { player.send(HostMessage::Satchel(player.satchel.clone())); } }
 
-    pub(super) fn make(&mut self, recipe: u16, number: u16) {
+    pub(super) fn make(&mut self, recipe: u16, look: u8, number: u16) {
         let Some(recipe) = Recipe::all().get(recipe as usize) else { return };
         if !self.is_alive(number) || !recipe.fits(self.blocks.stations(self.players[&number].pose.position).into_iter()) { return; }
-        if self.player_mut(number).satchel.make(recipe) { self.send_satchel(number); }
+        if self.player_mut(number).satchel.make(&recipe.with_look(look)) { self.send_satchel(number); }
     }
 
     pub(super) fn eat(&mut self, number: u16) {

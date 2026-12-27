@@ -55,7 +55,7 @@ fn grid(ui: &mut Ui, session: &Session, panels: &mut Panels, pictures: &mut Pict
                 ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(if is_open { 0.3 } else if response.hovered() { 0.2 } else if is_ready { 0.14 } else { 0.05 }));
                 pictures.stack(ui.painter(), rect, &recipe.result, if is_ready { 1.0 } else { 0.42 });
                 if is_open { outline(ui.painter(), rect, 2.0, AMBER); }
-                panels.name(&response, Some(&recipe.result));
+                panels.kind_name(&response, item);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Recipe {}", item.name())));
                 if response.clicked() { (panels.pages, panels.amount) = (vec![item], 1); }
             });
@@ -76,7 +76,7 @@ fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut 
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(66.0), Sense::hover());
         ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(0.1));
-        pictures.stack(ui.painter(), rect, &recipe.map_or(ItemStack::new(item, 1), |r| r.result.clone()), 1.0);
+        pictures.stack(ui.painter(), rect, &recipe.map_or(ItemStack::new(item, 1), |r| r.result.with_look(panels.look)), 1.0);
         ui.vertical(|ui| {
             ui.set_width(PAGE_WIDTH - 76.0 - 34.0);
             ui.spacing_mut().item_spacing.y = 2.0;
@@ -108,6 +108,7 @@ fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut 
         let name = format!("{}{}", block.definition().name, if recipe.is_meal() { " or a Stove" } else { "" });
         if has_station { colored(ui, format!("You are near a {name}."), 13.0, GREEN) } else { colored(ui, format!("Stand near a {name}."), 13.0, MISSING) };
     }
+    looks(ui, panels, pictures, item);
     let largest = session.client.satchel.make_count(recipe, LARGEST_AMOUNT);
     let is_ready = has_station && largest >= amount;
     ui.horizontal(|ui| {
@@ -117,7 +118,7 @@ fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut 
         ui.painter().text(rect.center(), Align2::CENTER_CENTER, count, bold(16.0), MIST);
         if named_button_if(ui, amount < largest, "+", false, "One more") { panels.amount = amount + 1; }
         if named_button_if(ui, is_ready, "Make", is_ready, &format!("Make {}", item.name())) {
-            session.make(recipe, amount);
+            session.make(recipe, panels.look, amount);
             panels.amount = 1;
         }
     });
@@ -127,6 +128,25 @@ fn page(ui: &mut Ui, session: &mut Session, panels: &mut Panels, pictures: &mut 
         // The page stays open when the player turns the list off.
         if panels.pages.is_empty() { panels.pages = vec![item]; }
     }
+}
+
+/// A row with all colors or pictures of the item. The player selects one of them without a price.
+fn looks(ui: &mut Ui, panels: &mut Panels, pictures: &mut Pictures, item: Item) {
+    let Some(word) = item.as_block().and_then(furniture::look_word) else { return };
+    strong(ui, format!("Select a {word}"), 14.0, AMBER);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for choice in item.looks() {
+            let (rect, response) = ui.allocate_exact_size(Vec2::splat((PAGE_WIDTH - 28.0) / 8.0), Sense::click());
+            let is_on = choice.look() == panels.look;
+            ui.painter().rect_filled(rect, 3.0, MIST.gamma_multiply(if is_on { 0.3 } else if response.hovered() { 0.2 } else { 0.08 }));
+            pictures.stack(ui.painter(), rect, &ItemStack::new(choice, 1), 1.0);
+            if is_on { outline(ui.painter(), rect, 2.0, AMBER); }
+            panels.name(&response, Some(&ItemStack::new(choice, 1)));
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, is_on, choice.full_name()));
+            if response.clicked() { panels.look = choice.look(); }
+        }
+    });
 }
 
 /// One material with the number that the player has. Returns the item after a click.
