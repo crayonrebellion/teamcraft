@@ -5,13 +5,14 @@ use crate::paint::{SIZE, TextureID, TexturePainter, is_cutout, paint, paint_thin
 use crate::view::mean_color;
 use glam::{Vec2, Vec3, Vec4};
 use glimmer_core::*;
+use std::collections::HashMap;
 
 /// The width and the height of an icon.
 pub const ICON_SIZE: usize = 96;
 
 /// The red, green, blue, and alpha bytes of an icon. The colors are already multiplied by the alpha value.
 pub fn icon(item: Item) -> Vec<u8> {
-    if let Some(kind) = item.as_block() { return block_icon(kind); }
+    if let Some(kind) = item.as_block() { return block_icon(kind, item.look()); }
     let Some(thing) = item.as_thing() else { return vec![0; ICON_SIZE * ICON_SIZE * 4] };
     let mut canvas = Canvas::new();
     let bytes = paint_thing(thing);
@@ -22,10 +23,23 @@ pub fn icon(item: Item) -> Vec<u8> {
 /// The main color of an item in linear light. Items on the ground use it.
 pub fn color(item: Item) -> Vec3 {
     if let Some(kind) = item.as_block() {
-        let mean = mean_color(&paint(TextureID::of(kind).1));
+        let mean = mean_color(&paint(main_picture(kind, item.look())));
         return mean * mean;
     }
     rgb(item.as_thing().map_or(0xFFFFFF, TexturePainter::main_color)).color
+}
+
+/// The picture with the main color of a block. For furniture with looks, it is the part with the color.
+fn main_picture(kind: BlockKind, look: u8) -> TextureID {
+    use BlockKind as K;
+    let (side, look) = (TextureID::of(kind).1, look as usize);
+    match kind {
+        _ if !furniture::has_looks(kind) => side,
+        K::Television | K::LitTelevision | K::WallShelf => side,
+        K::Rug | K::Painting | K::FloorLamp | K::HangingLamp => side.next(look),
+        K::FairyLights => side.next(furniture::LIGHT_SETS[look][0]),
+        _ => TextureID::Cloth0.next(look),
+    }
 }
 
 const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
@@ -76,14 +90,14 @@ impl Canvas {
     }
 }
 
-fn block_icon(kind: BlockKind) -> Vec<u8> {
+fn block_icon(kind: BlockKind, look: u8) -> Vec<u8> {
     let (mut canvas, (top, side, _), shape) = (Canvas::new(), TextureID::of(kind), kind.definition().shape);
     let p = Vec2::new;
     if shape == BlockShape::Plant {
         let picture = paint(if kind.is_crop() { side.next(3) } else { side });
         canvas.face(&picture, 1.0, true, [p(0.08, 0.06), p(0.92, 0.06), p(0.08, 0.90)], FULL);
     } else if shape == BlockShape::Parts {
-        draw_parts(kind, &mut canvas);
+        draw_parts(kind, look, &mut canvas);
     } else {
         let (front, is_cutout) = (paint(side), is_cutout(kind));
         canvas.face(&paint(top), 1.08, is_cutout, [p(0.5, 0.5), p(0.94, 0.72), p(0.06, 0.72)], FULL);
@@ -94,9 +108,11 @@ fn block_icon(kind: BlockKind) -> Vec<u8> {
 }
 
 /// Draws the small boxes of a block from the back to the front.
-fn draw_parts(kind: BlockKind, canvas: &mut Canvas) {
+fn draw_parts(kind: BlockKind, look: u8, canvas: &mut Canvas) {
     use BlockKind as K;
-    let block = Block::with(kind, if matches!(kind, K::Ladder | K::Pusher | K::Puller) { 2 } else { 0 });
+    // The icon of a television shows its program.
+    let kind = if kind == K::Television { K::LitTelevision } else { kind };
+    let block = furniture::with_look(Block::with(kind, if matches!(kind, K::Ladder | K::Pusher | K::Puller) { 2 } else { 0 }), look);
     let mut boxes = vec![];
     if kind.is_fence() { boxes.extend([1, 3].into_iter().flat_map(|d| [5, 11].map(|y| BlockBox::new(7, y, 0, 9, y + 3, 6, BoxPart::Main).turned(d)))); }
     boxes.extend(block.boxes().iter().copied());
@@ -121,14 +137,17 @@ fn draw_parts(kind: BlockKind, canvas: &mut Canvas) {
         }
         return;
     }
+    // Many boxes have the same picture, so the game paints each picture only one time.
+    let mut painted: HashMap<TextureID, Vec<u8>> = HashMap::new();
     let point = |a: f32, b: f32, h: f32| Vec2::new(0.5 + 0.44 * (a - b), 0.02 + 0.22 * (a + b) + 0.48 * h);
     for b in from_back(boxes) {
         let (top, side, _) = TextureID::of_part(block, b.part);
         let (a0, a1, b0, b1, h0, h1) = (1.0 - unit(b.high[2]), 1.0 - unit(b.low[2]), unit(b.low[0]), unit(b.high[0]), unit(b.low[1]), unit(b.high[1]));
-        let front = paint(side);
-        canvas.face(&paint(top), 1.08, false, [point(0.0, 0.0, h1), point(1.0, 0.0, h1), point(0.0, 1.0, h1)], [a0, b0, a1, b1]);
-        canvas.face(&front, 0.86, false, [point(a0, 0.0, 0.0), point(a0, 1.0, 0.0), point(a0, 0.0, 1.0)], [b0, h0, b1, h1]);
-        canvas.face(&front, 0.66, false, [point(0.0, b0, 0.0), point(1.0, b0, 0.0), point(0.0, b0, 1.0)], [a0, h0, a1, h1]);
+        for id in [top, side] { painted.entry(id).or_insert_with(|| paint(id)); }
+        let front = &painted[&side];
+        canvas.face(&painted[&top], 1.08, false, [point(0.0, 0.0, h1), point(1.0, 0.0, h1), point(0.0, 1.0, h1)], [a0, b0, a1, b1]);
+        canvas.face(front, 0.86, false, [point(a0, 0.0, 0.0), point(a0, 1.0, 0.0), point(a0, 0.0, 1.0)], [b0, h0, b1, h1]);
+        canvas.face(front, 0.66, false, [point(0.0, b0, 0.0), point(1.0, b0, 0.0), point(0.0, b0, 1.0)], [a0, h0, a1, h1]);
     }
 }
 

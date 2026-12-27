@@ -137,9 +137,24 @@ Make furniture at a workbench. The [recipe page](5-Recipes.md) shows the items t
 | Curtain | Right-click it to open or close it |
 | Mirror, wall shelf | They hang on a wall |
 
-- Hold a **stick** and right-click the furniture to change its color or its picture. Most of the pieces have eight looks.
-- The bed, the curtain, the television, the wall shelf, and the seats also have eight looks.
-- Tables, fireplaces, and bookshelves have only one look. Each type of wood has its own chair and table.
+### Colors of the furniture
+
+Some furniture has eight looks. You can select any look without a price.
+
+| Furniture | Looks |
+|---|---|
+| Chair, sofa, armchair, stool, bed, curtain, rug, flower pot, wall shelf | Teal, red, orange, yellow, green, blue, purple, or cream |
+| Floor lamp, hanging lamp | White, red, orange, yellow, green, blue, purple, or pink light |
+| Fairy lights | Eight sets of colors |
+| Painting | Eight pictures |
+| Television | Eight programs |
+
+- **When you make furniture:** click its recipe, and then click a color below **Select a color**. Then select **Make**.
+- **In a creative world:** press E and click the furniture. Then click a color.
+- **After you put it in the world:** hold a **stick** and right-click the furniture. Each click selects the next look.
+- Furniture keeps its look when you break it and put it in a different place.
+- Items with different looks use different places in the satchel.
+- The other furniture has only one look. Each type of wood has its own chair and table.
 
 ## Bee hives
 

@@ -984,7 +984,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-audio"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "cpal",
  "glam",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-core"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "glam",
  "lzfse_rust",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-net"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "glimmer-core",
  "mdns-sd",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer-render"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1032,7 +1032,7 @@ dependencies = [
 
 [[package]]
 name = "glimmerdeep"
-version = "0.9.4"
+version = "0.9.5"
 dependencies = [
  "block2 0.6.2",
  "chrono",

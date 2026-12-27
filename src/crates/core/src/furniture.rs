@@ -27,11 +27,36 @@ pub fn has_looks(kind: BlockKind) -> bool { shift(kind).is_some() }
 /// The color or the picture, from 0 to 7.
 pub fn look(block: Block) -> u8 { shift(block.kind()).map_or(0, |s| block.state() >> s & 7) }
 
-/// The same block with its next look.
-pub fn next(block: Block) -> Block {
+/// The same block with a different look. A block with only one look does not change.
+pub fn with_look(block: Block, look: u8) -> Block {
     let Some(shift) = shift(block.kind()) else { return block };
     let low = block.state() & ((1 << shift) - 1);
-    Block::with(block.kind(), low | ((look(block) + 1) % LOOK_COUNT) << shift)
+    Block::with(block.kind(), low | (look % LOOK_COUNT) << shift)
+}
+
+/// The same block with its next look.
+pub fn next(block: Block) -> Block { with_look(block, look(block) + 1) }
+
+/// The word for the looks of this block: a color, a picture, or a program. Returns None when the block has only one look.
+pub fn look_word(kind: BlockKind) -> Option<&'static str> {
+    has_looks(kind).then(|| match kind.usual_kind() { K::Painting => "picture", K::Television => "program", _ => "color" })
+}
+
+/// The name of an object with this look, for example "Blue Rug" or "Painting (Cat)".
+pub(crate) fn full_name(kind: BlockKind, look: u8) -> String {
+    let (name, look) = (&kind.definition().name, look as usize % LOOK_COUNT as usize);
+    if !has_looks(kind) { return name.clone(); }
+    // The order is the same as the order of the colors and the pictures in the package `glimmer-render`.
+    let cloth = ["Teal", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Cream"][look];
+    let detail = match kind.usual_kind() {
+        K::Painting => ["Sea", "Mountains", "Tree", "Home", "Dragon", "Flower", "Cat", "Island"][look],
+        K::Television => ["Fish", "Ball Game", "Weather", "Rocket", "Cake", "Boat Race", "Butterfly", "Music"][look],
+        K::FairyLights => ["White", "Many Colors", "Blue and White", "Pink and White", "Green and Red", "Purple and Blue", "Orange and Yellow", "Pink, Purple, and Blue"][look],
+        K::FlowerPot | K::WallShelf => cloth,
+        K::FloorLamp | K::HangingLamp => return format!("{} {name}", ["White", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink"][look]),
+        _ => return format!("{cloth} {name}"),
+    };
+    format!("{name} ({detail})")
 }
 
 /// The number of states that a player can put in the world, or None when the block is not furniture.

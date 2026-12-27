@@ -404,7 +404,7 @@ impl GameHost {
             }
             M::MoveItem(from, to, count) => self.move_item(from, to, count, number),
             M::DropItem(slot, count) => self.drop_item(slot as usize, count, number),
-            M::Make(recipe) => self.make(recipe, number),
+            M::Make(recipe, look) => self.make(recipe, look, number),
             M::Eat => self.eat(number),
             M::OpenChest(position) => self.open_chest(position, number),
             M::CloseChest => self.player_mut(number).open_chest = None,
@@ -522,7 +522,7 @@ impl GameHost {
         let has_ground = if new.shape == BlockShape::Plant { farming::can_stand(block.kind(), self.block(position - IVec3::Y).map_or(BlockKind::Air, |b| b.kind())) }
             else { placement::is_supported(block, position, &self.blocks) };
         let is_survival = self.settings.mode == Mode::Survival;
-        let has_item = !is_survival || self.players[&number].held_item().and_then(|i| i.as_block()) == Some(block.kind());
+        let has_item = !is_survival || self.players[&number].held_item().is_some_and(|i| i.makes(block));
         if !self.is_alive(number) || !has_item || !has_ground || !self.can_reach(position, number) || !is_free || is_blocked || !new.is_breakable() || !self.can_build(position, number) {
             return self.send(number, HostMessage::BlockChanged(position, old));
         }

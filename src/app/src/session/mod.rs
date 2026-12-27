@@ -287,9 +287,9 @@ impl Session {
         self.close_panel();
     }
 
-    /// Makes the item one or more times.
-    pub fn make(&mut self, recipe: &Recipe, times: usize) {
-        for _ in 0..times { self.client.make(recipe); }
+    /// Makes the item one or more times. The look is the color or the picture of the item.
+    pub fn make(&mut self, recipe: &Recipe, look: u8, times: usize) {
+        for _ in 0..times { self.client.make(recipe, look); }
         self.play(Sound::Make, 0.7);
         // The player has the item now, so the list on the screen is not necessary.
         if self.wish == Some(recipe.result.item) { self.remember(None); }

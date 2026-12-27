@@ -356,6 +356,16 @@ fn look(mut remote: Remote) {
     // The crafting panel opens with the item that the player remembers.
     remote.session(|s| s.remember(Some(Item::block(BlockKind::Lantern))));
     remote.picture("wish");
+    // The page of a rug has a row with its colors, and the satchel has rugs and other furniture with colors.
+    remote.host(move |host| for (kind, look) in [(BlockKind::Rug, 5), (BlockKind::Bed, 1), (BlockKind::AmberChair, 6), (BlockKind::Painting, 6), (BlockKind::FloorLamp, 7)] { host.give(ItemStack::new(Item::block(kind).with_look(look), 1), number); });
+    for (name, panel, kind) in [("colors", Panel::Satchel, BlockKind::Rug), ("pictures", Panel::Satchel, BlockKind::Television), ("blocks-colors", Panel::Blocks, BlockKind::Bed)] {
+        remote.session(move |s| s.open(panel));
+        // The first picture of a panel removes the old page, so the test selects the item after it.
+        remote.picture(name);
+        remote.run(move |game, _| game.panels.show_item(Item::block(kind).with_look(5)));
+        remote.picture(name);
+        remote.session(|s| s.close_panel());
+    }
     // Two waypoints: one with a direction, and one that is private.
     remote.session(move |s| for (i, name) in ["Dragon Cave", "Home"].into_iter().enumerate() {
         let position = feet + glam::IVec3::new(90 - 130 * i as i32, 0, -60 + 90 * i as i32);

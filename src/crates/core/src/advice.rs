@@ -81,7 +81,7 @@ pub fn source(item: Item) -> Option<&'static str> {
 }
 
 /// A recipe for this item. The basic materials, such as rubble, have none.
-pub fn recipe(item: Item) -> Option<&'static Recipe> { Recipe::all().iter().find(|r| r.result.item == item) }
+pub fn recipe(item: Item) -> Option<&'static Recipe> { Recipe::all().iter().find(|r| r.result.item == item.base()) }
 
 /// One short text about the use of an item that a player can make.
 pub fn use_of(item: Item) -> &'static str {

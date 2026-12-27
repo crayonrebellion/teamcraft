@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    pub const VERSION: u16 = 14;
+    pub const VERSION: u16 = 15;
     pub const LARGEST_CLIENT_MESSAGE: usize = 16 * 1024;
     pub const LARGEST_HOST_MESSAGE: usize = 1024 * 1024;
     pub const LARGEST_PLAYER_COUNT: usize = 8;
@@ -357,7 +357,8 @@ messages! { ClientMessage {
     9 StartBreak(position: BlockPosition),
     10 MoveItem(from: ItemPlace, to: ItemPlace, count: u16),
     11 DropItem(slot: u8, count: u16),
-    12 Make(recipe: u16),
+    /// The look is the color or the picture of the new furniture.
+    12 Make(recipe: u16, look: u8),
     13 Eat,
     14 OpenChest(position: BlockPosition),
     15 CloseChest,
