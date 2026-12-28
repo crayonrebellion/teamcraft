@@ -45,8 +45,9 @@ packaging/build.sh tests
 - `clippy` reports errors about numbers that are near pi. They are old. Do not add new errors.
 - `licenses.py` writes the licenses page again. Run it after each change of `Cargo.lock`.
 - The two `build.sh` scripts write to `dist/`, and git ignores this folder. With `tests`, the second script runs the tests and the game on Linux, and writes the results to `packaging/out/tests`.
-- `.github/workflows/release.yml` makes the same files on GitHub. It starts after each change of the game on `main`. A tag such as `v0.9.5` puts them in a GitHub release. The user runs `scripts/set-secrets.sh` to store the secrets.
-- Loose Threads and Speeders have the same build scripts. Keep the three games equal.
+- `.github/workflows/release.yml` makes the same files on GitHub. It starts after each change of the game on `main`. A manual start with **Make a release** or a tag such as `v0.9.5` puts them in a GitHub release. The user runs `scripts/set-secrets.sh` to store the secrets.
+- `.github/workflows/tests.yml` runs all tests on the three systems.
+- Loose Threads and Speeders have the same build scripts and the same workflows. Keep the three games equal.
 
 ## Saved worlds and versions
 
@@ -61,7 +62,7 @@ packaging/build.sh tests
 
 - The repository belongs to the GitHub account `vucetica`. The active `gh` account can be a different one, so put the token before each command: `GH_TOKEN=$(gh auth token --user vucetica) gh pr list`.
 - All changes go to `main` through a pull request.
-- Push a tag only when the user asks for a release.
+- Push a tag or make a release only when the user asks for it.
 - Do not write a secret, a `.p8` file, or a `.p12` file to the repository.
 
 ## Conventions

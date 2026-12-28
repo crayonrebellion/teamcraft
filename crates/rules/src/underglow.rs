@@ -163,10 +163,11 @@ fn place_reef_buildings(buffer: &mut [Block], base_x: i32, base_z: i32) {
             for y in 60..80 { put(dx, y, az + dz, Block::AIR); }
         }
     }
-    // Twelve pillars with lamps are around the arena.
-    for i in 0..12 {
-        let angle = i as f32 / 12.0 * 2.0 * std::f32::consts::PI;
-        let (x, z, height) = ((angle.cos() * 27.0).round() as i32, az + (angle.sin() * 27.0).round() as i32, 5 + i % 3 * 2);
+    // Twelve pillars with lamps are around the arena, on a circle with a radius of 27 blocks.
+    // The list has fixed numbers, because the sine of some places is between two blocks, and Windows rounds it to a different block.
+    const PILLARS: [(i32, i32); 12] = [(27, 0), (23, 14), (13, 23), (0, 27), (-14, 23), (-23, 14), (-27, 0), (-23, -13), (-13, -23), (0, -27), (13, -23), (23, -13)];
+    for (i, (x, z)) in PILLARS.into_iter().enumerate() {
+        let (z, height) = (az + z, 5 + i as i32 % 3 * 2);
         for dz in 0..=1 {
             for dx in 0..=1 {
                 for y in 0..height { put(x + dx, 60 + y, z + dz, K::MossBrick.into()); }
