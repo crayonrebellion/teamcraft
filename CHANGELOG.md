@@ -4,6 +4,10 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 
 ## [Unreleased]
 
+### Changed
+
+- Glimmerdeep is now open source with the MIT license.
+
 ## [0.9.5] - 2026-12-28
 
 ### Added

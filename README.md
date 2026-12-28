@@ -66,3 +66,7 @@ The game keeps five backups of each world.
 When you change the messages or the blocks, increase `VERSION` in `crates/net/src/messages.rs`. All players in one game must have the same number.
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
+
+## License
+
+Glimmerdeep has the [MIT license](LICENSE). The file `packaging/licenses.html` has the licenses of the libraries.
