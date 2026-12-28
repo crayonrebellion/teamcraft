@@ -1,6 +1,8 @@
-# Only the source code and the window test go into the container.
+# The container needs only the code and some packaging files.
 *
 !Cargo.toml
 !Cargo.lock
 !crates
 !packaging/linux
+!packaging/windows
+**/.DS_Store

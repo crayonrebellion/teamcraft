@@ -36,7 +36,7 @@ cargo run --release -p glimmer-audio --example sounds -- <folder>
 python3 packaging/licenses.py
 packaging/macos/build.sh [--notarize | --test]
 packaging/build.sh [windows] [linux]
-packaging/build.sh tests
+packaging/test.sh [macos] [linux] [windows]
 ```
 
 - `--demo-look` makes a picture of each panel. Look at the pictures after each change of the menus. Page 9 of the guide lists the other self-tests.
@@ -44,10 +44,11 @@ packaging/build.sh tests
 - `areas` prints a place in each area of a world.
 - `clippy` reports errors about numbers that are near pi. They are old. Do not add new errors.
 - `licenses.py` writes the licenses page again. Run it after each change of `Cargo.lock`.
-- The two `build.sh` scripts write to `dist/`, and git ignores this folder. With `tests`, the second script runs the tests and the game on Linux, and writes the results to `packaging/out/tests`.
-- `.github/workflows/release.yml` makes the same files on GitHub. It starts after each change of the game on `main`. A manual start with **Make a release** or a tag such as `v0.9.5` puts them in a GitHub release. The user runs `scripts/set-secrets.sh` to store the secrets.
-- `.github/workflows/tests.yml` runs all tests on the three systems.
-- Loose Threads and Speeders have the same build scripts and the same workflows. Keep the three games equal.
+- The two `build.sh` scripts write to `dist/`, and git ignores this folder.
+- `packaging/test.sh` runs all tests on this Mac for macOS, Linux, and Windows. Linux uses a container, and Windows uses Wine in a container. The results are in `packaging/out/tests`. Run it before each release.
+- Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. The Windows test calculates only one song.
+- `.github/workflows/release.yml` makes the files on GitHub. It starts only by hand or with a tag, because the minutes on GitHub cost money. Do not add tests or other automatic starts to GitHub. The user runs `scripts/set-secrets.sh` to store the secrets.
+- Loose Threads and Speeders have the same build scripts and the same workflow. Keep the three games equal.
 
 ## Saved worlds and versions
 
@@ -62,8 +63,29 @@ packaging/build.sh tests
 
 - The repository belongs to the GitHub account `vucetica`. The active `gh` account can be a different one, so put the token before each command: `GH_TOKEN=$(gh auth token --user vucetica) gh pr list`.
 - All changes go to `main` through a pull request.
-- Push a tag or make a release only when the user asks for it.
 - Do not write a secret, a `.p8` file, or a `.p12` file to the repository.
+
+## How to make a release
+
+Make a release only when the user asks for it. GitHub Actions costs money, so all tests run on this Mac, and GitHub only builds the files.
+
+1. Go to the latest `main`. The folder must have no other changes.
+2. Select the new version. New features increase the minor number: `1.0.0` to `1.1.0`. Corrections increase the patch number: `1.1.0` to `1.1.1`. If the present version has no tag, use it. Ask the user if the choice is not clear.
+3. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. Then search the documents for the old version.
+4. Run `packaging/test.sh`. It tests the game on macOS, Linux, and Windows. Start it in the background, because it needs some minutes, and more than an hour if the container has no saved results. All three systems must pass. If a test fails, correct the problem and run the script again. Do not make a release with a failed test.
+5. Open a pull request, and ask the user to merge it. Then run `git switch main` and `git pull --ff-only`.
+6. If `main` has other new changes now, run `packaging/test.sh` again. The tests must see the same code as the release.
+7. Start the release on GitHub. The workflow makes the tag, the three files, and the release:
+
+   ```bash
+   GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml --repo vucetica/glimmerdeep -f release=true
+   ```
+
+8. Wait for the run in the background with `gh run watch <id> --interval 60 --exit-status`.
+9. Run `gh release view vX.Y.Z --repo vucetica/glimmerdeep` with the number of the new version. The release must have one file each for macOS, Windows, and Linux.
+10. Give the user the link to the release. If the name of the Mac file contains `test`, tell the user that the secrets of Apple are missing.
+
+Do not move or use a tag again. If a release has a defect, make a new release with a higher patch number.
 
 ## Conventions
 

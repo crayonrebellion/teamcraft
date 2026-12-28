@@ -39,11 +39,15 @@ This command makes only the file for Windows:
 ./packaging/build.sh windows
 ```
 
-This command runs all tests on Linux, and it also starts the game in a window there:
+This command runs all tests for macOS, Linux, and Windows on this Mac. Run it before each release. The results are in `packaging/out/tests`:
 
 ```bash
-./packaging/build.sh tests
+./packaging/test.sh
 ```
+
+The Linux tests run in a container. The Windows tests run in a second container with the program Wine. The command starts a small container system with the name `games` for it, and stops it at the end. Add `macos`, `linux`, or `windows` to test only one system.
+
+Wine is not the real Windows. Start a new version one time on a Windows computer before you share it, and join a game from there.
 
 Make new files after each change, and copy them to all computers.
 
@@ -55,7 +59,7 @@ python3 packaging/licenses.py
 
 The script stops if a new library has an unknown license.
 
-Loose Threads and Speeders have the same build scripts and the same workflows. Keep the three games equal.
+Loose Threads and Speeders have the same build scripts and the same workflow. Keep the three games equal.
 
 ## Release on GitHub
 
@@ -65,15 +69,18 @@ A release is a page on GitHub with the files for the three systems:
 - `Glimmerdeep-0.9.5-Windows.zip`
 - `Glimmerdeep-0.9.5-Linux.tar.gz`
 
+Claude can do these steps for you, because `CLAUDE.md` contains them. Ask Claude to make a release.
+
 Do these steps for each release:
 
 1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
-2. Put the change on `main`.
-3. Open the page [Actions](https://github.com/vucetica/glimmerdeep/actions/workflows/release.yml) on GitHub.
-4. Click **Run workflow**, and select **Make a release**. Then click the green button **Run workflow**.
-5. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/vucetica/glimmerdeep/releases).
+2. Run `packaging/test.sh`. All tests must pass on the three systems.
+3. Put the change on `main`.
+4. Open the page [Actions](https://github.com/vucetica/glimmerdeep/actions/workflows/release.yml) on GitHub.
+5. Click **Run workflow**, and select **Make a release**. Then click the green button **Run workflow**.
+6. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/vucetica/glimmerdeep/releases).
 
-This command does the same as steps 3 and 4:
+This command does the same as steps 4 and 5:
 
 ```bash
 gh workflow run release.yml --repo vucetica/glimmerdeep -f release=true
@@ -102,9 +109,7 @@ The present certificate ends on 2027-02-01. Make a new one before this date, and
 
 ## Builds without a release
 
-The workflow also makes the three files after each change of the game on `main`. They are at the end of the page of the run, below **Artifacts**, for 30 days.
-
-The workflow `tests.yml` runs all tests on macOS, Windows, and Linux for each pull request and each change of the game on `main`.
+GitHub Actions costs money, so nothing starts automatically. To make the three files without a release, click **Run workflow** and do not select **Make a release**. The files are at the end of the page of the run, below **Artifacts**, for 30 days.
 
 ## Listen to the sounds
 
