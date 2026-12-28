@@ -1,46 +1,65 @@
-# Makes the programs for Windows and Linux, and tests the game on Linux.
-# Usage: see build.sh and test.sh in this folder.
+# Makes the programs for Windows and Linux on one computer, for Intel and ARM processors. It also tests the game on Linux.
+# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# Usage: see build.sh and test.sh in this folder. They give the values PROGRAM and NAME from the file game.sh.
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
     pkg-config gcc-x86-64-linux-gnu libc6-dev-amd64-cross gcc-mingw-w64-x86-64 \
     libasound2-dev libudev-dev libasound2-dev:amd64 libudev-dev:amd64 mesa-vulkan-drivers \
     xvfb xauth openbox xdotool imagemagick libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0 xkb-data
-RUN rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-gnu && rustup component add clippy
+# Debian has no compiler for Windows on ARM. This one comes from the LLVM project "llvm-mingw".
+ADD --checksum=sha256:8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5 \
+    https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz /tmp/llvm-mingw.tar.xz
+RUN mkdir /opt/llvm-mingw && tar -xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components 1 && rm /tmp/llvm-mingw.tar.xz
+RUN rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu aarch64-pc-windows-gnullvm && rustup component add clippy
 ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
     CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+    CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=/opt/llvm-mingw/bin/aarch64-w64-mingw32-clang \
+    CC_aarch64_pc_windows_gnullvm=/opt/llvm-mingw/bin/aarch64-w64-mingw32-clang \
+    AR_aarch64_pc_windows_gnullvm=/opt/llvm-mingw/bin/llvm-ar \
     PKG_CONFIG_ALLOW_CROSS=1 \
     PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+# The icon of the ARM program for Windows needs the tool "llvm-windres". The usual tools of Debian stay first.
+ENV PATH=$PATH:/opt/llvm-mingw/bin
 WORKDIR /src
 COPY . .
 # Cargo compares the times of the files with its saved results. New times make sure that it uses the newest code.
 RUN find crates -type f -exec touch {} +
 
 FROM base AS build-linux
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=glimmerdeep-linux,target=/src/target,sharing=locked \
-    cargo build --locked --release -p glimmerdeep --target x86_64-unknown-linux-gnu && mkdir /out && x86_64-linux-gnu-strip -o /out/glimmerdeep target/x86_64-unknown-linux-gnu/release/glimmerdeep
+ARG PROGRAM
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$PROGRAM-linux,target=/src/target,sharing=locked \
+    cargo build --locked --release -p $PROGRAM --target x86_64-unknown-linux-gnu --target aarch64-unknown-linux-gnu && \
+    mkdir -p /out/Intel /out/ARM && \
+    cp target/x86_64-unknown-linux-gnu/release/$PROGRAM /out/Intel/ && \
+    cp target/aarch64-unknown-linux-gnu/release/$PROGRAM /out/ARM/
 
 FROM base AS build-windows
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=glimmerdeep-windows,target=/src/target,sharing=locked \
-    cargo build --locked --release -p glimmerdeep --target x86_64-pc-windows-gnu && mkdir /out && x86_64-w64-mingw32-strip -o /out/Glimmerdeep.exe target/x86_64-pc-windows-gnu/release/glimmerdeep.exe && \
-    x86_64-w64-mingw32-objdump -p /out/Glimmerdeep.exe | grep "DLL Name" | sort > /out/dlls.txt
+ARG PROGRAM NAME
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$PROGRAM-windows,target=/src/target,sharing=locked \
+    cargo build --locked --release -p $PROGRAM --target x86_64-pc-windows-gnu --target aarch64-pc-windows-gnullvm && \
+    mkdir -p /out/Intel /out/ARM && \
+    cp target/x86_64-pc-windows-gnu/release/$PROGRAM.exe "/out/Intel/$NAME.exe" && \
+    cp target/aarch64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/ARM/$NAME.exe" && \
+    for kind in Intel ARM; do llvm-objdump -p "/out/$kind/$NAME.exe" | grep "DLL Name" | sort > /out/$kind/dlls.txt; done
 
-# Runs the tests, and starts the game in a real window.
-# A step that fails stops the next steps.
-# The test "--demo-look" does not run here, because a graphics device in software is too slow for all the pictures.
+# Runs the code checks and the tests, and starts the game in a real window. A step that fails stops the next steps.
+# The script window-test.sh is different in each game, because it clicks through the game.
 FROM base AS run-linux-tests
+ARG PROGRAM
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=glimmerdeep-tests,target=/src/target,sharing=locked \
-    mkdir /out && { cargo test --locked --release --workspace 2>&1 | tee /out/tests.txt && \
-    cargo build --locked --release -p glimmerdeep && \
-    xvfb-run -s "-screen 0 1000x700x24" bash packaging/linux/window-test.sh target/release/glimmerdeep /out 2>&1 | tee /out/window.txt ; } ; \
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$PROGRAM-tests,target=/src/target,sharing=locked \
+    mkdir /out && { cargo clippy --locked --workspace --all-targets -- -D warnings && \
+    cargo test --locked --workspace 2>&1 | tee /out/tests.txt && \
+    cargo build --locked -p $PROGRAM && \
+    bash packaging/linux/window-test.sh target/debug/$PROGRAM /out 2>&1 | tee /out/window.txt ; } ; \
     echo $? > /out/exit-code.txt
 
-# Makes the tests as Windows programs. The script test.sh runs them with Wine. The three games share the saved results, because they use almost the same libraries.
+# Makes the tests as Windows programs for ARM. The script test.sh runs them with Wine. The three games share the saved results, because they use almost the same libraries.
 FROM base AS build-windows-tests
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=family-games-windows-tests,target=/src/target,sharing=locked \
-    mkdir /out && cargo test --locked --workspace --no-run --target x86_64-pc-windows-gnu --message-format=json > /tmp/build.json && \
+    mkdir /out && cargo test --locked --workspace --no-run --target aarch64-pc-windows-gnullvm --message-format=json > /tmp/build.json && \
     python3 packaging/windows/collect-tests.py /tmp/build.json /out
 
 FROM scratch AS linux

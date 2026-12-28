@@ -49,7 +49,7 @@ pub struct App {
 }
 
 fn icon() -> Option<Icon> {
-    let picture = image::load_from_memory(include_bytes!("../assets/icon.png")).ok()?.into_rgba8();
+    let picture = image::load_from_memory(include_bytes!("../assets/window.png")).ok()?.into_rgba8();
     let (width, height) = picture.dimensions();
     Icon::from_rgba(picture.into_raw(), width, height).ok()
 }

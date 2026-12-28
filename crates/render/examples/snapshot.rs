@@ -42,7 +42,8 @@ impl Area {
         } } }
         found.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut chosen: Vec<(f64, DVec3, f32)> = vec![];
-        for f in found { if chosen.iter().all(|c| c.1.distance(f.1) > 24.0) { chosen.push(f); } if chosen.len() > number { break; } }
+        for f in found { if chosen.iter().all(|c| c.1.distance(f.1) > 24.0) { chosen.push(f); }
+            if chosen.len() > number { break; } }
         let (_, from, yaw) = chosen[number.min(chosen.len() - 1)];
         for (i, (a, down)) in [(-0.45, 0.30), (0.40, 0.35), (0.05, 0.22), (-0.2, 0.14), (0.28, 0.12), (-0.6, 0.18), (0.62, 0.2)].into_iter().enumerate() {
             let t = yaw as f64 + a;

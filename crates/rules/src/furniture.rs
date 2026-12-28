@@ -106,7 +106,7 @@ pub fn other_half(block: Block) -> Option<(IVec3, Block)> {
 /// The note that a piano played last, from 0 to 7.
 pub fn note(block: Block) -> u8 { block.state() >> 2 & 7 }
 /// The piano after it plays a different note. The random value is from 0 to less than 1.
-pub fn play(block: Block, random: f32) -> Block { Block::with(block.kind(), block.state() & 3 | (note(block) + 1 + (random * 7.0) as u8 % 7) % 8 << 2) }
+pub fn play(block: Block, random: f32) -> Block { Block::with(block.kind(), (block.state() & 3) | (((note(block) + 1 + (random * 7.0) as u8 % 7) % 8) << 2)) }
 
 /// The block after a player uses it, or None when this furniture does not change.
 pub fn switch(block: Block) -> Option<Block> {

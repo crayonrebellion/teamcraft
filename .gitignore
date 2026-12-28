@@ -1,7 +1,27 @@
+# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+
 # Build results
-/target/
+target/
 /packaging/out/
 /dist/
+
+# Saved worlds of Glimmerdeep, and their backups
+*.glimmer
+*.glimmer-shm
+*.glimmer-wal
+*.backups/
+
+# Secrets: certificates, keys, and passwords
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.provisionprofile
 
 # Files of the operating system
 .DS_Store
@@ -12,19 +32,3 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
-
-# Saved worlds and backups
-*.glimmer
-*.glimmer-shm
-*.glimmer-wal
-*.backups/
-
-# Secrets: certificates, keys, and passwords
-.env
-.env.*
-!.env.example
-*.p12
-*.p8
-*.pfx
-*.pem
-*.key

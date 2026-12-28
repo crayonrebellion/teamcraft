@@ -1,9 +1,13 @@
 [package]
 name = "glimmer-rules"
+description = "The rules of Glimmerdeep: blocks, items, recipes, terrain, light, and saved worlds"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 glam.workspace = true

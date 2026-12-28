@@ -4,15 +4,17 @@
 #
 # Usage: packaging/test.sh [macos] [linux] [windows]
 #
-#  * macOS: the tests run directly. The script also compares the page of licenses with the libraries.
-#  * Linux: the tests run in a container. The game also starts in a real window there.
+#  * macOS: the code checks and the tests run directly. The script also compares the page of licenses with the libraries.
+#  * Linux: the code checks and the tests run in a container. The game also starts in a real window there.
 #  * Windows: the container makes Windows programs of the tests, and Wine runs them.
-#    Wine needs an Intel processor. Colima makes a small second container system with the name "games" for it,
-#    because Apple's translator Rosetta must be on. The script stops this system at the end.
+#
+# The tests for Linux and Windows are ARM programs, because the processor of this Mac is ARM too.
+# So they need no translator. The Intel files have the same code, but these tests do not run them.
 #
 # The results are in the folder "packaging/out/tests". Docker must run for Linux and Windows.
 set -euo pipefail
 cd "${0:A:h}/.."
+source packaging/game.sh
 systems=("$@"); (( $# )) || systems=(macos linux windows)
 for system in $systems; do
     [[ $system == (macos|linux|windows) ]] || { echo "usage: packaging/test.sh [macos] [linux] [windows]" >&2; exit 1; }
@@ -21,14 +23,12 @@ results=${PWD}/packaging/out/tests
 # Old results must not stay when a test fails.
 rm -rf "$results"
 mkdir -p "$results"/$^systems
-stop_games=
-trap '[[ -z "$stop_games" ]] || colima stop games >/dev/null 2>&1' EXIT
 
 test_macos() {
-    { cargo test --locked --workspace && python3 packaging/licenses.py --check } > "$results/macos/tests.txt" 2>&1
+    { cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace && python3 packaging/licenses.py --check } > "$results/macos/tests.txt" 2>&1
 }
 # Usage: make <target of the Dockerfile> <folder for the results> <file for the text>
-make() { docker build -f packaging/Dockerfile --target $1 --output "type=local,dest=$2" . > "$3" 2>&1 }
+make() { docker build -f packaging/Dockerfile --target $1 --build-arg "PROGRAM=$program" --build-arg "NAME=$name" --output "type=local,dest=$2" . > "$3" 2>&1 }
 test_linux() {
     make linux-tests "$results/linux" "$results/linux/build.txt" || return 1
     # The container keeps the results also when a test fails, so the exit code is in a file.
@@ -37,13 +37,6 @@ test_linux() {
 test_windows() {
     local programs="$results/windows/programs" wine
     make windows-test-programs "$programs" "$results/windows/build.txt" || return 1
-    if (( $+commands[colima] )); then
-        if ! colima status games >/dev/null 2>&1; then
-            stop_games=1
-            colima start games --cpu 4 --memory 4 --disk 20 --vm-type vz --vz-rosetta --mount none --activate=false >> "$results/windows/build.txt" 2>&1 || return 1
-        fi
-        local -x DOCKER_CONTEXT=colima-games
-    fi
     docker build --tag games-wine packaging/windows >> "$results/windows/build.txt" 2>&1 || return 1
     wine=$(docker create games-wine 2>> "$results/windows/build.txt") || return 1
     local code=0

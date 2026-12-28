@@ -111,7 +111,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: dist/*-${{ matrix.name }}.*
+          path: dist/*-${{ matrix.name }}-*
           if-no-files-found: error
           retention-days: 30
 
@@ -202,8 +202,8 @@ jobs:
           set -euo pipefail
           files=(files/*)
           ls -l files
-          (( ${#files[@]} == 3 )) || { echo "::error::The release needs 3 files, but there are ${#files[@]}."; exit 1; }
-          notes="Download the file for your system: macOS, Windows, or Linux."
+          (( ${#files[@]} == 5 )) || { echo "::error::The release needs 5 files, but there are ${#files[@]}."; exit 1; }
+          notes="Download the file for your system: macOS, Windows, or Linux. For Windows and Linux, most computers need the file with **Intel** in its name. It is also for AMD processors. Take the file with **ARM** only for a computer with an ARM processor."
           if [[ "$HAS_SECRETS" != true ]]; then
             notes="$notes Apple did not check the Mac app of this release. Try to open it one time, and then click **Open Anyway** in **System Settings**, **Privacy & Security**."
           fi

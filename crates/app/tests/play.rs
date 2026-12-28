@@ -23,6 +23,8 @@ impl Play {
         let ctx = Context::default();
         ui::prepare(&ctx);
         ctx.enable_accesskit();
+        // A slow computer needs more than a second for one picture. The usual limit then ignores the click.
+        ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
         let mut model = Model::default();
         let world = WorldSettings { is_peaceful: true, ..WorldSettings::new("Test", 2026, mode) };
         model.open(world, folder.path().join("test.glimmer"), None, None);
@@ -74,6 +76,11 @@ impl Play {
             assert!(start.elapsed().as_secs_f64() < 120.0, "The test did not get {name}. {:?}", self.model.problem);
             self.frame();
         }
+    }
+
+    /// The list of recipes changes when the block arrives, so the test must not click before that.
+    fn wait_for_block(&mut self, kind: BlockKind, place: BlockPosition) {
+        self.wait_for("the block", |s| s.client.at(place).is_some_and(|block| block.kind() == kind));
     }
 
     fn look_at(&mut self, place: DVec3) {
@@ -323,6 +330,7 @@ fn a_player_makes_an_item_and_writes_a_name() {
     let mut play = Play::new(Mode::Survival);
     let (number, bench) = (play.session().client.number, play.near(2, 0, 0));
     play.host(|host| { host.edit(BlockKind::Workbench, bench); host.give(ItemStack::new(BlockKind::AmberPlanks.into(), 2), number); });
+    play.wait_for_block(BlockKind::Workbench, bench);
     play.give(Thing::NameTag, 1);
     play.tap(KeyCode::KeyE);
     play.run(0.5);
@@ -346,6 +354,7 @@ fn a_player_clicks_an_item_to_see_its_materials() {
     let mut play = Play::new(Mode::Survival);
     let (number, bench) = (play.session().client.number, play.near(2, 0, 0));
     play.host(|host| host.edit(BlockKind::Workbench, bench));
+    play.wait_for_block(BlockKind::Workbench, bench);
     play.tap(KeyCode::KeyE);
     play.run(0.5);
     play.click("Tools");
@@ -468,6 +477,7 @@ fn a_player_makes_a_blue_rug_and_it_stays_blue() {
     let mut play = Play::new(Mode::Survival);
     let (blue, bench) = (Item::block(BlockKind::Rug).with_look(5), play.near(2, 0, 0));
     play.host(|host| host.edit(BlockKind::Workbench, bench));
+    play.wait_for_block(BlockKind::Workbench, bench);
     play.give(Thing::Wool, 2);
     play.tap(KeyCode::KeyE);
     play.run(0.5);

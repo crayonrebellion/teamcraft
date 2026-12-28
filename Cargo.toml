@@ -3,6 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
+# The version that players see. A release changes only this line.
 version = "0.9.5"
 edition = "2024"
 license = "LicenseRef-Proprietary"
@@ -17,13 +18,27 @@ glam = { version = "0.34", features = ["serde", "bytemuck"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# The code check "clippy" must report nothing. These rules do not agree with the code of this game.
+[workspace.lints.clippy]
+# The numbers near pi are places and sizes. A change gives different pictures.
+approx_constant = "allow"
+# The usual functions give a different result for a value that is not a number.
+manual_clamp = "allow"
+neg_cmp_op_on_partial_ord = "allow"
+# The shapes and the sounds need many values.
+too_many_arguments = "allow"
+type_complexity = "allow"
+# Old versions of the code check want a different function for this. The new versions do not.
+manual_is_multiple_of = "allow"
+# The tests use the number of the player and the player at the same time.
+needless_range_loop = "allow"
+
 # The tests run the terrain and the host, so they need fast code.
 [profile.dev]
-opt-level = 1
+opt-level = 2
 [profile.dev.package."*"]
-opt-level = 3
-# The game calculates all sounds at its start, so this part must be fast.
-[profile.dev.package.glimmer-audio]
 opt-level = 3
 [profile.release]
 lto = "thin"
+codegen-units = 1
+strip = "symbols"

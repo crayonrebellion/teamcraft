@@ -19,41 +19,44 @@ The folder [docs](docs/README.md) shows all options: controls, animals, villages
 
 ## Requirements
 
-- macOS 13 or newer on a Mac with Apple silicon, Windows 10 or newer, or 64-bit Linux
+- macOS 14 or later on a Mac with Apple silicon, Windows 10 or later, or 64-bit Linux. Windows and Linux can have an Intel, AMD, or ARM processor.
 - Rust from <https://rustup.rs>, only to build the game
-- Docker, only to make the files for Windows and Linux on a Mac
+- Docker, only to make the files for Windows and Linux on a Mac, and to run all tests
 
 ## Build
 
 | Command | Result |
-|---|---|
-| `cargo run --release -p glimmerdeep` | Starts the game |
-| `cargo test --release --workspace` | Runs all tests |
+| --- | --- |
+| `cargo run --release` | Starts the game |
+| `cargo test --workspace` | Runs the tests on this computer |
+| `./packaging/test.sh` | Runs all tests for macOS, Linux, and Windows on a Mac |
 | `./packaging/macos/build.sh` | Makes the signed app for this Mac in the folder `dist` |
 | `./packaging/macos/build.sh --notarize` | Apple also checks the app. It also makes a zip file for other Macs. |
 | `./packaging/build.sh` | Makes the files for Windows and Linux in the folder `dist` |
 | `python3 packaging/licenses.py` | Makes the page with the licenses again after a change of the libraries |
 
-The page [9. Build and share](docs/9-Build-and-Share.md) shows all the details.
+The page [9. Build and share the game](docs/9-Build-and-Share.md) shows all the details.
 
 ## Files
 
 | Folder | Contents |
-|---|---|
+| --- | --- |
 | `crates/app` | The game: the window, the controls, the menus, and the panels |
 | `crates/rules` | The rules of the game: blocks, items, recipes, terrain, light, and saved worlds |
 | `crates/net` | Messages, the host, the client, and the search for games |
 | `crates/render` | The renderer with `wgpu`, the textures, the icons, and the figures |
 | `crates/audio` | Sounds and music |
 | `docs` | Instructions for players and for the person who makes the game |
-| `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux` |
-| `scripts` | The script that stores the secrets for a release on GitHub |
+| `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux`. The file `game.sh` has the name of the game. |
+| `scripts` | The scripts for the Git account and for the secrets of a release on GitHub |
 | `dist` | The files for the players, after a build. Git ignores this folder. |
+
+[CHANGELOG.md](CHANGELOG.md) lists the changes of each version.
 
 These parts can come later. Each part has its place:
 
 | Part | Place | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Server | `crates/server` | `Cargo.toml` finds it automatically. It can use `rules` and `net`, because they do not need a window, graphics, or sound. |
 | Website | `website` | It is not a part of the Rust workspace. |
 | Installer for Windows | `packaging/windows` | It installs the program from `packaging/build.sh`. |

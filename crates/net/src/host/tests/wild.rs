@@ -15,7 +15,7 @@ fn dragon_comes_only_in_its_own_area_and_only_at_its_time() {
         let start = generator.spawn_point();
         let goal = (1..=12).flat_map(|ring| [(1, 0), (0, 1), (-1, 0), (0, -1)].map(|(x, z)| (start.x + x * ring * 40, start.z + z * ring * 40))).find_map(|(x, z)| {
             let ground = generator.surface(x, z);
-            (!A::dragons(ground.biome).is_empty() && ground.height as i32 > world_size::SEA_LEVEL + 2).then(|| BlockPosition::new(x, ground.height as i32 + 2, z))
+            (!A::dragons(ground.biome).is_empty() && ground.height > world_size::SEA_LEVEL + 2).then(|| BlockPosition::new(x, ground.height + 2, z))
         });
         let Some(goal) = goal else { continue };
         let mut game = Game::with(GameHost::new(WorldSettings::new("Test", seed, Mode::Survival), None, "").unwrap());
