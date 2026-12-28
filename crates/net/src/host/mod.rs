@@ -232,8 +232,8 @@ impl GameHost {
             player.link.close();
         }
         self.save();
-        if let (Some(store), Some(folder)) = (&self.store, &self.backup_folder) {
-            if let Err(error) = store.make_backup(folder, 5) { self.save_problem = Some(error.to_string()); }
+        if let (Some(store), Some(folder)) = (&self.store, &self.backup_folder) && let Err(error) = store.make_backup(folder, 5) {
+            self.save_problem = Some(error.to_string());
         }
     }
 

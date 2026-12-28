@@ -3,13 +3,13 @@
 ## What each Mac needs
 
 - Apple silicon
-- macOS 26 or newer
+- macOS 14 or later
 - The same version of Glimmerdeep as the other Macs
 - The same local network as the other Macs
 
 ## Install the app on a different Mac
 
-Copy only one file: `Glimmerdeep-0.9.5-macOS.zip` from the folder `dist` or from the GitHub release. The complete game is in it.
+Copy only one file: `Glimmerdeep-X.Y-macOS.zip` from the folder `dist` or from the GitHub release. The letters `X.Y` are the version. The complete game is in it.
 
 1. Copy the zip file with AirDrop or a USB drive.
 2. Double-click the zip file.

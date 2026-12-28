@@ -54,7 +54,7 @@ fn encode(pixels: &Pixels) -> Option<Vec<u8>> {
 
 fn decode(packed: &[u8]) -> Pixels {
     let bytes = bytes::unpack_file(packed, LARGEST_COUNT * RECORD).unwrap_or_default();
-    bytes.chunks_exact(RECORD).map(|record| {
+    bytes.as_chunks::<RECORD>().0.iter().map(|record| {
         let number = |i: usize| i32::from_le_bytes(record[i..i + 4].try_into().unwrap());
         (ColumnPosition::new(number(0), number(4)), record[8..].as_chunks::<4>().0.to_vec())
     }).collect()

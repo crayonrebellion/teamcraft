@@ -1,22 +1,32 @@
-# 10. The version for Windows, Linux, and macOS
+# 10. Windows, Linux, and macOS
 
-The game works on all three systems. Version 0.9 adds waypoints, a new crafting panel, detailed animals, and mixed dragons.
+## What a computer needs
+
+| System | Needs |
+| --- | --- |
+| macOS | Version 14 or later, Apple silicon |
+| Windows | Version 10 or later, 64-bit Intel, AMD, or ARM processor, DirectX 12 or Vulkan |
+| Linux | 64-bit Intel, AMD, or ARM processor, glibc 2.35 or later, X11 or Wayland, ALSA, Vulkan |
 
 ## Play together
 
-- All players must have version 0.9. A player with an older version cannot join the game.
+- All players must have the same version of the game. A player with a different version usually cannot join.
 - All computers must be in the same home network.
 - The controls are the same as on page [2. Controls](2-Controls.md). On Windows and Linux, the key **Alt** does the work of **Option**.
 
 ## Install
 
+The letters `X.Y` are the version of the game.
+
 | System | File | Steps |
 |---|---|---|
-| macOS 13 or newer | `Glimmerdeep-0.9-macOS.zip` | Open the zip file. Then open **Glimmerdeep 0.9**. |
-| Windows 10 or newer | `Glimmerdeep-0.9-Windows.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
-| Linux, 64-bit | `Glimmerdeep-0.9-Linux.tar.gz` | Extract the files. Then start **glimmerdeep**. |
+| macOS | `Glimmerdeep-X.Y-macOS.zip` | Open the zip file. Move **Glimmerdeep X.Y** to the Applications folder, and open it. |
+| Windows | `Glimmerdeep-X.Y-Windows-Intel.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
+| Linux | `Glimmerdeep-X.Y-Linux-Intel.tar.gz` | Extract the files. Then start **glimmerdeep**. |
 
-- The macOS app is only for Macs with Apple silicon.
+The Intel files are for Intel and AMD processors, so they are correct for most computers. For a computer with an ARM processor, take the file with `ARM` in place of `Intel` in its name. On Windows, open **Settings**, **System**, **About** to see the type of the processor. On Linux, the command `uname -m` shows `aarch64` for an ARM processor.
+
+- **macOS** blocks the file with the name `Glimmerdeep-X.Y-macOS-test.zip`, because Apple did not check it. Try to open the app one time. Then open **System Settings**, **Privacy & Security**, and click **Open Anyway**.
 - Windows can show the message **Windows protected your PC**, because the program has no Windows certificate. Click **More info**, and then click **Run anyway**.
 - Windows can ask about the network when you open a world for your family. Permit private networks.
 
@@ -29,7 +39,7 @@ The game works on all three systems. Version 0.9 adds waypoints, a new crafting 
 | Linux | `~/.local/share/Glimmerdeep/Worlds` |
 
 - On a Mac, all versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
-- After you play a world in version 0.9, do not open it in an older version. The older version does not know the new animals.
+- After you play a world in a new version, do not open it in an older version. The older version does not know the new blocks and animals.
 - You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.glimmer`.
 
 ## Help

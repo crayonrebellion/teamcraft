@@ -1,79 +1,56 @@
 # 9. Build and share the game
 
-This page is for the person who makes the game. You need Rust from <https://rustup.rs>. Use the commands in the project folder.
+This page is for the person who makes the game. You need Rust from <https://rustup.rs>. Run all commands in the project folder.
 
 ## Test on this computer
 
 Start the game:
 
 ```bash
-cargo run --release -p glimmerdeep
+cargo run --release
 ```
+
+On Linux, install the packages `libasound2-dev` and `libudev-dev` (Debian, Ubuntu) or `alsa-lib-devel` and `systemd-devel` (Fedora) first.
 
 Run all tests:
 
 ```bash
-cargo test --release --workspace
+cargo test --workspace
 ```
 
-## Share with other computers
+## Build the files for the players
 
-This command makes the signed app for macOS in the folder `dist`. Apple checks the app, so other Macs open it without a warning. The zip file is for the other Macs:
+Run these commands on a Mac with Apple silicon. They write the files to the folder `dist`. Git ignores this folder. The letters `X.Y` are the version from `Cargo.toml`.
 
-```bash
-./packaging/macos/build.sh --notarize
-```
+| Command | Result |
+| --- | --- |
+| `packaging/macos/build.sh` | The signed app for this Mac: `Glimmerdeep X.Y.app` |
+| `packaging/macos/build.sh --notarize` | Apple also checks the app. The file `Glimmerdeep-X.Y-macOS.zip` is for other Macs. |
+| `packaging/build.sh` | Four files: Windows and Linux, each for Intel and ARM processors. It needs Docker. |
+| `packaging/build.sh windows` | Only the two files for Windows. The word `linux` makes only the two files for Linux. |
+| `packaging/test.sh` | All tests for macOS, Linux, and Windows on this Mac. The results are in `packaging/out/tests`. It needs Docker. Add `macos`, `linux`, or `windows` to test only one system. |
+| `cargo run -p glimmerdeep --example icon` | Makes the small icons again from the large picture `crates/app/assets/icon.png` |
+| `python3 packaging/licenses.py` | Makes the page with the licenses again. Run it after each change of `Cargo.lock`. It stops if a library has an unknown license. |
 
-- The Mac must stay unlocked during the check, because the command reads the saved sign-in.
-- Without `--notarize`, the command makes only the app for this Mac, without the check by Apple and without the zip file.
+The option `--notarize` uses the saved sign-in for `notarytool` with the name `glimmerdeep`. The Mac must stay unlocked during the check.
 
-This command makes the files for Windows and Linux in the folder `dist`. It needs Docker:
-
-```bash
-./packaging/build.sh
-```
-
-This command makes only the file for Windows:
-
-```bash
-./packaging/build.sh windows
-```
-
-This command runs all tests for macOS, Linux, and Windows on this Mac. Run it before each release. The results are in `packaging/out/tests`:
-
-```bash
-./packaging/test.sh
-```
-
-The Linux tests run in a container. The Windows tests run in a second container with the program Wine. The command starts a small container system with the name `games` for it, and stops it at the end. Add `macos`, `linux`, or `windows` to test only one system.
-
-Wine is not the real Windows. Start a new version one time on a Windows computer before you share it, and join a game from there.
-
-Make new files after each change, and copy them to all computers.
-
-The files contain a page with the licenses of the libraries. After a change of `Cargo.lock`, make this page again:
-
-```bash
-python3 packaging/licenses.py
-```
-
-The script stops if a new library has an unknown license.
-
-Loose Threads and Speeders have the same build scripts and the same workflow. Keep the three games equal.
+The tests for Linux and Windows run in a container, and Wine runs the Windows programs there. These tests use only ARM programs, because the processor of the Mac is ARM too. The Intel files have the same code, but no test runs them. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. Start a new version one time on a Windows computer with an Intel or AMD processor before you share it, and join a game from there.
 
 ## Release on GitHub
 
 A release is a page on GitHub with the files for the three systems:
 
-- `Glimmerdeep-0.9.5-macOS.zip`
-- `Glimmerdeep-0.9.5-Windows.zip`
-- `Glimmerdeep-0.9.5-Linux.tar.gz`
+- `Glimmerdeep-X.Y-macOS.zip`
+- `Glimmerdeep-X.Y-Windows-Intel.zip` and `Glimmerdeep-X.Y-Windows-ARM.zip`
+- `Glimmerdeep-X.Y-Linux-Intel.tar.gz` and `Glimmerdeep-X.Y-Linux-ARM.tar.gz`
+
+The Intel files are also for AMD processors.
 
 Claude can do these steps for you, because `CLAUDE.md` contains them. Ask Claude to make a release.
 
 Do these steps for each release:
 
-1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
+1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. Also update `CHANGELOG.md`.
 2. Run `packaging/test.sh`. All tests must pass on the three systems.
 3. Put the change on `main`.
 4. Open the page [Actions](https://github.com/vucetica/glimmerdeep/actions/workflows/release.yml) on GitHub.
@@ -86,11 +63,11 @@ This command does the same as steps 4 and 5:
 gh workflow run release.yml --repo vucetica/glimmerdeep -f release=true
 ```
 
-A tag such as `v0.9.5` on `main` also starts a release. The workflow stops if the version already has a release, or if the tag and the version in `Cargo.toml` are different.
+A tag such as `v1.2.0` on `main` also starts a release. The workflow stops if the version already has a release, or if the tag and the version in `Cargo.toml` are different.
 
 ## The certificate for the Mac app
 
-GitHub needs your certificate and your key from Apple to sign the Mac app. Without them, a release has the file `Glimmerdeep-0.9.5-macOS-test.zip`. macOS blocks this app at the first start. To open it, click **Open Anyway** in **System Settings**, **Privacy & Security**.
+GitHub needs your certificate and your key from Apple to sign the Mac app. Without them, a release has the file `Glimmerdeep-X.Y-macOS-test.zip`. macOS blocks this app at the first start. To open it, click **Open Anyway** in **System Settings**, **Privacy & Security**.
 
 Do these steps one time:
 
@@ -105,11 +82,20 @@ Do these steps one time:
 
 5. Delete the `.p12` file.
 
-The present certificate ends on 2027-02-01. Make a new one before this date, and do the steps again.
+The newest certificate ends on 2028-01-27. Make a new one before this date, and do the steps again.
 
 ## Builds without a release
 
-GitHub Actions costs money, so nothing starts automatically. To make the three files without a release, click **Run workflow** and do not select **Make a release**. The files are at the end of the page of the run, below **Artifacts**, for 30 days.
+GitHub Actions costs money, so nothing starts automatically. To make the five files without a release, click **Run workflow** and do not select **Make a release**. The files are at the end of the page of the run, below **Artifacts**, for 30 days.
+
+## Problems
+
+| Message | Solution |
+| --- | --- |
+| `the program imports private functions` | A new version of a library uses a private function of macOS. Look at the end of `crates/app/src/mac.rs` for the solution. |
+| The check by Apple has the status `Invalid` | Run `xcrun notarytool log <id>` with the API key to see the reason. |
+
+Loose Threads and Speeders have the same build scripts and the same workflow. Keep the three games equal.
 
 ## Listen to the sounds
 
@@ -124,7 +110,7 @@ cargo run --release -p glimmer-audio --example sounds -- ~/Downloads/Glimmerdeep
 The app has self-tests that use a temporary folder. Each test writes a report and pictures.
 
 | Arguments | Work |
-|---|---|
+| --- | --- |
 | `--demo-look <folder>` | Makes pictures of all panels. Add `--size 900x560` for a different window size. |
 | `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
 | `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--exit-button` uses the button **Exit** of the first screen, `--old-way` ends the game immediately, for a comparison) |

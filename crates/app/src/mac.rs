@@ -8,8 +8,8 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSMenuItem, NSWindowDidExitFullScreenNotification};
-use objc2_foundation::{NSNotification, NSNotificationCenter};
+use objc2_app_kit::{NSAlert, NSApplication, NSMenuItem, NSWindowDidExitFullScreenNotification};
+use objc2_foundation::{NSNotification, NSNotificationCenter, NSString, ns_string};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -73,3 +73,21 @@ pub fn push(is_green: bool) {
         let _: () = unsafe { msg_send![&*window, performSelector: action, withObject: None::<&AnyObject>, afterDelay: 0.1f64] };
     }
 }
+
+/// Shows a problem that stops the start of the game.
+pub fn alert(text: &str) {
+    if let Some(main) = MainThreadMarker::new() {
+        let alert = NSAlert::new(main);
+        alert.setMessageText(ns_string!("The game cannot start."));
+        alert.setInformativeText(&NSString::from_str(text));
+        alert.runModal();
+    }
+}
+
+/// The library winit uses two private functions of macOS to blur the area behind a window. A new version of macOS can remove such functions.
+/// The game does not blur this area. These empty functions take their place, so the program does not import the private ones.
+#[unsafe(no_mangle)]
+extern "C" fn CGSMainConnectionID() -> *mut std::ffi::c_void { std::ptr::null_mut() }
+
+#[unsafe(no_mangle)]
+extern "C" fn CGSSetWindowBackgroundBlurRadius(_: *mut std::ffi::c_void, _: isize, _: i64) -> i32 { 0 }

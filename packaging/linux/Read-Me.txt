@@ -1,12 +1,19 @@
-Glimmerdeep for Linux (64-bit Intel or AMD)
+GLIMMERDEEP
 
-1. Extract the files: tar -xzf Glimmerdeep-0.8.1-Linux.tar.gz
-2. Start the program "glimmerdeep" in the new folder.
+Dig, build, and bring the light back.
+
+1. Extract the archive.
+2. Open the program "glimmerdeep", or start it in a terminal: ./glimmerdeep
 3. If a firewall runs on this computer, permit incoming connections from your home network.
 
-The game needs glibc 2.35 or newer (for example Ubuntu 22.04, Debian 12, or Fedora 36), a Vulkan driver, and ALSA.
-Usual desktops have all these libraries. If a library is missing on Ubuntu or Debian, use this command:
+There is one file for Intel and AMD processors, and one file for ARM processors.
+The command "uname -m" shows aarch64 for an ARM processor.
+
+The game needs a 64-bit Linux system with glibc 2.35 or later, X11 or Wayland, ALSA, and a Vulkan driver.
+If a library is missing on Ubuntu or Debian, use this command:
   sudo apt install libasound2 libudev1 libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
 (Ubuntu 24.04 and Debian 13 use the name libasound2t64 in place of libasound2.)
-Your worlds are in the folder ~/.local/share/Glimmerdeep.
-If the game does not start or stops, look at the file last-problem.txt in the folder ~/.local/share/Glimmerdeep.
+To use the full screen, press Esc, and then select Settings and Screen.
+
+The game saves the worlds and the settings in ~/.local/share/Glimmerdeep.
+If the game does not start, the file last-problem.txt in that folder contains the reason.

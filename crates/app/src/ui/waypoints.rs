@@ -126,8 +126,8 @@ fn shared(ui: &mut Ui, session: &mut Session, page: &Page) -> bool {
         symbol(ui.painter(), rect.center(), 30.0, waypoint, 1.0);
         ui.vertical(|ui| { strong(ui, &waypoint.name, 17.0, MIST); });
     });
-    text(ui, &format!("{} shared this waypoint with you.", owner(session, waypoint)), 13.0);
-    note(ui, &format!("It is {:.0} blocks from you.", distance(session, waypoint)));
+    text(ui, format!("{} shared this waypoint with you.", owner(session, waypoint)), 13.0);
+    note(ui, format!("It is {:.0} blocks from you.", distance(session, waypoint)));
     follow(ui, session, waypoint);
     let mut is_shown = !session.hidden.contains(&waypoint.number);
     if toggle(ui, &mut is_shown, "Show it on my map", true) { session.hide(waypoint.number, !is_shown); }

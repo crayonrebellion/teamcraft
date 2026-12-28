@@ -1,11 +1,17 @@
-Glimmerdeep for Windows (64-bit)
+GLIMMERDEEP
 
-1. Extract all the files from the zip file.
-2. Open Glimmerdeep.exe.
-3. Windows can show the message "Windows protected your PC", because the program has no Windows certificate.
-   If you got this file from your family, click "More info", and then click "Run anyway".
+Dig, build, and bring the light back.
+
+1. Extract all files from the zip file.
+2. Open "Glimmerdeep.exe".
+3. Windows can show the message "Windows protected your PC", because the program has no signature.
+   Click "More info", and then click "Run anyway".
 4. Windows can ask about the network when you open a world for your family. Permit private networks.
 
-The game needs Windows 10 or newer, and a graphics card with DirectX 12 or Vulkan.
-Your worlds are in the folder %APPDATA%\Glimmerdeep.
-If the game does not start or stops, look at the file last-problem.txt in the folder %APPDATA%\Glimmerdeep.
+The game needs 64-bit Windows 10 or later, and a graphics driver for DirectX 12 or Vulkan.
+There is one file for Intel and AMD processors, and one file for ARM processors.
+If Windows cannot run the program on your PC, get the other file.
+To use the full screen, press Esc, and then select Settings and Screen.
+
+The game saves the worlds and the settings in %APPDATA%\Glimmerdeep.
+If the game does not start, the file last-problem.txt in that folder contains the reason.

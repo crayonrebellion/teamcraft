@@ -12,7 +12,7 @@ fn main() {
     if let Err(problem) = start() {
         write_problem(&problem);
         eprintln!("{problem}");
-        if demo::wanted().is_none() { show(&format!("The game cannot start.\n\n{problem}\n\nInstall the newest driver for your graphics card, and then start the game again.")); }
+        if demo::wanted().is_none() { show(&format!("{problem}\n\nInstall the newest driver for your graphics card, and then start the game again.")); }
         std::process::exit(1);
     }
 }
@@ -30,11 +30,16 @@ fn write_problem(text: &str) {
 fn show(text: &str) {
     #[link(name = "user32")]
     unsafe extern "system" { fn MessageBoxW(window: *const u8, text: *const u16, title: *const u16, kind: u32) -> i32; }
+    let text = format!("The game cannot start.\n\n{text}");
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    unsafe { MessageBoxW(std::ptr::null(), wide(text).as_ptr(), wide("Glimmerdeep").as_ptr(), 0x10); }
+    unsafe { MessageBoxW(std::ptr::null(), wide(&text).as_ptr(), wide("Glimmerdeep").as_ptr(), 0x10); }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn show(text: &str) { glimmerdeep::mac::alert(text); }
+
+// The terminal already shows the problem.
+#[cfg(not(any(windows, target_os = "macos")))]
 fn show(_: &str) {}
 
 fn start() -> Result<(), String> {

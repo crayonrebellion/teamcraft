@@ -144,7 +144,7 @@ fn bed_and_wardrobe_work_with_both_halves() {
     assert!(game.look(low).is_air() && game.look(high).is_air() && game.c[MIA].chest.is_none());
     game.host.move_player(game.c[MIA].number, low.floor_center());
     game.step(60);
-    assert_eq!((game.count(T::Stick), game.c[MIA].satchel.count(K::Wardrobe) as usize), (1, 1));
+    assert_eq!((game.count(T::Stick), game.c[MIA].satchel.count(K::Wardrobe)), (1, 1));
 }
 
 #[test]

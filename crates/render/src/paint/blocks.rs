@@ -6,13 +6,13 @@ impl TexturePainter {
     // MARK: Pictures
     pub fn stone(&self, base: u32, colors: &[u32]) {
         self.fill(base);
-        self.dabs(90, &colors, 5.0..=13.0, 0.55, -0.5..=0.5, 0.55);
-        self.dabs(60, &colors, 1.5..=4.0, 0.7, 0.0..=3.14, 0.55);
+        self.dabs(90, colors, 5.0..=13.0, 0.55, -0.5..=0.5, 0.55);
+        self.dabs(60, colors, 1.5..=4.0, 0.7, 0.0..=3.14, 0.55);
     }
 
     pub fn log(&self, base: u32, colors: &[u32], dark: u32) {
         self.fill(base);
-        self.dabs(110, &colors, 5.0..=14.0, 0.22, 1.45..=1.7, 0.7);
+        self.dabs(110, colors, 5.0..=14.0, 0.22, 1.45..=1.7, 0.7);
         self.dabs(16, &[dark], 4.0..=10.0, 0.12, 1.45..=1.7, 0.8);
     }
 
@@ -81,7 +81,7 @@ impl TexturePainter {
 
     pub fn planks(&self, base: u32, colors: &[u32], gap: u32) {
         self.fill(base);
-        self.dabs(130, &colors, 5.0..=16.0, 0.14, -0.06..=0.06, 0.65);
+        self.dabs(130, colors, 5.0..=16.0, 0.14, -0.06..=0.06, 0.65);
         for row in 0..3 {
             let y = row as f32 * 21.33;
             self.line(0.0, y, 63.0, y, 1.3, gap, 0.75);
@@ -154,7 +154,7 @@ impl TexturePainter {
                 }
             }
         }
-        self.dabs(90, &colors, 2.0..=6.0, 0.6, 0.0..=3.14, 0.25);
+        self.dabs(90, colors, 2.0..=6.0, 0.6, 0.0..=3.14, 0.25);
     }
 
     pub fn frame(&self, color: u32, width: i32) {
@@ -185,8 +185,8 @@ impl TexturePainter {
     /// The top or the side of a turf. Small squares of a second color show leaves or petals on the ground.
     pub fn turf(&self, base: u32, colors: &[u32], marks: &[u32], count: i32, is_side: bool) {
         self.fill(base);
-        self.dabs(if is_side { 170 } else { 210 }, &colors, 2.5..=7.0, 0.33, if is_side { 1.2..=1.9 } else { 0.0..=3.14 }, 0.6);
-        self.cells(if is_side { count / 2 } else { count }, &marks, 0.85, 0.0);
+        self.dabs(if is_side { 170 } else { 210 }, colors, 2.5..=7.0, 0.33, if is_side { 1.2..=1.9 } else { 0.0..=3.14 }, 0.6);
+        self.cells(if is_side { count / 2 } else { count }, marks, 0.85, 0.0);
     }
 
     pub fn seedling(&self, colors: &[u32]) {

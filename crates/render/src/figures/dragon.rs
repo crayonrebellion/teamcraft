@@ -671,7 +671,7 @@ pub fn dragon_wing(figure: &ShapeBuilder, root: Vec3, lengths: &[f32], chord: f3
     let mut lift: f32 = 0.0;
     let mut sweep = -front;
     joint.x += 0.03 * (1.0 - motion.open(0));
-    for (index, length) in lengths.into_iter().enumerate() {
+    for (index, length) in lengths.iter().enumerate() {
         let index = index as i32;
         let t = index as f32;
         let phase = motion.phase - late - t * 0.62;

@@ -1,0 +1,67 @@
+# Changelog
+
+This file lists the important changes to Glimmerdeep. The newest version is at the top.
+
+## [Unreleased]
+
+### Added
+
+- Files for Windows and Linux on ARM processors.
+
+### Changed
+
+- The Mac app needs macOS 14 or later.
+- The Mac app has the new ID `us.vucetic.glimmerdeep`. macOS asks one time again for access to the local network. The worlds stay in the same folder.
+- The icon has small sizes for Windows, and no empty border on Windows and Linux.
+
+### Fixed
+
+- The game shows the reason on a Mac when it cannot start.
+- The Mac app does not use private functions of macOS.
+- The pillars of the arena are the same on Windows and on the other systems.
+
+## [0.9.5] - 2026-12-27
+
+- Furniture keeps its color in the item, and the player can select a color.
+
+## [0.9.4] - 2026-12-26
+
+- The settings stay at one size, and the first screen has an **Exit** button.
+
+## [0.9.3] - 2026-12-25
+
+- The settings and the other screens have more space.
+
+## [0.9.2] - 2026-12-25
+
+- The look "Color pencils" is new.
+
+## [0.9.1] - 2026-12-25
+
+- A setting changes the look of the world, and the ice is smooth.
+
+## [0.9.0] - 2026-12-25
+
+- All creatures have detailed skins, and each young animal is a new blend of its parents.
+- Players can name, follow, and share waypoints.
+- A new crafting panel shows the materials of each item.
+
+## [0.8.1] - 2026-12-25
+
+- The game draws faster through Remote Desktop, and the pause panel shows the times.
+
+## [0.8.0] - 2026-12-25
+
+- Furniture, natural sounds, five areas, and seven dragons are new.
+
+## [0.7.2] - 2026-12-25
+
+- The mouse also works in Remote Desktop.
+
+## [0.7.1] - 2026-12-25
+
+- The Mac app leaves full screen before the game ends.
+
+Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
+
+[Unreleased]: https://github.com/vucetica/glimmerdeep/commits/main
