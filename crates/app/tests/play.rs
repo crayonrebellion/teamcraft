@@ -70,7 +70,8 @@ impl Play {
     fn wait_for(&mut self, name: &str, is_ready: impl Fn(&Session) -> bool) {
         let start = Instant::now();
         while !self.model.session.as_ref().is_some_and(&is_ready) {
-            assert!(start.elapsed().as_secs_f64() < 15.0, "The test did not get {name}. {:?}", self.model.problem);
+            // A busy computer or Wine needs much more time.
+            assert!(start.elapsed().as_secs_f64() < 120.0, "The test did not get {name}. {:?}", self.model.problem);
             self.frame();
         }
     }
@@ -415,8 +416,7 @@ fn the_keys_open_and_close_the_panels() {
         assert_eq!(play.session().panel, Panel::None);
     }
     play.tap(KeyCode::KeyJ);
-    play.run(0.2);
-    assert!(play.session().map.markers.len() > 1);
+    play.wait_for("the villages on the map", |s| s.map.markers.len() > 1);
     play.tap(KeyCode::Escape);
     play.tap(KeyCode::Escape);
     assert_eq!(play.session().panel, Panel::Pause);

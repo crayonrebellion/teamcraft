@@ -3,17 +3,16 @@ name: Release
 # This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
 #
 # It makes the files for macOS, Windows, and Linux with the same scripts as a build on a Mac.
-#  * A change of the game on main makes only the files. They stay on the page of the run for 30 days.
-#  * "Run workflow" with the option "Make a release" also puts the files in a new GitHub release.
+# The minutes on GitHub cost money, so it does not start automatically, and it does not run the tests.
+# Run packaging/test.sh on a Mac before each release.
+#  * "Run workflow" with the option "Make a release" puts the files in a new GitHub release.
 #    The release gets the version from Cargo.toml.
 #  * A tag such as v1.2.0 also makes a release.
+#  * "Run workflow" without the option makes only the files. They stay on the page of the run for 30 days.
 # Without the secrets of Apple, the Mac app is only for tests, and macOS shows a warning.
 
 on:
   push:
-    branches: [main]
-    # A change of only the documents does not need a new build. Tags ignore this filter.
-    paths-ignore: ['docs/**', '**.md']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -22,7 +21,7 @@ on:
         type: boolean
         default: false
 
-# A new change on main must not stop a release.
+# A second start must not stop a release.
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false

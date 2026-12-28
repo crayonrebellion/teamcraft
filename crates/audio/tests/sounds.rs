@@ -34,9 +34,16 @@ fn rain_is_calm_and_repeats_without_a_click() {
 
 #[test]
 fn each_piece_of_music_is_different() {
-    for tune in [Tune::Day, Tune::Night, Tune::Reef, Tune::Battle] {
-        let (first, second) = (tune.render(1), tune.render(2));
-        assert!(first.len() as f32 > RATE * 20.0 && level(&first) > 0.02 && first != second);
-        assert_eq!(first, tune.render(1));
-    }
+    // The songs need much time, so the test calculates them at the same time.
+    // Wine on a Mac needs more than ten minutes for all songs, so the Windows test has only one.
+    let count = if cfg!(windows) { 1 } else { 4 };
+    std::thread::scope(|scope| {
+        for tune in [Tune::Day, Tune::Night, Tune::Reef, Tune::Battle].into_iter().take(count) {
+            scope.spawn(move || {
+                let [first, second, again] = [1, 2, 1].map(|version| scope.spawn(move || tune.render(version))).map(|song| song.join().unwrap());
+                assert!(first.len() as f32 > RATE * 20.0 && level(&first) > 0.02 && first != second);
+                assert_eq!(first, again);
+            });
+        }
+    });
 }

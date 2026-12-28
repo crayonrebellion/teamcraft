@@ -232,6 +232,8 @@ fn eight_players_match_on_a_poor_network_and_the_host_is_fast() {
 
 #[test]
 fn another_computer_finds_the_game() {
+    // Wine cannot search for games in the local network. packaging/windows/Dockerfile sets this variable.
+    if cfg!(windows) && std::env::var_os("WINEPREFIX").is_some() { return; }
     let name = format!("Test {}", chance::number() as u16);
     let mut listener = HostListener::start(Some(&name), 0, |_| {}).unwrap();
     let finder = crate::discovery::GameFinder::start().unwrap();
