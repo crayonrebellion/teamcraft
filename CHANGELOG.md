@@ -4,8 +4,11 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-28
+
 ### Added
 
+- The player can select the color of furniture, and the furniture keeps its color in the item.
 - Files for Windows and Linux on ARM processors.
 
 ### Changed
@@ -19,10 +22,6 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 - The game shows the reason on a Mac when it cannot start.
 - The Mac app does not use private functions of macOS.
 - The pillars of the arena are the same on Windows and on the other systems.
-
-## [0.9.5] - 2026-12-27
-
-- Furniture keeps its color in the item, and the player can select a color.
 
 ## [0.9.4] - 2026-12-26
 
@@ -64,4 +63,5 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
 
-[Unreleased]: https://github.com/vucetica/glimmerdeep/commits/main
+[Unreleased]: https://github.com/vucetica/glimmerdeep/compare/v0.9.5...main
+[0.9.5]: https://github.com/vucetica/glimmerdeep/releases/tag/v0.9.5
