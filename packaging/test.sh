@@ -1,6 +1,5 @@
 #!/bin/zsh
 # Runs all tests on this Mac for macOS, Linux, and Windows. Run it before each release.
-# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # Usage: packaging/test.sh [macos] [linux] [windows]
 #

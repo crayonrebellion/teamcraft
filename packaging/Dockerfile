@@ -1,5 +1,4 @@
 # Makes the programs for Windows and Linux on one computer, for Intel and ARM processors. It also tests the game on Linux.
-# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 # Usage: see build.sh and test.sh in this folder. They give the values PROGRAM and NAME from the file game.sh.
 
 FROM rust:1-bookworm AS base
@@ -45,7 +44,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$P
     for kind in Intel ARM; do llvm-objdump -p "/out/$kind/$NAME.exe" | grep "DLL Name" | sort > /out/$kind/dlls.txt; done
 
 # Runs the code checks and the tests, and starts the game in a real window. A step that fails stops the next steps.
-# The script window-test.sh is different in each game, because it clicks through the game.
+# The script window-test.sh clicks through the game.
 FROM base AS run-linux-tests
 ARG PROGRAM
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -56,7 +55,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$P
     bash packaging/linux/window-test.sh target/debug/$PROGRAM /out 2>&1 | tee /out/window.txt ; } ; \
     echo $? > /out/exit-code.txt
 
-# Makes the tests as Windows programs for ARM. The script test.sh runs them with Wine. The three games share the saved results, because they use almost the same libraries.
+# Makes the tests as Windows programs for ARM. The script test.sh runs them with Wine. The saved results make the next build faster.
 FROM base AS build-windows-tests
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=family-games-windows-tests,target=/src/target,sharing=locked \
     mkdir /out && cargo test --locked --workspace --no-run --target aarch64-pc-windows-gnullvm --message-format=json > /tmp/build.json && \

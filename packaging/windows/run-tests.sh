@@ -1,6 +1,5 @@
 #!/bin/bash
 # Runs the Windows programs of the tests with Wine. The Dockerfile in this folder uses this script.
-# This file is the same in Teamcraft, Loose Threads, and Speeders.
 # Usage: run-tests.sh <folder with the programs>
 work=$(mktemp -d)
 # Starts one test program, and keeps its text and its exit code.
