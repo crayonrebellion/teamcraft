@@ -1,7 +1,7 @@
 //! The colors, the letters, and the small square controls.
 
 use egui::{Align2, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Frame, Id, Margin, Painter, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
-use glimmer_render::figures::COLORS;
+use teamcraft_render::figures::COLORS;
 use std::sync::Arc;
 
 pub const AMBER: Color32 = Color32::from_rgb(0xF2, 0xB0, 0x4A);

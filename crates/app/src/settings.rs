@@ -1,8 +1,8 @@
 //! The personal settings on this computer, and the folder of the game.
 
-use glimmer_rules::chance;
-use glimmer_net::PlayerProfile;
-use glimmer_render::paint::Style;
+use teamcraft_rules::chance;
+use teamcraft_net::PlayerProfile;
+use teamcraft_render::paint::Style;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -120,18 +120,8 @@ fn usual_folder() -> PathBuf {
     let base = if cfg!(target_os = "macos") { home.join("Library/Application Support") }
         else if cfg!(windows) { variable("APPDATA").unwrap_or_else(|| home.join("AppData/Roaming")) }
         else { variable("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")) };
-    base.join("Glimmerdeep")
+    base.join("Teamcraft")
 }
-
-/// The first version of the game for macOS has the same worlds, so the player must stay the same person.
-#[cfg(target_os = "macos")]
-fn first_version_value(name: &str) -> Option<String> {
-    let output = std::process::Command::new("/usr/bin/defaults").args(["read", "family.glimmerdeep.game", name]).output().ok()?;
-    let text = String::from_utf8(output.stdout).ok()?.trim().to_string();
-    (output.status.success() && !text.is_empty()).then_some(text)
-}
-#[cfg(not(target_os = "macos"))]
-fn first_version_value(_: &str) -> Option<String> { None }
 
 fn new_id() -> String {
     let (a, b) = (chance::number(), chance::number());
@@ -147,11 +137,6 @@ impl Settings {
     pub fn load() -> Self {
         let saved = std::fs::read(Self::file()).ok().and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok());
         let mut result = saved.unwrap_or_default();
-        if result.player_id.is_empty() && *folder() == usual_folder() {
-            result.player_id = first_version_value("playerID").unwrap_or_default();
-            result.player_name = first_version_value("playerName").unwrap_or_default();
-            result.player_color = first_version_value("playerColor").and_then(|v| v.parse().ok()).unwrap_or(0);
-        }
         if result.player_id.is_empty() { result.player_id = new_id(); }
         result.view_columns = result.view_columns.clamp(4, 8);
         result.look_speed = result.look_speed.clamp(0.3, 2.5);

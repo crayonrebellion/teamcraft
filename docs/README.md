@@ -1,4 +1,4 @@
-# Glimmerdeep instructions
+# Teamcraft instructions
 
 These pages show all the options of the game.
 

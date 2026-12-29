@@ -1,4 +1,4 @@
-//! The pictures of Glimmerdeep: the world, the figures, and the icons. All pictures come from code. The game does not load picture files.
+//! The pictures of Teamcraft: the world, the figures, and the icons. All pictures come from code. The game does not load picture files.
 
 pub mod camera;
 pub mod figures;

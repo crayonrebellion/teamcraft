@@ -1,6 +1,6 @@
 use crate::link::Link;
 use crate::messages::*;
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;

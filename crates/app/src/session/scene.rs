@@ -1,8 +1,8 @@
 //! The figures in the world, the hand of the player, and the name tags.
 
 use super::*;
-use glimmer_render::figures::{self, AnimalScene, DragonGoal, Shape, animals, condition, creatures, explorer, night, reef};
-use glimmer_render::{held, rain};
+use teamcraft_render::figures::{self, AnimalScene, DragonGoal, Shape, animals, condition, creatures, explorer, night, reef};
+use teamcraft_render::{held, rain};
 
 fn night_kind(kind: EntityKind) -> Option<night::EntityKindNumber> {
     use night::EntityKindNumber as N;

@@ -1,6 +1,6 @@
 [package]
-name = "glimmer-audio"
-description = "The sounds and the music of Glimmerdeep"
+name = "teamcraft-audio"
+description = "The sounds and the music of Teamcraft"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-glimmer-rules.workspace = true
+teamcraft-rules.workspace = true
 glam.workspace = true
 cpal = "0.18"

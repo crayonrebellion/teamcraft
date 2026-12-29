@@ -1,6 +1,6 @@
 [package]
-name = "glimmer-rules"
-description = "The rules of Glimmerdeep: blocks, items, recipes, terrain, light, and saved worlds"
+name = "teamcraft-rules"
+description = "The rules of Teamcraft: blocks, items, recipes, terrain, light, and saved worlds"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

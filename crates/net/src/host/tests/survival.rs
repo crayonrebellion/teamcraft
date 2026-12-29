@@ -126,7 +126,7 @@ fn high_fall_makes_the_player_rest() {
 #[test]
 fn items_chests_and_drops_stay_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("home.glimmer");
+    let file = folder.path().join("home.teamcraft");
     let chest;
     {
         let mut game = Game::open(&file);

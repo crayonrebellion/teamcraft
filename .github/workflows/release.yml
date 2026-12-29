@@ -1,6 +1,6 @@
 name: Release
 
-# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # It makes the files for macOS, Windows, and Linux with the same scripts as a build on a Mac.
 # The minutes on GitHub cost money, so it does not start automatically, and it does not run the tests.

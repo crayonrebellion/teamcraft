@@ -1,11 +1,11 @@
 //! Clicks the controls of the settings and of the first screen, as a player does.
 
 use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect};
-use glimmerdeep::model::Model;
-use glimmerdeep::settings::{self, Action};
-use glimmerdeep::ui::menu::Menu;
-use glimmerdeep::ui::options::{self, Options, Topic};
-use glimmer_render::paint::Style;
+use teamcraft::model::Model;
+use teamcraft::settings::{self, Action};
+use teamcraft::ui::menu::Menu;
+use teamcraft::ui::options::{self, Options, Topic};
+use teamcraft_render::paint::Style;
 
 type Controls = Vec<(String, Rect)>;
 
@@ -13,7 +13,7 @@ const WINDOW: Rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(1180.0, 720.0));
 
 /// Selects a temporary folder, so that no test uses the worlds and the settings of the player.
 fn use_test_folder() {
-    let folder = std::env::temp_dir().join(format!("glimmerdeep-panels-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("teamcraft-panels-{}", std::process::id()));
     settings::set_folder(folder.clone());
     assert_eq!(*settings::folder(), folder, "A test must not use the folder of the player.");
 }
@@ -21,7 +21,7 @@ fn use_test_folder() {
 fn new_context() -> Context {
     use_test_folder();
     let ctx = Context::default();
-    glimmerdeep::ui::prepare(&ctx);
+    teamcraft::ui::prepare(&ctx);
     ctx.enable_accesskit();
     ctx
 }

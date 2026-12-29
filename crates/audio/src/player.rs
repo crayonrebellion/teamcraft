@@ -2,7 +2,7 @@ use crate::{RATE, Sound, Tune, rain};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use glam::DVec3;
-use glimmer_rules::chance;
+use teamcraft_rules::chance;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -8,7 +8,7 @@ mod styles;
 mod texture_id;
 
 use glam::Vec4;
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::cell::Cell;
 use std::f32::consts::PI;
 use std::ops::RangeInclusive;

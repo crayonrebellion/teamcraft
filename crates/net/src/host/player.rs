@@ -2,7 +2,7 @@ use super::wild::WildClock;
 use super::Foe;
 use crate::link::Link;
 use crate::messages::*;
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 

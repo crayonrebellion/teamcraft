@@ -97,7 +97,7 @@ fn night_ends_when_all_players_sleep() {
 #[test]
 fn animals_stay_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("farm.glimmer");
+    let file = folder.path().join("farm.teamcraft");
     let count;
     {
         let mut game = Game::open(&file);

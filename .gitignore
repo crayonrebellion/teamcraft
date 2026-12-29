@@ -1,11 +1,14 @@
-# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 
 # Build results
 target/
 /packaging/out/
 /dist/
 
-# Saved worlds of Glimmerdeep, and their backups
+# Saved worlds of Teamcraft, and their backups
+*.teamcraft
+*.teamcraft-shm
+*.teamcraft-wal
 *.glimmer
 *.glimmer-shm
 *.glimmer-wal

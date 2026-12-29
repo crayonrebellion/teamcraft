@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// The type of the game for the search with Bonjour. All computers must use the same type.
-pub const SERVICE_TYPE: &str = "_glimmerdeep._tcp.local.";
+pub const SERVICE_TYPE: &str = "_teamcraft._tcp.local.";
 
 /// Shows a game on the local network and accepts connections from other computers.
 pub struct HostListener { pub port: u16, is_stopped: Arc<AtomicBool>, show: Option<(ServiceDaemon, String)>, pub show_problem: Option<String> }
@@ -53,7 +53,7 @@ impl Drop for HostListener { fn drop(&mut self) { self.stop(); } }
 fn show_game(name: &str, port: u16) -> mdns_sd::Result<(ServiceDaemon, String)> {
     let daemon = ServiceDaemon::new()?;
     // Each game has its own computer name, so it cannot be the same as the name from the system.
-    let computer = format!("glimmerdeep-{:08x}.local.", glimmer_rules::chance::number() as u32);
+    let computer = format!("teamcraft-{:08x}.local.", teamcraft_rules::chance::number() as u32);
     // One part of a name can have a maximum of 63 bytes.
     let mut short = name.replace('.', " ");
     while short.len() > 60 { short.pop(); }

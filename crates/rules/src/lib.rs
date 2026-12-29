@@ -1,4 +1,4 @@
-//! The rules of Glimmerdeep: blocks, items, terrain, light, movement, and saved worlds.
+//! The rules of Teamcraft: blocks, items, terrain, light, movement, and saved worlds.
 //! This crate has no code for a window, for sound, or for a network.
 
 /// Makes an enumeration whose numbers follow each other without a gap.
@@ -67,7 +67,7 @@ pub use position::{world_size, BlockPosition, ColumnPosition};
 pub use recipe::{Ingredient, Recipe, Station};
 pub use satchel::Satchel;
 pub use shapes::{direction, door_state, placement, BlockBox, BlockForm, BoxPart};
-pub use store::{Mode, StoreError, WorldSettings, WorldStore};
+pub use store::{is_world_file, Mode, StoreError, WorldSettings, WorldStore};
 pub use structures::treasure;
 pub use terrain::{Biome, Surface, TerrainGenerator};
 pub use trade::{Job, Trade};

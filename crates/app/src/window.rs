@@ -7,7 +7,7 @@ use crate::screen::{REMOTE_SCENE, Screen};
 use crate::session::{LEFT, MIDDLE, Panel, RIGHT};
 use crate::settings;
 use egui::ViewportId;
-use glimmer_render::Renderer;
+use teamcraft_render::Renderer;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wgpu::{Backend, CurrentSurfaceTexture, Instance, PresentMode, Surface, SurfaceConfiguration, TextureFormat};
@@ -55,7 +55,7 @@ fn icon() -> Option<Icon> {
 }
 
 fn open_view(event_loop: &ActiveEventLoop, game: &mut Game) -> Result<View, String> {
-    let attributes = Window::default_attributes().with_title("Glimmerdeep").with_inner_size(LogicalSize::new(1280.0, 760.0)).with_min_inner_size(LogicalSize::new(900.0, 560.0)).with_window_icon(icon());
+    let attributes = Window::default_attributes().with_title("Teamcraft").with_inner_size(LogicalSize::new(1280.0, 760.0)).with_min_inner_size(LogicalSize::new(900.0, 560.0)).with_window_icon(icon());
     // The game does not use dropped files. On Windows, this function can stop the start of the game.
     #[cfg(windows)]
     let attributes = winit::platform::windows::WindowAttributesExtWindows::with_drag_and_drop(attributes, false);

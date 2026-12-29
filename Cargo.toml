@@ -10,10 +10,10 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
-glimmer-rules = { path = "crates/rules" }
-glimmer-net = { path = "crates/net" }
-glimmer-render = { path = "crates/render" }
-glimmer-audio = { path = "crates/audio" }
+teamcraft-rules = { path = "crates/rules" }
+teamcraft-net = { path = "crates/net" }
+teamcraft-render = { path = "crates/render" }
+teamcraft-audio = { path = "crates/audio" }
 glam = { version = "0.34", features = ["serde", "bytemuck"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -116,7 +116,7 @@ fn eight_players_build_and_all_worlds_match() {
 #[test]
 fn world_continues_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("home.glimmer");
+    let file = folder.path().join("home.teamcraft");
     let (place, end);
     {
         let mut game = Game::with(GameHost::new(creative("Home"), Some(&file), "").unwrap());
@@ -251,7 +251,7 @@ fn another_computer_finds_the_game() {
 #[test]
 fn players_share_waypoints() {
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("test.glimmer");
+    let file = folder.path().join("test.teamcraft");
     let mut game = Game::open(&file);
     game.join("Mia");
     game.join("Leo");

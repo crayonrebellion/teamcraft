@@ -3,7 +3,7 @@
 use crate::timer::Timer;
 use egui::{ClippedPrimitive, TexturesDelta};
 use egui_wgpu::{RendererOptions, ScreenDescriptor};
-use glimmer_render::{Picture, Renderer};
+use teamcraft_render::{Picture, Renderer};
 use image::RgbaImage;
 use wgpu::*;
 

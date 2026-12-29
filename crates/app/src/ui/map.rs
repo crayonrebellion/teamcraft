@@ -12,7 +12,7 @@ pub struct MapView { scale: f64, shift: DVec2, picture: Option<TextureHandle>, d
 
 impl Default for MapView { fn default() -> Self { Self { scale: 2.0, shift: DVec2::ZERO, picture: None, drawn: None, page: None } } }
 
-impl MapView { pub fn open(&mut self, waypoint: glimmer_net::Waypoint) { self.page = Some(waypoints::Page::new(waypoint)); } }
+impl MapView { pub fn open(&mut self, waypoint: teamcraft_net::Waypoint) { self.page = Some(waypoints::Page::new(waypoint)); } }
 
 /// Draws the visible part of the map. Each point of the picture has the color of one block.
 fn draw(map: &WorldMap, corner: DVec2, scale: f64) -> ColorImage {
@@ -89,7 +89,7 @@ fn area(ui: &mut egui::Ui, session: &Session, view: &mut MapView) {
     // The present page can change the look of its waypoint, or show a new one.
     let open = view.page.as_ref().map(|p| &p.waypoint);
     let shown = session.client.waypoints.iter().filter(|w| waypoints::is_here(session, w) && !session.hidden.contains(&w.number) && open.is_none_or(|o| o.number != w.number)).chain(open);
-    let mut nearest: Option<(f32, &glimmer_net::Waypoint)> = None;
+    let mut nearest: Option<(f32, &teamcraft_net::Waypoint)> = None;
     for waypoint in shown {
         let wanted = point(waypoints::place(waypoint));
         let place = Pos2::new(wanted.x.clamp(rect.min.x + 14.0, rect.max.x - 14.0), wanted.y.clamp(rect.min.y + 14.0, rect.max.y - 28.0));
@@ -107,7 +107,7 @@ fn area(ui: &mut egui::Ui, session: &Session, view: &mut MapView) {
     if response.clicked() && let Some(waypoint) = &clicked && waypoint.number != 0 { view.page = Some(waypoints::Page::new(waypoint.clone())); }
     if response.secondary_clicked() && let Some(pointer) = response.interact_pointer_pos() {
         let place = (DVec2::new((pointer.x - rect.min.x) as f64, (pointer.y - rect.min.y) as f64) + corner) / view.scale;
-        let position = BlockPosition::new(cell(place.x), glimmer_net::Waypoint::NO_HEIGHT, cell(place.y));
+        let position = BlockPosition::new(cell(place.x), teamcraft_net::Waypoint::NO_HEIGHT, cell(place.y));
         // A place in the other area is too far to be on this map.
         if underglow::contains_x(place.x) == underglow::contains_x(session.body.position.x) { view.page = Some(waypoints::Page::mark(session, position)); }
     }

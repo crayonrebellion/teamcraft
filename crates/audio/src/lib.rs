@@ -1,4 +1,4 @@
-//! The sounds and the music of Glimmerdeep. The game calculates all of them from models of real things, so it has no sound files.
+//! The sounds and the music of Teamcraft. The game calculates all of them from models of real things, so it has no sound files.
 
 mod player;
 mod sound;

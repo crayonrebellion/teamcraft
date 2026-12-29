@@ -1,6 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use glimmerdeep::{demo, game::Game, settings, window::{App, Work}};
+use teamcraft::{demo, game::Game, settings, window::{App, Work}};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -23,7 +23,7 @@ fn write_problem(text: &str) {
     let is_first = !IS_OPEN.swap(true, Ordering::Relaxed);
     let _ = std::fs::create_dir_all(settings::folder());
     let file = std::fs::OpenOptions::new().create(true).write(true).truncate(is_first).append(!is_first).open(settings::folder().join("last-problem.txt"));
-    if let Ok(mut file) = file { let _ = writeln!(file, "Glimmerdeep {} on {}\n{text}\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS); }
+    if let Ok(mut file) = file { let _ = writeln!(file, "Teamcraft {} on {}\n{text}\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS); }
 }
 
 #[cfg(windows)]
@@ -32,11 +32,11 @@ fn show(text: &str) {
     unsafe extern "system" { fn MessageBoxW(window: *const u8, text: *const u16, title: *const u16, kind: u32) -> i32; }
     let text = format!("The game cannot start.\n\n{text}");
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    unsafe { MessageBoxW(std::ptr::null(), wide(&text).as_ptr(), wide("Glimmerdeep").as_ptr(), 0x10); }
+    unsafe { MessageBoxW(std::ptr::null(), wide(&text).as_ptr(), wide("Teamcraft").as_ptr(), 0x10); }
 }
 
 #[cfg(target_os = "macos")]
-fn show(text: &str) { glimmerdeep::mac::alert(text); }
+fn show(text: &str) { teamcraft::mac::alert(text); }
 
 // The terminal already shows the problem.
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -52,7 +52,7 @@ fn start() -> Result<(), String> {
     }
     let mut builder = EventLoop::<Work>::with_user_event();
     #[cfg(windows)]
-    winit::platform::windows::EventLoopBuilderExtWindows::with_msg_hook(&mut builder, glimmerdeep::pointer::watch);
+    winit::platform::windows::EventLoopBuilderExtWindows::with_msg_hook(&mut builder, teamcraft::pointer::watch);
     let event_loop = builder.build().map_err(|e| e.to_string())?;
     if let Some((name, folder)) = test {
         let proxy = event_loop.create_proxy();

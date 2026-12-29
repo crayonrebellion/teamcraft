@@ -1,12 +1,16 @@
 # Changelog
 
-This file lists the important changes to Glimmerdeep. The newest version is at the top.
+This file lists the important changes to Teamcraft. The newest version is at the top.
 
 ## [Unreleased]
 
 ### Changed
 
-- Glimmerdeep is now open source with the MIT license.
+- The game has the new name Teamcraft.
+- The game keeps the worlds and the settings in the folder `Teamcraft`. It does not move them from the folder of an older version. New worlds have the ending `.teamcraft`, and the game still opens worlds with the ending `.glimmer`.
+- The Mac app has the new ID `us.vucetic.teamcraft`. macOS asks one time again for access to the local network.
+- The game does not find the games of older versions in the local network. All players need the new version.
+- Teamcraft is now open source with the MIT license.
 
 ## [0.9.5] - 2026-12-28
 
@@ -18,7 +22,7 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 ### Changed
 
 - The Mac app needs macOS 14 or later.
-- The Mac app has the new ID `us.vucetic.glimmerdeep`. macOS asks one time again for access to the local network. The worlds stay in the same folder.
+- The Mac app has a new ID. macOS asks one time again for access to the local network. The worlds stay in the same folder.
 - The icon has small sizes for Windows, and no empty border on Windows and Linux.
 
 ### Fixed
@@ -67,5 +71,5 @@ This file lists the important changes to Glimmerdeep. The newest version is at t
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
 
-[Unreleased]: https://github.com/vucetica/glimmerdeep/compare/v0.9.5...main
-[0.9.5]: https://github.com/vucetica/glimmerdeep/releases/tag/v0.9.5
+[Unreleased]: https://github.com/crayonrebellion/teamcraft/compare/v0.9.5...main
+[0.9.5]: https://github.com/crayonrebellion/teamcraft/releases/tag/v0.9.5

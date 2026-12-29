@@ -5,7 +5,7 @@ use super::*;
 use crate::model::{Model, SavedWorld};
 use crate::settings;
 use egui::{Align2, Area, Id, Ui};
-use glimmer_net::FoundGame;
+use teamcraft_net::FoundGame;
 
 struct NewWorld { name: String, seed: String, mode: Mode, is_peaceful: bool, keeps_items: bool }
 
@@ -54,7 +54,7 @@ impl Menu {
             ui.set_width(width);
             ui.vertical_centered(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                strong(ui, "Glimmerdeep", 60.0, AMBER);
+                strong(ui, "Teamcraft", 60.0, AMBER);
                 text(ui, "Dig, build, and bring the light back.", 16.0);
             });
             ui.add_space(12.0);

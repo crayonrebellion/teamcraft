@@ -1,4 +1,4 @@
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::HashMap;
 
 #[test]
@@ -39,7 +39,7 @@ fn reader_checks_all_limits() {
 #[test]
 fn world_is_the_same_after_a_save() {
     let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("world.glimmer");
+    let path = folder.path().join("world.teamcraft");
     let mut column = TerrainGenerator::new(1).make_column(ColumnPosition::new(-2, 6));
     column.set(4, 200, 9, Block::with(BlockKind::Lantern, 3));
     let mut settings = WorldSettings::new("Family", 1, Mode::Creative);
@@ -70,7 +70,7 @@ fn settings_of_an_old_world_get_usual_values() {
 #[test]
 fn only_the_newest_backups_stay() {
     let folder = tempfile::tempdir().unwrap();
-    let store = WorldStore::open(&folder.path().join("world.glimmer")).unwrap();
+    let store = WorldStore::open(&folder.path().join("world.teamcraft")).unwrap();
     let backups = folder.path().join("backups");
     for _ in 0..8 {
         store.make_backup(&backups, 5).unwrap();

@@ -20,13 +20,13 @@ The letters `X.Y` are the version of the game.
 
 | System | File | Steps |
 |---|---|---|
-| macOS | `Glimmerdeep-X.Y-macOS.zip` | Open the zip file. Move **Glimmerdeep X.Y** to the Applications folder, and open it. |
-| Windows | `Glimmerdeep-X.Y-Windows-Intel.zip` | Extract the files. Then open **Glimmerdeep.exe**. |
-| Linux | `Glimmerdeep-X.Y-Linux-Intel.tar.gz` | Extract the files. Then start **glimmerdeep**. |
+| macOS | `Teamcraft-X.Y-macOS.zip` | Open the zip file. Move **Teamcraft X.Y** to the Applications folder, and open it. |
+| Windows | `Teamcraft-X.Y-Windows-Intel.zip` | Extract the files. Then open **Teamcraft.exe**. |
+| Linux | `Teamcraft-X.Y-Linux-Intel.tar.gz` | Extract the files. Then start **teamcraft**. |
 
 The Intel files are for Intel and AMD processors, so they are correct for most computers. For a computer with an ARM processor, take the file with `ARM` in place of `Intel` in its name. On Windows, open **Settings**, **System**, **About** to see the type of the processor. On Linux, the command `uname -m` shows `aarch64` for an ARM processor.
 
-- **macOS** blocks the file with the name `Glimmerdeep-X.Y-macOS-test.zip`, because Apple did not check it. Try to open the app one time. Then open **System Settings**, **Privacy & Security**, and click **Open Anyway**.
+- **macOS** blocks the file with the name `Teamcraft-X.Y-macOS-test.zip`, because Apple did not check it. Try to open the app one time. Then open **System Settings**, **Privacy & Security**, and click **Open Anyway**.
 - Windows can show the message **Windows protected your PC**, because the program has no Windows certificate. Click **More info**, and then click **Run anyway**.
 - Windows can ask about the network when you open a world for your family. Permit private networks.
 
@@ -34,13 +34,14 @@ The Intel files are for Intel and AMD processors, so they are correct for most c
 
 | System | Folder |
 |---|---|
-| macOS | `~/Library/Application Support/Glimmerdeep/Worlds` |
-| Windows | `%APPDATA%\Glimmerdeep\Worlds` |
-| Linux | `~/.local/share/Glimmerdeep/Worlds` |
+| macOS | `~/Library/Application Support/Teamcraft/Worlds` |
+| Windows | `%APPDATA%\Teamcraft\Worlds` |
+| Linux | `~/.local/share/Teamcraft/Worlds` |
 
-- On a Mac, all versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
+- Version 0.9.5 and older versions use a different folder, so they do not show the same worlds.
+- On a Mac, all newer versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
 - After you play a world in a new version, do not open it in an older version. The older version does not know the new blocks and animals.
-- You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.glimmer`.
+- You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.teamcraft`. Older worlds have the ending `.glimmer`, and the game opens them too.
 
 ## Help
 

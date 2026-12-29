@@ -1,5 +1,5 @@
 # Makes the programs for Windows and Linux on one computer, for Intel and ARM processors. It also tests the game on Linux.
-# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 # Usage: see build.sh and test.sh in this folder. They give the values PROGRAM and NAME from the file game.sh.
 
 FROM rust:1-bookworm AS base

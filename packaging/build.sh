@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Makes the programs for Windows and Linux in a container, and writes the files to the folder "dist" of this repository.
 # Each system gets two files: one for Intel and AMD processors, and one for ARM processors.
-# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # The variable OUTPUT selects a different folder.
 # With "windows" or "linux", it makes only that program.

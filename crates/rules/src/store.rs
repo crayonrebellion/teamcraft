@@ -82,6 +82,9 @@ impl WorldSettings {
     }
 }
 
+/// Tells if a file has the ending of a saved world. Older worlds have the ending "glimmer".
+pub fn is_world_file(path: &Path) -> bool { path.extension().is_some_and(|e| e == "teamcraft" || e == "glimmer") }
+
 /// One saved world in one SQLite file. Use a store from one thread at a time.
 pub struct WorldStore { database: Connection }
 
@@ -158,9 +161,9 @@ impl WorldStore {
     pub fn make_backup(&self, folder: &Path, keep: usize) -> Result<()> {
         std::fs::create_dir_all(folder)?;
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
-        self.database.execute("VACUUM INTO ?1", [folder.join(format!("backup-{now}.glimmer")).to_string_lossy()])?;
+        self.database.execute("VACUUM INTO ?1", [folder.join(format!("backup-{now}.teamcraft")).to_string_lossy()])?;
         let mut copies: Vec<_> = std::fs::read_dir(folder)?.filter_map(|e| Some(e.ok()?.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "glimmer") && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("backup-"))).collect();
+            .filter(|p| is_world_file(p) && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("backup-"))).collect();
         copies.sort();
         for old in &copies[..copies.len().saturating_sub(keep)] { std::fs::remove_file(old)?; }
         Ok(())
