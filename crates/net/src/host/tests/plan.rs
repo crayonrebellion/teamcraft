@@ -246,7 +246,7 @@ fn cat_sits_on_the_head_and_shift_puts_it_down() {
 fn armor_stops_damage_and_stays_in_the_save() {
     use ArmorPart as Part;
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("armor.glimmer");
+    let file = folder.path().join("armor.teamcraft");
     let mut game = Game::open(&file);
     game.join("Mia");
     game.host.settings.is_peaceful = true;
@@ -446,13 +446,13 @@ fn breath_of_a_mixed_dragon_has_its_coat() {
 }
 
 /// Opens copies of saved worlds. Never use the original files, because the host writes to them:
-/// `GLIMMER_WORLDS=<folder of copies> cargo test -p glimmer-net copies_of_saved_worlds -- --ignored --nocapture`
+/// `TEAMCRAFT_WORLDS=<folder of copies> cargo test -p teamcraft-net copies_of_saved_worlds -- --ignored --nocapture`
 #[test]
 #[ignore = "This check needs copies of saved worlds."]
 fn copies_of_saved_worlds_open() {
-    let folder = std::env::var("GLIMMER_WORLDS").expect("Set GLIMMER_WORLDS to a folder with copies.");
+    let folder = std::env::var("TEAMCRAFT_WORLDS").expect("Set TEAMCRAFT_WORLDS to a folder with copies.");
     let mut count = 0;
-    for file in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "glimmer")) {
+    for file in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()).filter(|p| is_world_file(p)) {
         let settings = WorldStore::open(&file).unwrap().settings().unwrap().unwrap();
         let animals = |game: &Game| -> Vec<_> {
             let mut all: Vec<_> = game.host.animals.values().filter(|a| a.owner.is_some()).map(|a| (a.kind as u8, a.breed, a.coat.value(), a.name.clone())).collect();

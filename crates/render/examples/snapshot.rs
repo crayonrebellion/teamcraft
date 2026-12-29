@@ -1,10 +1,10 @@
 //! Draws one picture of the world to a PNG file without a window.
-//! Example: cargo run -p glimmer-render --example snapshot -- --seed 42 --new dragons --out picture.png
+//! Example: cargo run -p teamcraft-render --example snapshot -- --seed 42 --new dragons --out picture.png
 
 use glam::{DVec3, Vec4};
-use glimmer_rules::{BlockKind as K, *};
-use glimmer_render::figures::{explorer, *};
-use glimmer_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, paint, rain};
+use teamcraft_rules::{BlockKind as K, *};
+use teamcraft_render::figures::{explorer, *};
+use teamcraft_render::{Camera, Daylight, Picture, Renderer, build_mesh, held, paint, rain};
 use rayon::prelude::*;
 use std::f32::consts::PI;
 use std::time::Instant;

@@ -1,6 +1,6 @@
 //! Makes the small icons from the large picture `crates/app/assets/icon.png`.
 //!
-//! Usage: `cargo run -p glimmerdeep --example icon`
+//! Usage: `cargo run -p teamcraft --example icon`
 //! It writes `icon.ico` for Windows and `window.png` for the window. The script `packaging/macos/build.sh` makes the icon of the Mac app.
 
 use image::imageops::{FilterType, crop_imm, resize};

@@ -1,9 +1,9 @@
-GLIMMERDEEP
+TEAMCRAFT
 
 Dig, build, and bring the light back.
 
 1. Extract the archive.
-2. Open the program "glimmerdeep", or start it in a terminal: ./glimmerdeep
+2. Open the program "teamcraft", or start it in a terminal: ./teamcraft
 3. If a firewall runs on this computer, permit incoming connections from your home network.
 
 There is one file for Intel and AMD processors, and one file for ARM processors.
@@ -15,5 +15,5 @@ If a library is missing on Ubuntu or Debian, use this command:
 (Ubuntu 24.04 and Debian 13 use the name libasound2t64 in place of libasound2.)
 To use the full screen, press Esc, and then select Settings and Screen.
 
-The game saves the worlds and the settings in ~/.local/share/Glimmerdeep.
+The game saves the worlds and the settings in ~/.local/share/Teamcraft.
 If the game does not start, the file last-problem.txt in that folder contains the reason.

@@ -1,4 +1,4 @@
-# Glimmerdeep
+# Teamcraft
 
 A block-building game for up to 8 players on the same local network. It is a desktop app in Rust with wgpu, winit, egui, and cpal. All pictures, figures, sounds, and songs come from code. The only picture files are the icons and the small examples of the looks in the settings.
 
@@ -31,10 +31,10 @@ cargo run --release
 cargo test --workspace
 cargo clippy --workspace --all-targets
 cargo run --release -- --demo-look <folder> --no-window
-cargo run -p glimmer-render --example snapshot -- --seed 42 --out <file.png>
-cargo run --release -p glimmer-rules --example areas -- 42
-cargo run --release -p glimmer-audio --example sounds -- <folder>
-cargo run -p glimmerdeep --example icon
+cargo run -p teamcraft-render --example snapshot -- --seed 42 --out <file.png>
+cargo run --release -p teamcraft-rules --example areas -- 42
+cargo run --release -p teamcraft-audio --example sounds -- <folder>
+cargo run -p teamcraft --example icon
 python3 packaging/licenses.py
 packaging/macos/build.sh [--notarize | --test]
 packaging/build.sh [windows] [linux]
@@ -54,7 +54,7 @@ packaging/test.sh [macos] [linux] [windows]
 
 ## Keep the three games equal
 
-Glimmerdeep, Loose Threads, and Speeders have the same folders, scripts, and documents. Only the things that belong to one game can be different. When you change one of these files, make the same change in the other two games:
+Teamcraft, Loose Threads, and Speeders have the same folders, scripts, and documents. Only the things that belong to one game can be different. When you change one of these files, make the same change in the other two games:
 
 - `.dockerignore`, `.gitattributes`, `.gitignore`, and `.github/workflows/release.yml`
 - `packaging/Dockerfile`, `packaging/build.sh`, `packaging/test.sh`, and `packaging/licenses.py`
@@ -68,7 +68,7 @@ Update the libraries of the three games at the same time, for example before a r
 
 ## GitHub
 
-- The repository belongs to the GitHub account `vucetica`. The active `gh` account can be a different one, so put the token before each command: `GH_TOKEN=$(gh auth token --user vucetica) gh pr list`.
+- The repository belongs to the GitHub organization `crayonrebellion`. The account `vucetica` controls it. The active `gh` account can be a different one, so put the token before each command: `GH_TOKEN=$(gh auth token --user vucetica) gh pr list`.
 - Run `./scripts/setup-git.sh` one time after a clone. It selects the author of the commits and the account for `git push`.
 - All changes go to `main` through a pull request.
 - Do not write a secret, a `.p8` file, or a `.p12` file to the repository.
@@ -86,11 +86,11 @@ Make a release only when the user asks for it. GitHub Actions costs money, so al
 7. Start the release on GitHub. The workflow makes the tag, the five files, and the release:
 
    ```bash
-   GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml --repo vucetica/glimmerdeep -f release=true
+   GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml --repo crayonrebellion/teamcraft -f release=true
    ```
 
 8. Wait for the run in the background with `gh run watch <id> --interval 60 --exit-status`.
-9. Run `gh release view vX.Y.Z --repo vucetica/glimmerdeep` with the number of the new version. The release must have five files: one for macOS, two for Windows, and two for Linux.
+9. Run `gh release view vX.Y.Z --repo crayonrebellion/teamcraft` with the number of the new version. The release must have five files: one for macOS, two for Windows, and two for Linux.
 10. Give the user the link to the release. If the name of the Mac file contains `test`, tell the user that the secrets of Apple are missing.
 
 Do not move or use a tag again. If a release has a defect, make a new release with a higher patch number.
@@ -98,6 +98,7 @@ Do not move or use a tag again. If a release has a defect, make a new release wi
 ## Conventions
 
 - The worlds of the players must stay readable. Give each new field in a saved world a default value.
+- Keep the code that opens worlds with the older ending `.glimmer`. The word "glimmer" is also the name of the points for magic.
 - Saved worlds contain the numbers of blocks, items, animals, and jobs. Add new cases only at the end of a list, and do not change the order.
 - When you change the messages or the blocks, increase `VERSION` in `crates/net/src/messages.rs`. Players with different numbers cannot play together.
 - The same seed must make the same world on all computers. `crates/rules/tests/columns.txt` has the expected terrain of some places. When a change gives different terrain, increase `VERSION` in `terrain.rs`.

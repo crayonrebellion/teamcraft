@@ -1,7 +1,7 @@
 use glam::{DVec3, Vec4};
-use glimmer_rules::*;
-use glimmer_render::figures::*;
-use glimmer_render::{ColumnMesh, build_mesh, icon};
+use teamcraft_rules::*;
+use teamcraft_render::figures::*;
+use teamcraft_render::{ColumnMesh, build_mesh, icon};
 use std::collections::HashSet;
 
 fn shapes(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat) -> Vec<Shape> { animal(kind, look, coat, Condition::default(), &AnimalScene::default()) }
@@ -163,5 +163,5 @@ fn all_blocks_and_items_have_an_icon() {
 #[test]
 fn block_pictures_fit_in_one_texture() {
     // Each graphics device must support 256 layers.
-    assert!(glimmer_render::paint::TextureID::ALL.len() <= 256);
+    assert!(teamcraft_render::paint::TextureID::ALL.len() <= 256);
 }

@@ -17,7 +17,7 @@ start() {
     "$program" --quiet "$@" 2> >(grep -v "ALSA lib\|XDG_RUNTIME_DIR" >&2) & game=$!
     for _ in $(seq 60); do
         sleep 0.5
-        window=$(xdotool search --onlyvisible --name "Glimmerdeep" | tail -1)
+        window=$(xdotool search --onlyvisible --name "Teamcraft" | tail -1)
         [[ -n "$window" ]] && return
     done
     fail "there is no window"

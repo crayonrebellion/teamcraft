@@ -1,5 +1,5 @@
-//! Reads each value of a saved world. Use a copy of the world: `cargo run --example checkworld copy.glimmer`
-use glimmer_rules::*;
+//! Reads each value of a saved world. Use a copy of the world: `cargo run --example checkworld copy.teamcraft`
+use teamcraft_rules::*;
 use rusqlite::Connection;
 
 fn main() {

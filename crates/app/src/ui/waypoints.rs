@@ -3,7 +3,7 @@
 use super::*;
 use egui::{Align2, Painter, Sense, Stroke, Ui, pos2, vec2};
 use glam::DVec2;
-use glimmer_net::{Offers, Waypoint};
+use teamcraft_net::{Offers, Waypoint};
 
 pub const WIDTH: f32 = 256.0;
 
@@ -156,7 +156,7 @@ fn edit(ui: &mut Ui, session: &mut Session, page: &mut Page) -> bool {
         });
     });
     strong(ui, "Share it with", 14.0, AMBER);
-    let others: Vec<(u8, &glimmer_net::Member)> = session.client.members.iter().enumerate().map(|(i, m)| (i as u8, m)).filter(|(i, _)| *i != session.client.member).collect();
+    let others: Vec<(u8, &teamcraft_net::Member)> = session.client.members.iter().enumerate().map(|(i, m)| (i as u8, m)).filter(|(i, _)| *i != session.client.member).collect();
     if others.is_empty() { note(ui, "Nobody else joined this world. You can share the waypoint later."); }
     egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(140.0).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;

@@ -8,11 +8,11 @@ use crate::guide::Guide;
 use crate::map::WorldMap;
 use crate::settings::{self, Action, Key};
 use glam::{DVec3, Vec2, Vec4};
-use glimmer_audio::{Sound, Tune};
-use glimmer_rules::*;
-use glimmer_net::*;
-use glimmer_render::figures::explorer::SITTING_DROP;
-use glimmer_render::{Camera, ColumnMesh, ColumnView, Daylight, DragonMotion, build_mesh};
+use teamcraft_audio::{Sound, Tune};
+use teamcraft_rules::*;
+use teamcraft_net::*;
+use teamcraft_render::figures::explorer::SITTING_DROP;
+use teamcraft_render::{Camera, ColumnMesh, ColumnView, Daylight, DragonMotion, build_mesh};
 use std::collections::{HashMap, HashSet};
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
@@ -142,7 +142,7 @@ pub struct Session {
     has_loaded_plans: bool,
 }
 
-pub use glimmer_rules::Job as Job_;
+pub use teamcraft_rules::Job as Job_;
 
 /// The block that contains a position.
 pub fn cell(p: DVec3) -> BlockPosition { BlockPosition::at(p) }

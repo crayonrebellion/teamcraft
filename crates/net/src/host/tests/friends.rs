@@ -145,7 +145,7 @@ fn tamed_horse_carries_its_rider() {
 #[test]
 fn tame_animals_stay_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("friends.glimmer");
+    let file = folder.path().join("friends.teamcraft");
     let mut game = Game::open(&file);
     game.join("Mia");
     game.host.settings.is_peaceful = true;

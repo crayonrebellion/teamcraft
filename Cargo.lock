@@ -983,86 +983,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glimmer-audio"
-version = "0.9.5"
-dependencies = [
- "cpal",
- "glam",
- "glimmer-rules",
-]
-
-[[package]]
-name = "glimmer-net"
-version = "0.9.5"
-dependencies = [
- "glimmer-rules",
- "mdns-sd",
- "serde",
- "socket2",
- "tempfile",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "glimmer-render"
-version = "0.9.5"
-dependencies = [
- "bytemuck",
- "glam",
- "glimmer-rules",
- "hashbrown 0.17.2",
- "image",
- "pollster",
- "rayon",
- "wgpu",
-]
-
-[[package]]
-name = "glimmer-rules"
-version = "0.9.5"
-dependencies = [
- "glam",
- "lzfse_rust",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "glimmerdeep"
-version = "0.9.5"
-dependencies = [
- "block2 0.6.2",
- "chrono",
- "egui",
- "egui-wgpu",
- "egui-winit",
- "gilrs",
- "glam",
- "glimmer-audio",
- "glimmer-net",
- "glimmer-render",
- "glimmer-rules",
- "if-addrs",
- "image",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pollster",
- "rayon",
- "serde",
- "serde_json",
- "tempfile",
- "trash",
- "wgpu",
- "windows-sys 0.101.0",
- "winit",
- "winresource",
-]
-
-[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2968,6 +2888,86 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "teamcraft"
+version = "0.9.5"
+dependencies = [
+ "block2 0.6.2",
+ "chrono",
+ "egui",
+ "egui-wgpu",
+ "egui-winit",
+ "gilrs",
+ "glam",
+ "if-addrs",
+ "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pollster",
+ "rayon",
+ "serde",
+ "serde_json",
+ "teamcraft-audio",
+ "teamcraft-net",
+ "teamcraft-render",
+ "teamcraft-rules",
+ "tempfile",
+ "trash",
+ "wgpu",
+ "windows-sys 0.101.0",
+ "winit",
+ "winresource",
+]
+
+[[package]]
+name = "teamcraft-audio"
+version = "0.9.5"
+dependencies = [
+ "cpal",
+ "glam",
+ "teamcraft-rules",
+]
+
+[[package]]
+name = "teamcraft-net"
+version = "0.9.5"
+dependencies = [
+ "mdns-sd",
+ "serde",
+ "socket2",
+ "teamcraft-rules",
+ "tempfile",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "teamcraft-render"
+version = "0.9.5"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "hashbrown 0.17.2",
+ "image",
+ "pollster",
+ "rayon",
+ "teamcraft-rules",
+ "wgpu",
+]
+
+[[package]]
+name = "teamcraft-rules"
+version = "0.9.5"
+dependencies = [
+ "glam",
+ "lzfse_rust",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-segmentation",
 ]
 
 [[package]]

@@ -2,12 +2,12 @@
 
 use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};
 use glam::{DVec3, IVec3};
-use glimmer_rules::*;
-use glimmer_net::*;
-use glimmerdeep::model::Model;
-use glimmerdeep::session::{LEFT, MIDDLE, Panel, RIGHT, Session};
-use glimmerdeep::settings::{self, Action};
-use glimmerdeep::ui::{self, Panels, Pictures};
+use teamcraft_rules::*;
+use teamcraft_net::*;
+use teamcraft::model::Model;
+use teamcraft::session::{LEFT, MIDDLE, Panel, RIGHT, Session};
+use teamcraft::settings::{self, Action};
+use teamcraft::ui::{self, Panels, Pictures};
 use std::time::{Duration, Instant};
 use winit::keyboard::KeyCode;
 
@@ -19,7 +19,7 @@ impl Play {
     /// Opens a world, and puts the player on a flat place high in the air.
     fn new(mode: Mode) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        settings::set_folder(std::env::temp_dir().join(format!("glimmerdeep-test-{}", std::process::id())));
+        settings::set_folder(std::env::temp_dir().join(format!("teamcraft-test-{}", std::process::id())));
         let ctx = Context::default();
         ui::prepare(&ctx);
         ctx.enable_accesskit();
@@ -27,7 +27,7 @@ impl Play {
         ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
         let mut model = Model::default();
         let world = WorldSettings { is_peaceful: true, ..WorldSettings::new("Test", 2026, mode) };
-        model.open(world, folder.path().join("test.glimmer"), None, None);
+        model.open(world, folder.path().join("test.teamcraft"), None, None);
         let mut play = Self { model, ctx, panels: Panels::default(), pictures: Pictures::default(), start: Instant::now(), events: vec![], nodes: vec![], leaves: false, _folder: folder };
         play.wait_for("the world", |s| s.ready_part >= 1.0);
         let feet = BlockPosition::at(play.session().body.position);

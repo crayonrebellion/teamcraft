@@ -1,6 +1,6 @@
-# Glimmerdeep
+# Teamcraft
 
-Glimmerdeep is an original block-building game for Windows, macOS, and Linux. Players on the same local network dig, build, and explore together.
+Teamcraft is an original block-building game for Windows, macOS, and Linux. Players on the same local network dig, build, and explore together.
 
 The name is a working title. The game has its own world, creatures, art, sounds, and rules.
 
@@ -69,4 +69,4 @@ Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last S
 
 ## License
 
-Glimmerdeep has the [MIT license](LICENSE). The file `packaging/licenses.html` has the licenses of the libraries.
+Teamcraft has the [MIT license](LICENSE). The file `packaging/licenses.html` has the licenses of the libraries.

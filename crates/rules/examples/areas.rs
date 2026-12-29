@@ -1,7 +1,7 @@
 //! Prints a place in each area, near the start of the world, and the share of each area.
-//! Example: cargo run --release -p glimmer-rules --example areas -- 42
+//! Example: cargo run --release -p teamcraft-rules --example areas -- 42
 
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::HashMap;
 
 fn main() {

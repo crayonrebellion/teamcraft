@@ -1,4 +1,4 @@
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::{HashMap, HashSet};
 
 fn t(thing: Thing, count: u16) -> ItemStack { ItemStack::of(thing, count) }

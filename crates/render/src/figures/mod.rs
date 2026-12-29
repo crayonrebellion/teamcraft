@@ -17,7 +17,7 @@ use dragon::{dragon, dragon_neck, size};
 pub use explorer::COLORS;
 use friends::{bird, cow, horse, legs, pig, sheep, wolf};
 use glam::{DVec3, Mat3, Quat, Vec2, Vec3, Vec4};
-use glimmer_rules::*;
+use teamcraft_rules::*;
 pub use motion::{DragonGoal, DragonMotion};
 pub(crate) use paint::packed;
 pub use paint::{Paint, Skin, blend, rgb};

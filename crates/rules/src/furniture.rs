@@ -46,7 +46,7 @@ pub fn look_word(kind: BlockKind) -> Option<&'static str> {
 pub(crate) fn full_name(kind: BlockKind, look: u8) -> String {
     let (name, look) = (&kind.definition().name, look as usize % LOOK_COUNT as usize);
     if !has_looks(kind) { return name.clone(); }
-    // The order is the same as the order of the colors and the pictures in the package `glimmer-render`.
+    // The order is the same as the order of the colors and the pictures in the package `teamcraft-render`.
     let cloth = ["Teal", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Cream"][look];
     let detail = match kind.usual_kind() {
         K::Painting => ["Sea", "Mountains", "Tree", "Home", "Dragon", "Flower", "Cat", "Island"][look],

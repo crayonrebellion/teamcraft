@@ -15,9 +15,9 @@ use crate::settings;
 use crate::ui::options::Topic;
 use crate::window::Work;
 use glam::DVec3;
-use glimmer_rules::*;
-use glimmer_net::{ClientState, GameHost};
-use glimmer_render::paint::Style;
+use teamcraft_rules::*;
+use teamcraft_net::{ClientState, GameHost};
+use teamcraft_render::paint::Style;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -111,7 +111,7 @@ pub fn run_without_window(mut game: Game, work: &Receiver<Work>) -> Result<(), S
 fn open(remote: &mut Remote, is_shared: bool) -> bool {
     let mode = if value("--mode").as_deref() == Some("survival") { Mode::Survival } else { Mode::Creative };
     let port = value("--port").and_then(|p| p.parse().ok()).unwrap_or(0);
-    let file = remote.folder.join(format!("demo-{}.glimmer", settings::new_file_name()));
+    let file = remote.folder.join(format!("demo-{}.teamcraft", settings::new_file_name()));
     remote.run(move |game, _| game.model.open(WorldSettings::new("Demo", 2026, mode), file, is_shared.then_some(port), Some("1234")));
     ready(remote)
 }
@@ -330,7 +330,7 @@ fn look(mut remote: Remote) {
     remote.picture("menu");
     remote.run(|game, _| for (i, (name, mode)) in [("Treehouse Island", Mode::Survival), ("Castle of Leo", Mode::Creative), ("The long river", Mode::Survival)].into_iter().enumerate() {
         let date = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000 - 90_000 * i as u64);
-        game.model.worlds.push(crate::model::SavedWorld { path: format!("{i}.glimmer").into(), name: name.into(), mode, date });
+        game.model.worlds.push(crate::model::SavedWorld { path: format!("{i}.teamcraft").into(), name: name.into(), mode, date });
     });
     remote.picture("menu-worlds");
     remote.run(|game, _| game.menu.show_new_world());
@@ -369,7 +369,7 @@ fn look(mut remote: Remote) {
     // Two waypoints: one with a direction, and one that is private.
     remote.session(move |s| for (i, name) in ["Dragon Cave", "Home"].into_iter().enumerate() {
         let position = feet + glam::IVec3::new(90 - 130 * i as i32, 0, -60 + 90 * i as i32);
-        s.client.set_waypoint(glimmer_net::Waypoint { number: 0, owner: 0, name: name.into(), color: 6 - 5 * i as u8, symbol: 3 - 2 * i as u8, position, shared: glimmer_net::Offers(vec![]) });
+        s.client.set_waypoint(teamcraft_net::Waypoint { number: 0, owner: 0, name: name.into(), color: 6 - 5 * i as u8, symbol: 3 - 2 * i as u8, position, shared: teamcraft_net::Offers(vec![]) });
     });
     remote.wait(0.4);
     remote.session(|s| s.follow(Some(1)));
@@ -379,8 +379,8 @@ fn look(mut remote: Remote) {
     remote.picture("map-list");
     remote.run(|game, _| {
         let session = game.session().expect("There is no game.");
-        for (name, color) in [("Leo", 1), ("Ana", 3), ("Grandpa", 5)] { session.client.members.push(glimmer_net::Member { name: name.into(), color }); }
-        let waypoint = glimmer_net::Waypoint { shared: glimmer_net::Offers(vec![1]), ..session.client.waypoints[0].clone() };
+        for (name, color) in [("Leo", 1), ("Ana", 3), ("Grandpa", 5)] { session.client.members.push(teamcraft_net::Member { name: name.into(), color }); }
+        let waypoint = teamcraft_net::Waypoint { shared: teamcraft_net::Offers(vec![1]), ..session.client.waypoints[0].clone() };
         game.panels.show_waypoint(waypoint);
     });
     remote.picture("map-page");

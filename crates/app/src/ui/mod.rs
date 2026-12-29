@@ -14,9 +14,9 @@ mod waypoints;
 use crate::session::{Panel, Session};
 use crate::settings::Action;
 use egui::{Color32, Context, Pos2, Rect, TextureId, Vec2};
-use glimmer_rules::*;
-use glimmer_net::ItemPlace;
-use glimmer_render::icon::{ICON_SIZE, icon};
+use teamcraft_rules::*;
+use teamcraft_net::ItemPlace;
+use teamcraft_render::icon::{ICON_SIZE, icon};
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, channel};
 pub use style::*;
@@ -113,7 +113,7 @@ impl Panels {
     pub fn show_item(&mut self, item: Item) { (self.pages, self.look) = (vec![item.base()], item.look()); }
 
     /// Opens the page of a waypoint next to the map.
-    pub fn show_waypoint(&mut self, waypoint: glimmer_net::Waypoint) { self.map.open(waypoint); }
+    pub fn show_waypoint(&mut self, waypoint: teamcraft_net::Waypoint) { self.map.open(waypoint); }
 
     /// Shows the name of an item when the mouse pointer is on it.
     fn name(&mut self, response: &egui::Response, stack: Option<&ItemStack>) {
@@ -138,7 +138,7 @@ pub fn game(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
     let mut leaves = false;
     let is_open = matches!(session.panel, Panel::None | Panel::Chat);
     if is_open { hud::show(ctx, session, panels, pictures); }
-    if session.client.state == glimmer_net::ClientState::Connecting || session.ready_part < 0.6 { hud::loading(ctx, session.ready_part); }
+    if session.client.state == teamcraft_net::ClientState::Connecting || session.ready_part < 0.6 { hud::loading(ctx, session.ready_part); }
     match session.panel {
         Panel::Pause => leaves = panels::pause(ctx, session, panels),
         Panel::Blocks => blocks::show(ctx, session, panels, pictures),

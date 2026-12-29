@@ -2,7 +2,7 @@ use crate::{RATE, Sound, Tune, rain};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
 use glam::DVec3;
-use glimmer_rules::chance;
+use teamcraft_rules::chance;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -194,7 +194,7 @@ impl AudioPlayer {
         self.send(Order::Play(samples, volume * (1.0 - pan.max(0.0)), volume * (1.0 + pan.min(0.0)), pitch));
     }
 
-    /// Starts a new piece when the place changes, or after a silent time. The rain has a strength from 0 to 1.
+    /// Starts a new piece when the place changes, or a short time after the last piece. The rain has a strength from 0 to 1.
     pub fn update(&mut self, wanted: Option<Tune>, rain: f32, now: f64) {
         self.check(now);
         self.send(Order::RainVolume(rain * self.sound_volume * 0.5));
@@ -207,7 +207,7 @@ impl AudioPlayer {
         if let Some((number, samples)) = self.piece.as_ref().and_then(|p| p.try_recv().ok()) {
             self.piece = None;
             if number == self.tune_number {
-                self.next_tune = now + samples.len() as f64 / RATE as f64 + if wanted == Tune::Battle { 0.0 } else { chance::between(25.0, 70.0) };
+                self.next_tune = now + samples.len() as f64 / RATE as f64 + if wanted == Tune::Battle { 0.0 } else { chance::between(1.0, 3.0) };
                 self.send(Order::Music(Some(samples)));
             }
         }

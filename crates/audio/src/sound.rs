@@ -1,7 +1,7 @@
 use crate::synth::{Air, Filter, Mouth, RATE, Synth, Voice};
 use std::f32::consts::TAU;
 
-glimmer_rules::numbered! {
+teamcraft_rules::numbered! {
     Sound: u8 {
         StepSoft = 0, StepStone, StepWood, StepSand,
         DigSoft, DigStone, DigWood, BreakSoft, BreakStone, BreakWood, BreakGlass, Place,

@@ -3,7 +3,7 @@
 use super::*;
 use crate::settings::{self, Settings};
 use egui::{Align, Align2, Grid, Layout, Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, pos2, vec2};
-use glimmer_render::paint::Style;
+use teamcraft_render::paint::Style;
 
 const LIST_WIDTH: f32 = 176.0;
 const PAGE_WIDTH: f32 = 584.0;

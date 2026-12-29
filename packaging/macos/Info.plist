@@ -18,6 +18,6 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© 2026 Aleksandar Vucetic</string>
     <key>NSLocalNetworkUsageDescription</key><string>The game finds and joins the games of your family on your home network.</string>
-    <key>NSBonjourServices</key><array><string>_glimmerdeep._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_teamcraft._tcp</string></array>
 </dict>
 </plist>

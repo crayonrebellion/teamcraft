@@ -1,4 +1,4 @@
-use glimmer_audio::{RATE, Sound, Tune, rain};
+use teamcraft_audio::{RATE, Sound, Tune, rain};
 
 fn level(samples: &[f32]) -> f32 { (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt() }
 

@@ -4,7 +4,7 @@ use crate::camera::Camera;
 use crate::figures::{COLORS, GRAIN, Paint, Shape, ShapeBuilder, Skin, rgb, turn, v};
 use crate::icon;
 use glam::{DVec3, Mat3, Quat, Vec2, Vec3, Vec4};
-use glimmer_rules::*;
+use teamcraft_rules::*;
 use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::sync::{LazyLock, Mutex};

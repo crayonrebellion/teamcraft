@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes packaging/licenses.html with the licenses of the fonts and the libraries in the programs.
 
-This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 
 Usage: python3 packaging/licenses.py [--check]
 With --check, the script does not write. It fails if the file does not agree with Cargo.lock.

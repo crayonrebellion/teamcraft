@@ -3,8 +3,8 @@
 use crate::session::Session;
 use crate::settings;
 use glam::DVec2;
-use glimmer_rules::*;
-use glimmer_render::ColumnView;
+use teamcraft_rules::*;
+use teamcraft_render::ColumnView;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};

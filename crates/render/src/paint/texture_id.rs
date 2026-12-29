@@ -1,6 +1,6 @@
 //! The list of all painted pictures, and the pictures for the sides of each block.
 
-use glimmer_rules::{*, numbered};
+use teamcraft_rules::{*, numbered};
 use {BlockKind as K, TextureID as T};
 
 numbered! {

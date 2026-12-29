@@ -6,7 +6,7 @@ use crate::mesher::{ColumnMesh, Quad};
 use crate::paint::{FINE, SIZE, Style, TextureID, paint, paint_styled};
 use bytemuck::{Pod, Zeroable, cast_slice};
 use glam::{DVec3, Mat4, Vec3, Vec4};
-use glimmer_rules::{BlockPosition, ColumnPosition, underglow};
+use teamcraft_rules::{BlockPosition, ColumnPosition, underglow};
 use hashbrown::HashMap;
 use rayon::prelude::*;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -128,7 +128,7 @@ impl Renderer {
     /// Starts one graphics device.
     pub async fn open(adapter: &Adapter) -> Result<(Device, Queue), String> {
         let wanted = Features::DEPTH_CLIP_CONTROL | Features::TIMESTAMP_QUERY;
-        let descriptor = DeviceDescriptor { label: Some("Glimmerdeep"), required_features: adapter.features() & wanted, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
+        let descriptor = DeviceDescriptor { label: Some("Teamcraft"), required_features: adapter.features() & wanted, required_limits: Limits::default().using_resolution(adapter.limits()), ..Default::default() };
         adapter.request_device(&descriptor).await.map_err(|problem| problem.to_string())
     }
 

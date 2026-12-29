@@ -180,7 +180,7 @@ pub fn trade(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures
         note(ui, if session.client.is_creative { "You can trade in a survival world.".into() } else { format!("You give the items on the left, and you get the item on the right. The offers change every {} days.", Trade::PERIOD) });
     });
     if let Some(offer) = chosen {
-        session.play(glimmer_audio::Sound::Make, 0.6);
+        session.play(teamcraft_audio::Sound::Make, 0.6);
         session.client.trade(villager, offer);
     }
     if closes { session.close_panel(); }

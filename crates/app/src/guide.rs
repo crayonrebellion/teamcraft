@@ -2,9 +2,9 @@
 
 use crate::session::{Panel, Session};
 use crate::settings::{self, Action};
-use glimmer_audio::Sound;
-use glimmer_rules::*;
-use glimmer_net::{ClientState, EntityKind};
+use teamcraft_audio::Sound;
+use teamcraft_rules::*;
+use teamcraft_net::{ClientState, EntityKind};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Goal { Walk, Map, Fly, Blocks, Friend, Dragon, Underglow, Wood, Workbench, Pick, BetterPick, Light, Trade, Bedroll, WellHeart, FindUnderglow, Lights }

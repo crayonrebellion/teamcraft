@@ -61,4 +61,4 @@ A look changes the pictures of the blocks, the skins of the creatures, and the l
 
 ## Saved worlds
 
-The worlds are in `~/Library/Application Support/Glimmerdeep/Worlds`. The game keeps five backups of each world in the same folder.
+The worlds are in `~/Library/Application Support/Teamcraft/Worlds`. The game keeps five backups of each world in the same folder.

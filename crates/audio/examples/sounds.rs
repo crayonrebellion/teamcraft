@@ -1,7 +1,7 @@
 //! Writes all sounds to WAV files, and prints the length, the level, and the mean pitch of each sound.
-//! Example: cargo run --release -p glimmer-audio --example sounds -- folder
+//! Example: cargo run --release -p teamcraft-audio --example sounds -- folder
 
-use glimmer_audio::{RATE, Sound, Tune, rain};
+use teamcraft_audio::{RATE, Sound, Tune, rain};
 use std::io::Write;
 use std::path::Path;
 

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Makes sure that the Mac app is complete. The script build.sh runs it.
-# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
+# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # Usage: packaging/macos/check-app.sh <path of the app>
 set -euo pipefail

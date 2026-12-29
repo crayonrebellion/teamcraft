@@ -24,15 +24,15 @@ Run these commands on a Mac with Apple silicon. They write the files to the fold
 
 | Command | Result |
 | --- | --- |
-| `packaging/macos/build.sh` | The signed app for this Mac: `Glimmerdeep X.Y.app` |
-| `packaging/macos/build.sh --notarize` | Apple also checks the app. The file `Glimmerdeep-X.Y-macOS.zip` is for other Macs. |
+| `packaging/macos/build.sh` | The signed app for this Mac: `Teamcraft X.Y.app` |
+| `packaging/macos/build.sh --notarize` | Apple also checks the app. The file `Teamcraft-X.Y-macOS.zip` is for other Macs. |
 | `packaging/build.sh` | Four files: Windows and Linux, each for Intel and ARM processors. It needs Docker. |
 | `packaging/build.sh windows` | Only the two files for Windows. The word `linux` makes only the two files for Linux. |
 | `packaging/test.sh` | All tests for macOS, Linux, and Windows on this Mac. The results are in `packaging/out/tests`. It needs Docker. Add `macos`, `linux`, or `windows` to test only one system. |
-| `cargo run -p glimmerdeep --example icon` | Makes the small icons again from the large picture `crates/app/assets/icon.png` |
+| `cargo run -p teamcraft --example icon` | Makes the small icons again from the large picture `crates/app/assets/icon.png` |
 | `python3 packaging/licenses.py` | Makes the page with the licenses again. Run it after each change of `Cargo.lock`. It stops if a library has an unknown license. |
 
-The option `--notarize` uses the saved sign-in for `notarytool` with the name `glimmerdeep`. The Mac must stay unlocked during the check.
+The option `--notarize` uses the saved sign-in for `notarytool` with the name `teamcraft`. The Mac must stay unlocked during the check.
 
 The tests for Linux and Windows run in a container, and Wine runs the Windows programs there. These tests use only ARM programs, because the processor of the Mac is ARM too. The Intel files have the same code, but no test runs them. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. Start a new version one time on a Windows computer with an Intel or AMD processor before you share it, and join a game from there.
 
@@ -40,9 +40,9 @@ The tests for Linux and Windows run in a container, and Wine runs the Windows pr
 
 A release is a page on GitHub with the files for the three systems:
 
-- `Glimmerdeep-X.Y-macOS.zip`
-- `Glimmerdeep-X.Y-Windows-Intel.zip` and `Glimmerdeep-X.Y-Windows-ARM.zip`
-- `Glimmerdeep-X.Y-Linux-Intel.tar.gz` and `Glimmerdeep-X.Y-Linux-ARM.tar.gz`
+- `Teamcraft-X.Y-macOS.zip`
+- `Teamcraft-X.Y-Windows-Intel.zip` and `Teamcraft-X.Y-Windows-ARM.zip`
+- `Teamcraft-X.Y-Linux-Intel.tar.gz` and `Teamcraft-X.Y-Linux-ARM.tar.gz`
 
 The Intel files are also for AMD processors.
 
@@ -53,21 +53,21 @@ Do these steps for each release:
 1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. Also update `CHANGELOG.md`.
 2. Run `packaging/test.sh`. All tests must pass on the three systems.
 3. Put the change on `main`.
-4. Open the page [Actions](https://github.com/vucetica/glimmerdeep/actions/workflows/release.yml) on GitHub.
+4. Open the page [Actions](https://github.com/crayonrebellion/teamcraft/actions/workflows/release.yml) on GitHub.
 5. Click **Run workflow**, and select **Make a release**. Then click the green button **Run workflow**.
-6. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/vucetica/glimmerdeep/releases).
+6. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/crayonrebellion/teamcraft/releases).
 
 This command does the same as steps 4 and 5:
 
 ```bash
-gh workflow run release.yml --repo vucetica/glimmerdeep -f release=true
+gh workflow run release.yml --repo crayonrebellion/teamcraft -f release=true
 ```
 
 A tag such as `v1.2.0` on `main` also starts a release. The workflow stops if the version already has a release, or if the tag and the version in `Cargo.toml` are different.
 
 ## The certificate for the Mac app
 
-GitHub needs your certificate and your key from Apple to sign the Mac app. Without them, a release has the file `Glimmerdeep-X.Y-macOS-test.zip`. macOS blocks this app at the first start. To open it, click **Open Anyway** in **System Settings**, **Privacy & Security**.
+GitHub needs your certificate and your key from Apple to sign the Mac app. Without them, a release has the file `Teamcraft-X.Y-macOS-test.zip`. macOS blocks this app at the first start. To open it, click **Open Anyway** in **System Settings**, **Privacy & Security**.
 
 Do these steps one time:
 
@@ -99,10 +99,10 @@ Loose Threads and Speeders have the same build scripts and the same workflow. Ke
 
 ## Listen to the sounds
 
-This command writes all sounds to the folder `~/Downloads/Glimmerdeep-Sounds`:
+This command writes all sounds to the folder `~/Downloads/Teamcraft-Sounds`:
 
 ```bash
-cargo run --release -p glimmer-audio --example sounds -- ~/Downloads/Glimmerdeep-Sounds
+cargo run --release -p teamcraft-audio --example sounds -- ~/Downloads/Teamcraft-Sounds
 ```
 
 ## Self-tests

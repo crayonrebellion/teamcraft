@@ -4,16 +4,16 @@
 
 - Apple silicon
 - macOS 14 or later
-- The same version of Glimmerdeep as the other Macs
+- The same version of Teamcraft as the other Macs
 - The same local network as the other Macs
 
 ## Install the app on a different Mac
 
-Copy only one file: `Glimmerdeep-X.Y-macOS.zip` from the folder `dist` or from the GitHub release. The letters `X.Y` are the version. The complete game is in it.
+Copy only one file: `Teamcraft-X.Y-macOS.zip` from the folder `dist` or from the GitHub release. The letters `X.Y` are the version. The complete game is in it.
 
 1. Copy the zip file with AirDrop or a USB drive.
 2. Double-click the zip file.
-3. Move Glimmerdeep to the Applications folder. Replace the old app if there is one.
+3. Move Teamcraft to the Applications folder. Replace the old app if there is one.
 4. Open the app.
 5. Select **Allow** when macOS asks for access to the local network.
 

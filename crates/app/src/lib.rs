@@ -1,4 +1,4 @@
-//! The app of Glimmerdeep: the window, the menus, and the controls.
+//! The app of Teamcraft: the window, the menus, and the controls.
 
 pub mod demo;
 pub mod game;

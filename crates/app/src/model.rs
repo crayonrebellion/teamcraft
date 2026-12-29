@@ -2,8 +2,8 @@
 
 use crate::session::{Hosting, Session};
 use crate::settings;
-use glimmer_rules::*;
-use glimmer_net::*;
+use teamcraft_rules::*;
+use teamcraft_net::*;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -54,7 +54,7 @@ impl Model {
     pub fn is_busy(&self) -> bool { self.opening.is_some() || self.closing.is_some() }
 
     pub fn load_worlds(&mut self) {
-        let files = std::fs::read_dir(world_folder()).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "glimmer"));
+        let files = std::fs::read_dir(world_folder()).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| is_world_file(p));
         self.worlds = files.filter_map(|path| {
             let world = WorldStore::open(&path).ok()?.settings().ok()??;
             let date = path.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
@@ -81,7 +81,7 @@ impl Model {
         let (name, text) = (name.trim(), seed_text.trim());
         let seed = if text.is_empty() { chance::number() as u32 } else { text.parse().unwrap_or_else(|_| seed(text)) };
         let world = WorldSettings { is_peaceful, keeps_items, ..WorldSettings::new(if name.is_empty() { "New World" } else { name }, seed, mode) };
-        self.open(world, world_folder().join(format!("{}.glimmer", settings::new_file_name())), is_shared.then_some(0), None);
+        self.open(world, world_folder().join(format!("{}.teamcraft", settings::new_file_name())), is_shared.then_some(0), None);
     }
 
     pub fn play(&mut self, world: &SavedWorld, is_shared: bool) { self.open(WorldSettings::new(&world.name, 0, world.mode), world.path.clone(), is_shared.then_some(0), None); }
