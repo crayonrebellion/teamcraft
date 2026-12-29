@@ -1,11 +1,10 @@
 #!/bin/zsh
 # Builds the app for macOS, signs it with the Developer ID certificate, and writes it to the folder "dist" of this repository.
-# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # The variable OUTPUT selects a different folder.
 # With --notarize, Apple also checks the app, and the script writes a zip file for other Macs.
 # With --test, the app has no certificate, and the zip file is only for tests. GitHub uses this when the secrets do not exist.
-# The option --notarize needs the saved sign-in for notarytool with the name "teamcraft". All the games use it.
+# The option --notarize needs the saved sign-in for notarytool with the name "crayonrebellion".
 # On GitHub, the variables ASC_KEY_FILE, ASC_KEY_ID, and ASC_ISSUER_ID replace the saved sign-in.
 set -euo pipefail
 cd "${0:A:h}/../.."
@@ -48,7 +47,7 @@ packaging/macos/check-app.sh "$app"
 if [[ "${1:-}" == --notarize ]]; then
     zip="$output/$file-$short-macOS.zip"
     ditto -c -k --keepParent "$app" "$work/app.zip"
-    account=(--keychain-profile teamcraft)
+    account=(--keychain-profile crayonrebellion)
     [[ -n "${ASC_KEY_FILE:-}" ]] && account=(--key "$ASC_KEY_FILE" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
     xcrun notarytool submit "$work/app.zip" $account --wait
     # The command stops here if Apple refused the app.

@@ -1,4 +1,4 @@
-# The facts about this game. The scripts in this folder read them, so the scripts are the same in all three games.
+# The facts about this game. The scripts in this folder read them.
 # The name that players see. crates/app also contains it.
 name="Teamcraft"
 # The first part of the names of the files for the players

@@ -1,11 +1,9 @@
-# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
-
 # Build results
 target/
 /packaging/out/
 /dist/
 
-# Saved worlds of Teamcraft, and their backups
+# Saved worlds, and their backups
 *.teamcraft
 *.teamcraft-shm
 *.teamcraft-wal

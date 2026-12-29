@@ -1,6 +1,5 @@
 #!/bin/zsh
 # Makes git use the GitHub account vucetica in this repo only. Run it one time after a clone.
-# This file is the same in Teamcraft, Loose Threads, and Speeders. Change it in all three games.
 #
 # The gh helper gives a token only for the active account, so this repo asks gh for the correct one.
 # Git gets the token from gh each time. The config does not contain the token.

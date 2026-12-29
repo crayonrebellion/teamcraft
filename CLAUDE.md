@@ -52,19 +52,9 @@ packaging/test.sh [macos] [linux] [windows]
 - `packaging/build.sh` makes Intel and ARM files for Windows and Linux. No test runs the Intel files. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. The Windows test calculates only one song.
 - `.github/workflows/release.yml` makes the files on GitHub. It starts only by hand or with a tag, because the minutes on GitHub cost money. Do not add tests or other automatic starts to GitHub. The user runs `scripts/set-secrets.sh` to store the secrets.
 
-## Keep the three games equal
+## Libraries
 
-Teamcraft, Loose Threads, and Speeders have the same folders, scripts, and documents. Only the things that belong to one game can be different. When you change one of these files, make the same change in the other two games:
-
-- `.dockerignore`, `.gitattributes`, `.gitignore`, and `.github/workflows/release.yml`
-- `packaging/Dockerfile`, `packaging/build.sh`, `packaging/test.sh`, and `packaging/licenses.py`
-- `packaging/macos/build.sh`, and `packaging/macos/check-app.sh`
-- `packaging/windows/Dockerfile`, `packaging/windows/run-tests.sh`, and `packaging/windows/collect-tests.py`
-- `scripts/setup-git.sh` and `scripts/set-secrets.sh`
-
-These files must be identical. The files `README.md`, `CLAUDE.md`, `CHANGELOG.md`, and the page about the build have the same sections in the same order.
-
-Update the libraries of the three games at the same time, for example before a release. Run `cargo update`, `python3 packaging/licenses.py`, and `packaging/test.sh` in each game. Keep the versions of `wgpu`, `winit`, and `egui` in agreement, because a new `egui` usually needs a specific `wgpu`.
+Update the libraries before a release. Run `cargo update`, `python3 packaging/licenses.py`, and `packaging/test.sh`. Keep the versions of `wgpu`, `winit`, and `egui` in agreement, because a new `egui` usually needs a specific `wgpu`.
 
 ## GitHub
 
