@@ -12,6 +12,10 @@ This file lists the important changes to Teamcraft. The newest version is at the
 - The game does not find the games of older versions in the local network. All players need the new version.
 - Teamcraft is now open source with the MIT license.
 
+### Fixed
+
+- The music continues with a new song after a few seconds. Before, the game was silent for up to 70 seconds.
+
 ## [0.9.5] - 2026-12-28
 
 ### Added
