@@ -4,6 +4,8 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 ### Added
 
 - The game looks for a new version when it starts. You can update it with one click, or skip the version.
@@ -15,6 +17,7 @@ This file lists the important changes to Teamcraft. The newest version is at the
 - The Linux game is one AppImage file. You do not extract it.
 - The game has the new name Teamcraft.
 - The game keeps the worlds and the settings in the folder `Teamcraft`. It does not move them from the folder of an older version. New worlds have the ending `.teamcraft`, and the game still opens worlds with the ending `.glimmer`.
+- To play an older world, quit the game. Then copy the world file from the folder `Glimmerdeep/Worlds` to the folder `Teamcraft/Worlds`.
 - The Mac app has the new ID `us.vucetic.teamcraft`. macOS asks one time again for access to the local network.
 - The game does not find the games of older versions in the local network. All players need the new version.
 - Teamcraft is now open source with the MIT license.
@@ -82,5 +85,6 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
 
-[Unreleased]: https://github.com/crayonrebellion/teamcraft/compare/v0.9.5...main
+[Unreleased]: https://github.com/crayonrebellion/teamcraft/compare/v0.10.0...main
+[0.10.0]: https://github.com/crayonrebellion/teamcraft/compare/v0.9.5...v0.10.0
 [0.9.5]: https://github.com/crayonrebellion/teamcraft/releases/tag/v0.9.5

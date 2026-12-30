@@ -58,6 +58,7 @@ The versions 0.9.5 and earlier do not look for updates. Download the new version
 | Linux | `~/.local/share/Teamcraft/Worlds` |
 
 - Version 0.9.5 and older versions use a different folder, so they do not show the same worlds.
+- To play a world from version 0.9.5 or older, quit both games. Then copy the world file from the folder `Glimmerdeep/Worlds` to the folder `Teamcraft/Worlds`. Both folders are in the same place.
 - On a Mac, all newer versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
 - After you play a world in a new version, do not open it in an older version. The older version does not know the new blocks and animals.
 - You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.teamcraft`. Older worlds have the ending `.glimmer`, and the game opens them too.
