@@ -6,6 +6,7 @@ use crate::pointer::{self, Pointer};
 use crate::screen::{REMOTE_SCENE, Screen};
 use crate::session::{LEFT, MIDDLE, Panel, RIGHT};
 use crate::settings;
+use crate::update::Step;
 use egui::ViewportId;
 use teamcraft_render::Renderer;
 use std::sync::Arc;
@@ -284,6 +285,12 @@ impl ApplicationHandler<Work> for App {
         #[cfg(target_os = "macos")]
         if crate::mac::wants_quit() { self.end(event_loop); }
         if self.game.menu.wants_exit { self.end(event_loop); }
+        // This is not in the interface, because a hidden window does not draw the interface.
+        if self.game.updates.step() == Step::Installed {
+            self.game.updates.start_again();
+            self.game.updates.close();
+            self.end(event_loop);
+        }
         let Some(view) = &mut self.view else { return };
         // The game continues when the window is not visible, because this player can be the host.
         if self.game.now() - self.game.last_update > 0.25 { self.game.update(&mut view.screen); }

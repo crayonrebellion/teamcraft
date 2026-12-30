@@ -1,6 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use teamcraft::{demo, game::Game, settings, window::{App, Work}};
+use teamcraft::{demo, game::Game, settings, update::Updates, window::{App, Work}};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -54,9 +54,11 @@ fn start() -> Result<(), String> {
     #[cfg(windows)]
     winit::platform::windows::EventLoopBuilderExtWindows::with_msg_hook(&mut builder, teamcraft::pointer::watch);
     let event_loop = builder.build().map_err(|e| e.to_string())?;
+    let mut game = Game::new(!demo::has("--quiet"));
+    // A self-test does not look for a new version.
     if let Some((name, folder)) = test {
         let proxy = event_loop.create_proxy();
         demo::start(name, folder, Box::new(move |work| { let _ = proxy.send_event(work); }));
-    }
-    App::new(Game::new(!demo::has("--quiet"))).run(event_loop)
+    } else { game.updates = Updates::start(settings::read(|s| s.skipped_version.clone())); }
+    App::new(game).run(event_loop)
 }

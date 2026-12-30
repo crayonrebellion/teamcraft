@@ -5,6 +5,7 @@ use teamcraft::model::Model;
 use teamcraft::settings::{self, Action};
 use teamcraft::ui::menu::Menu;
 use teamcraft::ui::options::{self, Options, Topic};
+use teamcraft::update::{Release, Step, Updates};
 use teamcraft_render::paint::Style;
 
 type Controls = Vec<(String, Rect)>;
@@ -118,7 +119,7 @@ fn all_topics_of_the_settings_have_the_same_size() {
 #[test]
 fn the_button_exit_is_next_to_the_settings_and_ends_the_game() {
     let (ctx, mut menu, mut model) = (new_context(), Menu::default(), Model::default());
-    let mut step = |menu: &mut Menu, events| show(&ctx, events, |ctx| menu.show(ctx, &mut model));
+    let mut step = |menu: &mut Menu, events| show(&ctx, events, |ctx| menu.show(ctx, &mut model, &Updates::default()));
     // The first screen gets its final place after a few pictures.
     for _ in 0..5 { step(&mut menu, vec![]); }
     let controls = step(&mut menu, vec![]);
@@ -127,4 +128,33 @@ fn the_button_exit_is_next_to_the_settings_and_ends_the_game() {
     assert!(!menu.wants_exit);
     for event in click_events(exit.center()) { step(&mut menu, vec![event]); }
     assert!(menu.wants_exit);
+}
+
+#[test]
+fn the_message_about_a_new_version_waits_and_needs_a_click() {
+    let (ctx, mut menu, mut model, updates) = (new_context(), Menu::default(), Model::default(), Updates::default());
+    let ready = Step::Ready(Release { version: "9.8.7".into(), ..Default::default() });
+    let key = |key| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+    let has = |controls: &Controls, name: &str| controls.iter().any(|c| c.0 == name);
+    let mut step = |menu: &mut Menu, events| show(&ctx, events, |ctx| menu.show(ctx, &mut model, &updates));
+    // Another panel is open, so the message waits. The key that closes this panel does not close the message.
+    menu.show_new_world();
+    for _ in 0..3 { step(&mut menu, vec![]); }
+    updates.set(ready.clone());
+    assert!(!has(&step(&mut menu, vec![]), "Skip this version"));
+    for _ in 0..3 { step(&mut menu, vec![key(egui::Key::Escape)]); step(&mut menu, vec![]); if has(&step(&mut menu, vec![]), "Skip this version") { break; } }
+    assert_eq!(updates.step(), ready);
+    // The keys do not start the update.
+    for name in [egui::Key::Enter, egui::Key::Space] { step(&mut menu, vec![key(name)]); }
+    assert_eq!(updates.step(), ready);
+    let controls = step(&mut menu, vec![]);
+    let later = find(&controls, "Later").center();
+    for event in click_events(later) { step(&mut menu, vec![event]); }
+    assert_eq!((updates.step(), settings::read(|s| s.skipped_version.clone())), (Step::None, None));
+
+    updates.set(ready);
+    for _ in 0..3 { step(&mut menu, vec![]); }
+    let skip = find(&step(&mut menu, vec![]), "Skip this version").center();
+    for event in click_events(skip) { step(&mut menu, vec![event]); }
+    assert_eq!((updates.step(), settings::read(|s| s.skipped_version.clone())), (Step::None, Some("9.8.7".into())));
 }

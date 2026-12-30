@@ -3,6 +3,8 @@
 !Cargo.toml
 !Cargo.lock
 !crates
+!packaging/art
+!packaging/licenses.html
 !packaging/linux
 !packaging/windows
 **/.DS_Store

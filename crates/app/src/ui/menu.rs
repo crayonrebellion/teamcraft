@@ -4,6 +4,7 @@ use super::panels::right_row;
 use super::*;
 use crate::model::{Model, SavedWorld};
 use crate::settings;
+use crate::update::{Step, Updates};
 use egui::{Align2, Area, Id, Ui};
 use teamcraft_net::FoundGame;
 
@@ -19,9 +20,11 @@ pub struct Menu {
     pub options: options::Options,
     /// The player clicked Exit. The window ends the game.
     pub wants_exit: bool,
+    /// The last picture had the message about a new version.
+    shows_update: bool,
 }
 
-impl Default for Menu { fn default() -> Self { Self { is_shared: true, dialog: None, wants_focus: false, options: Default::default(), wants_exit: false } } }
+impl Default for Menu { fn default() -> Self { Self { is_shared: true, dialog: None, wants_focus: false, options: Default::default(), wants_exit: false, shows_update: false } } }
 
 /// The colors of the sky behind the menu, from the top to the bottom.
 const SKY: [(f32, u32); 3] = [(0.0, 0x0D1B26), (0.55, 0x1D5058), (1.0, 0xC9793F)];
@@ -45,7 +48,9 @@ impl Menu {
     /// Opens a panel for the self-test.
     pub fn show_new_world(&mut self) { self.open(Dialog::NewWorld(NewWorld { name: String::new(), seed: String::new(), mode: Mode::Survival, is_peaceful: false, keeps_items: true })); }
 
-    pub fn show(&mut self, ctx: &Context, model: &mut Model) {
+    pub fn show(&mut self, ctx: &Context, model: &mut Model, updates: &Updates) {
+        // The message about a new version waits until no other panel is open and nobody types.
+        let is_free = self.dialog.is_none() && model.problem.is_none() && !model.is_busy() && !ctx.text_edit_focused();
         sky(ctx);
         let screen = ctx.content_rect();
         let width = (screen.width() - 56.0).min(960.0);
@@ -83,6 +88,13 @@ impl Menu {
                 right_row(ui, |ui| button(ui, "OK", true).clicked())
             });
             if closes || ctx.input(|i| i.key_pressed(egui::Key::Enter)) { model.problem = None; }
+        }
+        let step = if is_free { updates.step() } else { Step::None };
+        let is_old = std::mem::replace(&mut self.shows_update, step != Step::None);
+        if self.shows_update {
+            // The key that closed a different panel must not close this message too.
+            if is_old && step != Step::Installed && ctx.input(|i| i.key_pressed(egui::Key::Escape)) { updates.close(); }
+            update(ctx, updates, step);
         }
     }
 
@@ -218,6 +230,53 @@ impl Menu {
             Dialog::Settings => {}
         }
     }
+}
+
+/// The message about a new version of the game. Only a click starts the update.
+fn update(ctx: &Context, updates: &Updates, step: Step) {
+    let present = env!("CARGO_PKG_VERSION");
+    dialog(ctx, "update", |ui| {
+        ui.set_width(460.0);
+        match step {
+            Step::None => {}
+            Step::Ready(release) => {
+                strong(ui, format!("{} {} is here", crate::NAME, release.version), 23.0, MIST);
+                let can_install = updates.can_install();
+                text(ui, format!("You have version {present}. {}", if can_install { "The update keeps your worlds and your settings." } else { "Get the new one from our page." }), 14.0);
+                note(ui, "All players in one game need the same version.");
+                ui.add_space(4.0);
+                right_row(ui, |ui| {
+                    if button(ui, if can_install { "Update" } else { "Open the Page" }, true).clicked() { if can_install { updates.install(); } else { updates.open_page(); } }
+                    if button(ui, "Later", false).clicked() { updates.close(); }
+                    if quiet_button(ui, "Skip this version").clicked() {
+                        settings::change(|s| s.skipped_version = Some(release.version));
+                        updates.close();
+                    }
+                });
+            }
+            Step::Loading(part) => {
+                strong(ui, "The new version is on its way", 23.0, MIST);
+                text(ui, "The game starts again when it is ready.", 14.0);
+                let (bar, _) = ui.allocate_exact_size(egui::vec2(460.0, 14.0), egui::Sense::hover());
+                meter(ui.painter(), bar, part, AMBER);
+                ui.add_space(4.0);
+                right_row(ui, |ui| if button(ui, "Stop", false).clicked() { updates.close(); });
+            }
+            Step::Installed => {
+                strong(ui, "The new version is ready", 23.0, MIST);
+                text(ui, "The game starts again now.", 14.0);
+            }
+            Step::Failed(problem) => {
+                strong(ui, "The update did not work", 23.0, MIST);
+                text(ui, problem, 14.0);
+                ui.add_space(4.0);
+                right_row(ui, |ui| {
+                    if button(ui, "Open the Page", true).clicked() { updates.open_page(); }
+                    if button(ui, "Later", false).clicked() { updates.close(); }
+                });
+            }
+        }
+    });
 }
 
 /// The text for a list without rows.

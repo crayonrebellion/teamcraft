@@ -40,8 +40,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$P
     cargo build --locked --release -p $PROGRAM --target x86_64-pc-windows-gnu --target aarch64-pc-windows-gnullvm && \
     mkdir -p /out/Intel /out/ARM && \
     cp target/x86_64-pc-windows-gnu/release/$PROGRAM.exe "/out/Intel/$NAME.exe" && \
-    cp target/aarch64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/ARM/$NAME.exe" && \
-    for kind in Intel ARM; do llvm-objdump -p "/out/$kind/$NAME.exe" | grep "DLL Name" | sort > /out/$kind/dlls.txt; done
+    cp target/aarch64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/ARM/$NAME.exe"
 
 # Runs the code checks and the tests, and starts the game in a real window. A step that fails stops the next steps.
 # The script window-test.sh clicks through the game.
@@ -61,10 +60,32 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=fa
     mkdir /out && cargo test --locked --workspace --no-run --target aarch64-pc-windows-gnullvm --message-format=json > /tmp/build.json && \
     python3 packaging/windows/collect-tests.py /tmp/build.json /out
 
+# Makes the files for the players from the programs: one installer for Windows, and two AppImage files for Linux.
+FROM debian:bookworm-slim AS tools
+RUN apt-get update && apt-get install -y --no-install-recommends nsis squashfs-tools
+ADD --chmod=644 --checksum=sha256:2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d \
+    https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 /start/Intel
+ADD --chmod=644 --checksum=sha256:00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 \
+    https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64 /start/ARM
+WORKDIR /files
+RUN mkdir /out
+
+FROM tools AS make-windows
+ARG PROGRAM NAME FILE VERSION
+COPY --from=build-windows /out/ .
+COPY packaging/windows/installer.nsi packaging/licenses.html packaging/art/windows-side.bmp packaging/art/windows-top.bmp crates/app/assets/icon.ico ./
+RUN makensis -V2 -WX "-DNAME=$NAME" "-DFILE=$FILE" "-DPROGRAM=$PROGRAM" "-DVERSION=$VERSION" installer.nsi
+
+FROM tools AS make-linux
+ARG PROGRAM NAME FILE
+COPY --from=build-linux /out/ .
+COPY packaging/linux/make-appimage.sh packaging/licenses.html crates/app/assets/window.png ./
+RUN for kind in Intel ARM; do bash make-appimage.sh "$kind/$PROGRAM" "$NAME" "$PROGRAM" "/start/$kind" "/out/$FILE-$kind.AppImage" || exit 1; done
+
 FROM scratch AS linux
-COPY --from=build-linux /out/ /
+COPY --from=make-linux /out/ /
 FROM scratch AS windows
-COPY --from=build-windows /out/ /
+COPY --from=make-windows /out/ /
 FROM scratch AS linux-tests
 COPY --from=run-linux-tests /out/ /
 FROM scratch AS windows-test-programs

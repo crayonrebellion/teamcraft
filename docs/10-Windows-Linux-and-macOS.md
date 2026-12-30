@@ -16,19 +16,38 @@
 
 ## Install
 
-The letters `X.Y` are the version of the game.
-
 | System | File | Steps |
-|---|---|---|
-| macOS | `Teamcraft-X.Y-macOS.zip` | Open the zip file. Move **Teamcraft X.Y** to the Applications folder, and open it. |
-| Windows | `Teamcraft-X.Y-Windows-Intel.zip` | Extract the files. Then open **Teamcraft.exe**. |
-| Linux | `Teamcraft-X.Y-Linux-Intel.tar.gz` | Extract the files. Then start **teamcraft**. |
+| --- | --- | --- |
+| macOS | `Teamcraft.dmg` | Open the file. Drag **Teamcraft** to the **Applications** folder. Then open the game from that folder. |
+| Windows | `Teamcraft-Setup.exe` | Open the file, and click **Install**. The game is then in the Start menu. |
+| Linux | `Teamcraft-Intel.AppImage` | Permit the file to run, and then open it. |
 
-The Intel files are for Intel and AMD processors, so they are correct for most computers. For a computer with an ARM processor, take the file with `ARM` in place of `Intel` in its name. On Windows, open **Settings**, **System**, **About** to see the type of the processor. On Linux, the command `uname -m` shows `aarch64` for an ARM processor.
+- **Windows** can show the message **Windows protected your PC**, because the installer has no signature. Click **More info**, and then click **Run anyway**. The installer does not need the password of an administrator. To remove the game, open **Settings**, **Apps**, **Installed apps**.
+- **Linux:** to permit the file to run, open its properties and select **Executable as Program**. The command `chmod +x Teamcraft-Intel.AppImage` does the same. The Intel file is also for AMD processors, so it is correct for most computers. If the command `uname -m` shows `aarch64`, take the file with `ARM` in its name.
+- **macOS** blocks the file with the name `Teamcraft-test.dmg`, because Apple did not check it. Try to open the app one time. Then open **System Settings**, **Privacy & Security**, and click **Open Anyway**.
+- **The local network:** Windows can ask about the network when you open a world for your family. Permit private networks.
 
-- **macOS** blocks the file with the name `Teamcraft-X.Y-macOS-test.zip`, because Apple did not check it. Try to open the app one time. Then open **System Settings**, **Privacy & Security**, and click **Open Anyway**.
-- Windows can show the message **Windows protected your PC**, because the program has no Windows certificate. Click **More info**, and then click **Run anyway**.
-- Windows can ask about the network when you open a world for your family. Permit private networks.
+If a library is missing on Ubuntu or Debian, use this command. Ubuntu 24.04 and Debian 13 use the name `libasound2t64` in place of `libasound2`.
+
+```bash
+sudo apt install libasound2 libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
+```
+
+## Updates
+
+The game looks for a new version on GitHub when it starts. It sends no data about you. Without internet, the game starts as usual.
+
+If there is a new version, the first screen shows a message with three buttons:
+
+- **Update** downloads and installs the new version. The game then starts again. Your worlds and your settings stay.
+- **Skip this version** hides the message until the next version comes out.
+- **Later** hides the message until you start the game again.
+
+The message can show **Open the Page** in place of **Update**. The game then cannot replace itself, for example because you started it from the disk image. Download the new version from the page.
+
+All players in one game need the same version. If one player updates the game, the other players must update it too.
+
+The versions 0.9.5 and earlier do not look for updates. Download the new version one time by hand.
 
 ## Worlds
 

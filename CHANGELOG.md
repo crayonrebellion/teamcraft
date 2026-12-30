@@ -4,8 +4,15 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 ## [Unreleased]
 
+### Added
+
+- The game looks for a new version when it starts. You can update it with one click, or skip the version.
+- Windows has a normal installer. It puts the game in the Start menu, and it can also remove the game.
+
 ### Changed
 
+- The Mac game comes in a disk image. Drag the game to the Applications folder.
+- The Linux game is one AppImage file. You do not extract it.
 - The game has the new name Teamcraft.
 - The game keeps the worlds and the settings in the folder `Teamcraft`. It does not move them from the folder of an older version. New worlds have the ending `.teamcraft`, and the game still opens worlds with the ending `.glimmer`.
 - The Mac app has the new ID `us.vucetic.teamcraft`. macOS asks one time again for access to the local network.

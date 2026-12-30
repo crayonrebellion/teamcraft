@@ -1,16 +1,19 @@
 name: Release
 
 # It makes the files for macOS, Windows, and Linux with the same scripts as a build on a Mac.
-# The minutes on GitHub cost money, so it does not start automatically, and it does not run the tests.
-# Run packaging/test.sh on a Mac before each release.
-#  * "Run workflow" with the option "Make a release" puts the files in a new GitHub release.
-#    The release gets the version from Cargo.toml.
-#  * A tag such as v1.2.0 also makes a release.
+# It does not run the tests. Run packaging/test.sh on a Mac before each merge with a new version.
+# The games of the players look at the newest release and offer it as an update, so do not change the names of the files.
+#  * A new version in Cargo.toml on the branch main makes a GitHub release with the files.
+#    If the version already has a tag, the workflow stops after the first job and makes nothing.
+#  * "Run workflow" with the option "Make a release" does the same. A tag such as v1.2.0 also makes a release.
 #  * "Run workflow" without the option makes only the files. They stay on the page of the run for 30 days.
 # Without the secrets of Apple, the Mac app is only for tests, and macOS shows a warning.
 
 on:
   push:
+    # GitHub does not use the paths for a tag.
+    branches: [main]
+    paths: [Cargo.toml]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -19,9 +22,9 @@ on:
         type: boolean
         default: false
 
-# A second start must not stop a release.
+# A second start must not stop a release. It waits, and then it finds the tag of the first release.
 concurrency:
-  group: release-${{ github.event_name }}-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -34,6 +37,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      makes-files: ${{ steps.version.outputs.makes-files }}
       has-secrets: ${{ steps.secrets.outputs.complete }}
     steps:
       - name: Checkout
@@ -46,6 +50,12 @@ jobs:
           MAKES_RELEASE: ${{ inputs.release }}
         run: |
           version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
+          has_tag() {
+            local tags
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name') || exit 1
+            grep -qxF -e "v$version" -e "v${version%.0}" <<< "$tags"
+          }
+          makes_files=true
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             if [[ "$GITHUB_REF_NAME" != "v$version" && "$GITHUB_REF_NAME" != "v${version%.0}" ]]; then
               echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $version."
@@ -57,13 +67,20 @@ jobs:
               echo "::error::Select the branch main to make a release."
               exit 1
             fi
-            tags=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name')
-            if grep -qxF -e "v$version" -e "v${version%.0}" <<< "$tags"; then
+            if has_tag; then
               echo "::error::The version $version already has a release or a tag. Increase the version in Cargo.toml first."
               exit 1
             fi
             echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if has_tag; then
+              echo "::notice::The version $version already has a tag, so there is no new release."
+              makes_files=false
+            else
+              echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            fi
           fi
+          echo "makes-files=$makes_files" >> "$GITHUB_OUTPUT"
 
       - name: Look for the secrets of Apple
         id: secrets
@@ -87,20 +104,21 @@ jobs:
   windows-linux:
     name: ${{ matrix.name }}
     needs: check
+    if: needs.check.outputs.makes-files == 'true'
     # The container has the same processor type as the container on a Mac.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       matrix:
         include:
-          - { name: Windows, system: windows }
-          - { name: Linux, system: linux }
+          - { name: Windows, system: windows, files: 'dist/*-Setup.exe' }
+          - { name: Linux, system: linux, files: 'dist/*.AppImage' }
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Install the tools of the script
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh zip
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh
 
       - name: Build
         run: packaging/build.sh ${{ matrix.system }}
@@ -109,13 +127,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: dist/*-${{ matrix.name }}-*
+          path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 30
 
   macos:
     name: macOS
     needs: check
+    if: needs.check.outputs.makes-files == 'true'
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -167,7 +186,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: macOS
-          path: dist/*-macOS*.zip
+          path: dist/*.dmg
           if-no-files-found: error
           retention-days: 30
 
@@ -200,8 +219,8 @@ jobs:
           set -euo pipefail
           files=(files/*)
           ls -l files
-          (( ${#files[@]} == 5 )) || { echo "::error::The release needs 5 files, but there are ${#files[@]}."; exit 1; }
-          notes="Download the file for your system: macOS, Windows, or Linux. For Windows and Linux, most computers need the file with **Intel** in its name. It is also for AMD processors. Take the file with **ARM** only for a computer with an ARM processor."
+          (( ${#files[@]} == 4 )) || { echo "::error::The release needs 4 files, but there are ${#files[@]}."; exit 1; }
+          notes="Download the file for your system. **macOS:** the file with the ending \`.dmg\`. **Windows:** the file with the ending \`.exe\`. **Linux:** the file with the ending \`.AppImage\`. Most Linux computers need the file with **Intel** in its name, which is also for AMD processors. Take the file with **ARM** only for a computer with an ARM processor."
           if [[ "$HAS_SECRETS" != true ]]; then
             notes="$notes Apple did not check the Mac app of this release. Try to open it one time, and then click **Open Anyway** in **System Settings**, **Privacy & Security**."
           fi

@@ -3,7 +3,6 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
 # The program Notepad on old versions of Windows needs these line ends.
-packaging/windows/Read-Me.txt text eol=crlf
 *.png binary
 *.jpg binary
 *.ico binary
