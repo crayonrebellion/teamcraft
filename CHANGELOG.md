@@ -17,7 +17,7 @@ This file lists the important changes to Teamcraft. The newest version is at the
 - The Linux game is one AppImage file. You do not extract it.
 - The game has the new name Teamcraft.
 - The game keeps the worlds and the settings in the folder `Teamcraft`. It does not move them from the folder of an older version. New worlds have the ending `.teamcraft`, and the game still opens worlds with the ending `.glimmer`.
-- To play an older world, quit the game. Then copy the world file from the folder `Glimmerdeep/Worlds` to the folder `Teamcraft/Worlds`.
+- To play your older worlds, quit the game. Then copy the complete folder `Glimmerdeep`, and give the copy the name `Teamcraft`. The guide has the exact steps.
 - The Mac app has the new ID `us.vucetic.teamcraft`. macOS asks one time again for access to the local network.
 - The game does not find the games of older versions in the local network. All players need the new version.
 - Teamcraft is now open source with the MIT license.

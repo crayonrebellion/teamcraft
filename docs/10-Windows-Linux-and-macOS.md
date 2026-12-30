@@ -57,11 +57,22 @@ The versions 0.9.5 and earlier do not look for updates. Download the new version
 | Windows | `%APPDATA%\Teamcraft\Worlds` |
 | Linux | `~/.local/share/Teamcraft/Worlds` |
 
-- Version 0.9.5 and older versions use a different folder, so they do not show the same worlds.
-- To play a world from version 0.9.5 or older, quit both games. Then copy the world file from the folder `Glimmerdeep/Worlds` to the folder `Teamcraft/Worlds`. Both folders are in the same place.
+- Version 0.9.5 and older versions use a different folder, so they do not show the same worlds. See **Worlds from version 0.9.5 or older** below.
 - On a Mac, all newer versions show the same worlds. Do not open one world in two versions at the same time, because the versions then write over each other.
 - After you play a world in a new version, do not open it in an older version. The older version does not know the new blocks and animals.
-- You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.teamcraft`. Older worlds have the ending `.glimmer`, and the game opens them too.
+- You can copy a world to a different computer. Quit the game first, and then copy the file with the ending `.teamcraft`. Older worlds have the ending `.glimmer`, and the game opens them too. On the different computer you are a new player in this world, so you do not have your items there.
+
+### Worlds from version 0.9.5 or older
+
+The older versions keep the worlds, the maps, and the settings in the folder `Glimmerdeep`. This folder is in the same place as the folder `Teamcraft`. Do these steps before you start the new version for the first time:
+
+1. Quit the old game.
+2. Copy the complete folder `Glimmerdeep`.
+3. Change the name of the copy to `Teamcraft`.
+
+Copy the complete folder, and not only the worlds. The file `settings.json` contains the ID of your player. Without this ID, the game sees you as a new player, and you do not have your items in the old worlds.
+
+If you started the new version before, the folder `Teamcraft` exists already. Quit the game, and give this folder a different name. Then do the steps. The worlds in the renamed folder do not show in the game.
 
 ## Help
 
