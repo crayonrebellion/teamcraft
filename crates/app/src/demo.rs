@@ -13,6 +13,7 @@ use crate::screen::Screen;
 use crate::session::{Panel, Session};
 use crate::settings;
 use crate::ui::options::Topic;
+use crate::update::{Place, Release, Step, Updates};
 use crate::window::Work;
 use glam::DVec3;
 use teamcraft_rules::*;
@@ -333,6 +334,14 @@ fn look(mut remote: Remote) {
         game.model.worlds.push(crate::model::SavedWorld { path: format!("{i}.teamcraft").into(), name: name.into(), mode, date });
     });
     remote.picture("menu-worlds");
+    let ready = || Step::Ready(Release { version: "9.8.7".into(), ..Default::default() });
+    remote.run(move |game, _| game.updates.set(ready()));
+    remote.picture("menu-update-page");
+    remote.run(|game, _| game.updates = Updates::new("", Place::Installed, PathBuf::new()));
+    for (name, step) in [("ready", ready()), ("loading", Step::Loading(0.4)), ("failed", Step::Failed("The download stopped. Look at your internet connection, and try again.".into())), ("closed", Step::None)] {
+        remote.run(move |game, _| game.updates.set(step));
+        remote.picture(&format!("menu-update-{name}"));
+    }
     remote.run(|game, _| game.menu.show_new_world());
     remote.picture("menu-new");
     remote.run(|game, _| game.menu.show_settings());

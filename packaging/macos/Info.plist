@@ -16,7 +16,7 @@
     <key>LSSupportsGameMode</key><true/>
     <key>GCSupportsGameMode</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSHumanReadableCopyright</key><string>© 2026 Aleksandar Vucetic</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Crayon Rebellion</string>
     <key>NSLocalNetworkUsageDescription</key><string>The game finds and joins the games of your family on your home network.</string>
     <key>NSBonjourServices</key><array><string>_teamcraft._tcp</string></array>
 </dict>

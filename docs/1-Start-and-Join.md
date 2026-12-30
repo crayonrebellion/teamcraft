@@ -9,12 +9,12 @@
 
 ## Install the app on a different Mac
 
-Copy only one file: `Teamcraft-X.Y-macOS.zip` from the folder `dist` or from the GitHub release. The letters `X.Y` are the version. The complete game is in it.
+You need only one file: `Teamcraft.dmg` from the GitHub release or from the folder `dist`. The complete game is in it.
 
-1. Copy the zip file with AirDrop or a USB drive.
-2. Double-click the zip file.
-3. Move Teamcraft to the Applications folder. Replace the old app if there is one.
-4. Open the app.
+1. Download the file, or copy it with AirDrop or a USB drive.
+2. Open the file.
+3. Drag **Teamcraft** to the **Applications** folder. Replace the old app if there is one.
+4. Open the app from the Applications folder.
 5. Select **Allow** when macOS asks for access to the local network.
 
 If Apple did not check the app, macOS can block it. Then do these steps:

@@ -18,8 +18,9 @@ The name, the world, the creatures, and the art are original. Do not copy names,
 - `crates/app`: the window, the menus, and the controls.
   - `session` is one game that a player sees and controls. It has no code for a window or for the graphics device.
   - `ui` draws the menus and the panels. `demo.rs` has the self-tests.
+  - `update.rs` looks for a new release on GitHub, and installs it. It has no names of this game, only `NAME` and the name of the package.
 - `docs`: the guide for the players. Page 9 explains the build and the release. Change the guide together with the game.
-- `packaging`: the files for the players. `game.sh` has the name of the game, and all other scripts read it. `macos/build.sh` makes the Mac app. `build.sh` makes the programs for Windows and Linux in a container.
+- `packaging`: the files for the players. `game.sh` has the name of the game, and all other scripts read it. `macos/build.sh` makes the Mac app and the disk image. `build.sh` makes the Windows installer and the AppImage files for Linux in a container. `art` has the pictures of the installation.
 - `scripts`: `setup-git.sh` selects the GitHub account, and `set-secrets.sh` stores the secrets for a release.
 
 `app` uses all other parts. `net`, `render`, and `audio` use only `rules`. `rules` uses no other part. Keep these directions.
@@ -49,8 +50,8 @@ packaging/test.sh [macos] [linux] [windows]
 - `licenses.py` writes the licenses page again. Run it after each change of `Cargo.lock`. The game has the MIT license. Each new library needs a license from the list `allowed` in this script.
 - The two `build.sh` scripts write to `dist/`, and git ignores this folder.
 - `packaging/test.sh` runs all tests on this Mac for macOS, Linux, and Windows. Linux uses a container, and Windows uses Wine in a container. Both run only ARM programs, because the processor of the Mac is ARM too. The results are in `packaging/out/tests`. Run it before each release.
-- `packaging/build.sh` makes Intel and ARM files for Windows and Linux. No test runs the Intel files. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. The Windows test calculates only one song.
-- `.github/workflows/release.yml` makes the files on GitHub. It starts only by hand or with a tag, because the minutes on GitHub cost money. Do not add tests or other automatic starts to GitHub. The user runs `scripts/set-secrets.sh` to store the secrets.
+- `packaging/build.sh` makes one Windows installer with the Intel and ARM programs, and two AppImage files for Linux. No test runs the Intel programs. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. The Windows test calculates only one song.
+- `.github/workflows/release.yml` makes the files on GitHub. It starts when `main` gets a new version in `Cargo.toml`, by hand, or with a tag. Do not add tests or other automatic starts to GitHub, because the minutes on GitHub can cost money. The user runs `scripts/set-secrets.sh` to store the secrets.
 
 ## Libraries
 
@@ -65,22 +66,22 @@ Update the libraries before a release. Run `cargo update`, `python3 packaging/li
 
 ## How to make a release
 
-Make a release only when the user asks for it. GitHub Actions costs money, so all tests run on this Mac, and GitHub only builds the files.
+Make a release only when the user asks for it. A merge with a new version in `Cargo.toml` starts the release, so do not change the version for a different reason. All tests run on this Mac, and GitHub only builds the files.
 
 1. Go to the latest `main`. The folder must have no other changes.
 2. Select the new version. New features increase the minor number: `1.0.0` to `1.1.0`. Corrections increase the patch number: `1.1.0` to `1.1.1`. If the present version has no tag, use it. Ask the user if the choice is not clear.
 3. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. In `CHANGELOG.md`, move the entries below `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`.
 4. Run `packaging/test.sh`. It tests the game on macOS, Linux, and Windows. Start it in the background, because it needs some minutes, and more than an hour if the container has no saved results. All three systems must pass. If a test fails, correct the problem and run the script again. Do not make a release with a failed test.
-5. Open a pull request, and ask the user to merge it. Then run `git switch main` and `git pull --ff-only`.
-6. If `main` has other new changes now, run `packaging/test.sh` again. The tests must see the same code as the release.
-7. Start the release on GitHub. The workflow makes the tag, the five files, and the release:
+5. Open a pull request. Tell the user that the merge starts the release, and ask the user to merge it.
+6. If `main` gets other new changes before the merge, put them in the branch and run `packaging/test.sh` again. The tests must see the same code as the release.
+7. After the merge, find the run with `gh run list --workflow release.yml --limit 1`. The workflow makes the tag, the four files, and the release. If it did not start, start it by hand:
 
    ```bash
    GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml --repo crayonrebellion/teamcraft -f release=true
    ```
 
-8. Wait for the run in the background with `gh run watch <id> --interval 60 --exit-status`.
-9. Run `gh release view vX.Y.Z --repo crayonrebellion/teamcraft` with the number of the new version. The release must have five files: one for macOS, two for Windows, and two for Linux.
+8. Wait for the run in the background with `gh run watch <id> --interval 60 --exit-status`. If GitHub had no free computer for a job, run `gh run rerun <id> --failed`.
+9. Run `gh release view vX.Y.Z --repo crayonrebellion/teamcraft` with the number of the new version. The release must have four files: one `.dmg`, one `-Setup.exe`, and two `.AppImage`. The games of the players find their update by these names, so never change them.
 10. Give the user the link to the release. If the name of the Mac file contains `test`, tell the user that the secrets of Apple are missing.
 
 Do not move or use a tag again. If a release has a defect, make a new release with a higher patch number.

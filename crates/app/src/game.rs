@@ -5,6 +5,7 @@ use crate::screen::{Interface, Screen};
 use crate::session::{Panel, Session};
 use crate::settings::{self, Key};
 use crate::ui::{self, Panels, Pictures, menu::Menu};
+use crate::update::Updates;
 use egui::{Context, PlatformOutput, RawInput, Rect, Vec2};
 use glam::DVec3;
 use teamcraft_audio::AudioPlayer;
@@ -38,6 +39,7 @@ pub struct Game {
     pub audio: Option<AudioPlayer>,
     pub menu: Menu,
     pub panels: Panels,
+    pub updates: Updates,
     /// The size of the window in pixels, and the number of pixels in one point.
     pub size: (u32, u32),
     pub points: f32,
@@ -66,7 +68,7 @@ impl Game {
         let mut model = Model::default();
         model.load_worlds();
         Self {
-            model, ctx, audio, menu: Menu::default(), panels: Panels::default(), size: (1280, 760), points: 1.0, frame_time: 0.0, longest_time: 0.0, speed: Speed::default(),
+            model, ctx, audio, menu: Menu::default(), panels: Panels::default(), updates: Updates::default(), size: (1280, 760), points: 1.0, frame_time: 0.0, longest_time: 0.0, speed: Speed::default(),
             pictures: Pictures::default(), start: Instant::now(), last_picture: 0.0, last_update: 0.0, wants_exit: false,
         }
     }
@@ -125,7 +127,7 @@ impl Game {
         self.panels.speed = if self.model.session.as_ref().is_some_and(|s| s.panel == Panel::Pause) { self.speed.lines(self.size) } else { vec![] };
         let output = ctx.run_pass(input, |ctx| match &mut self.model.session {
             Some(session) => leaves |= ui::game(ctx, session, &mut self.panels, &mut self.pictures),
-            None => self.menu.show(ctx, &mut self.model),
+            None => self.menu.show(ctx, &mut self.model, &self.updates),
         });
         if leaves {
             self.panels = Panels::default();

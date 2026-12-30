@@ -14,4 +14,8 @@ pub mod session;
 pub mod settings;
 pub mod timer;
 pub mod ui;
+pub mod update;
 pub mod window;
+
+/// The name of the game. The updates use it to find the files of a release.
+pub const NAME: &str = "Teamcraft";
