@@ -4,6 +4,7 @@ use super::*;
 
 impl TexturePainter {
     pub fn main_color(thing: Thing) -> u32 {
+        match thing { Thing::TideTrident => return 0x4FE0D0, Thing::DragonEgg => return 0x6B4FA0, Thing::DragonTreat => return 0xE86A5C, _ => {} }
         if let Some(tool) = tool_of(thing) && thing != Thing::Shears {
             return [0xCF9A5B, 0x8D9490, 0xD98450, 0xD9CFC4, 0xA98CF0][(tool.tier as i32 - 1) as usize];
         }
@@ -68,6 +69,40 @@ impl TexturePainter {
         let light = color + (hex(0xFFFFFF) - color) * 0.45;
         let mut dark = color * 0.6;
         dark.w = 1.0;
+        match thing {
+            Thing::TideTrident => {
+                // A long handle of coral with three points
+                self.line(10.0, 56.0, 38.0, 28.0, 3.2, 0x8E2F50, 1.0);
+                self.line(11.0, 54.0, 38.0, 27.0, 1.2, 0xE0708F, 1.0);
+                self.line(28.0, 18.0, 48.0, 38.0, 3.0, 0x1E8F8A, 1.0);
+                for (x, y) in [(29.0, 19.0), (38.0, 28.0), (47.0, 37.0)] {
+                    let far = if x == 38.0 { 20.0 } else { 14.0 };
+                    self.line(x, y, x + far, y - far, 3.0, main, 1.0);
+                    self.line(x + 2.0, y - 3.0, x + far, y - far - 1.0, 1.1, 0xF2FFFC, 0.9);
+                }
+                return;
+            }
+            Thing::DragonEgg => {
+                self.dab(32.0, 34.0, 19.0, 24.0, 0.0, hex(0x241A3A), 1.0, 0.06);
+                self.dab(32.0, 33.0, 17.5, 22.5, 0.0, color, 1.0, 0.08);
+                for (row, y) in [18.0f32, 26.0, 34.0, 42.0, 50.0].into_iter().enumerate() {
+                    for col in 0..5 {
+                        let x: f32 = 14.0 + col as f32 * 8.0 + (row % 2) as f32 * 4.0;
+                        if ((x - 32.0) / 16.0).powi(2) + ((y - 33.0) / 21.0f32).powi(2) < 1.0 { self.dab(x, y, 4.2, 3.4, 0.0, if (row + col) % 3 == 0 { hex(0x3FD8D0) } else { light }, 0.9, 0.2); }
+                    }
+                }
+                self.dab(25.0, 21.0, 4.0, 6.0, 0.4, hex(0xFFFFFF), 0.8, 0.35);
+                return;
+            }
+            Thing::DragonTreat => {
+                // Meat and honey in the form of a star
+                for i in 0..5 { let a = i as f32 * 2.0 * PI / 5.0 - PI / 2.0; self.dab(32.0 + a.cos() * 13.0, 33.0 + a.sin() * 13.0, 11.0, 7.0, a, hex(0x9A3A30), 1.0, 0.08); self.dab(32.0 + a.cos() * 12.0, 32.0 + a.sin() * 12.0, 9.0, 5.4, a, color, 1.0, 0.1); }
+                self.dab(32.0, 32.0, 9.0, 9.0, 0.0, hex(0xF7B32B), 1.0, 0.12);
+                self.dab(29.5, 29.5, 3.0, 3.0, 0.0, hex(0xFFF0B0), 1.0, 0.3);
+                return;
+            }
+            _ => {}
+        }
         if let Some(tool) = tool_of(thing) && thing != Thing::Shears {
             self.line(14.0, 52.0, 44.0, 22.0, 3.0, 0x7E573C, 1.0);
             self.line(15.0, 50.0, 44.0, 21.0, 1.2, 0xA9805A, 1.0);

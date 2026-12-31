@@ -7,7 +7,7 @@ pub fn height(kind: EntityKindNumber) -> f32 {
 }
 /// The renderer does not know the network, so it has its own short list.
 #[derive(Clone, Copy, PartialEq)]
-pub enum EntityKindNumber { Murkstalker, Gloombell, Thornback, Umbrox }
+pub enum EntityKindNumber { Murkstalker, Gloombell, Thornback, Umbrox, Gulpjaw }
 
 pub fn shapes(kind: EntityKindNumber, position: DVec3, yaw: f32, seconds: f32, speed: f32, is_hurt: bool, is_charging: bool, light: Vec4) -> Vec<Shape> {
     let figure = ShapeBuilder::new(position, yaw, light);
@@ -17,6 +17,7 @@ pub fn shapes(kind: EntityKindNumber, position: DVec3, yaw: f32, seconds: f32, s
         EntityKindNumber::Gloombell => gloombell(&figure, seconds, flash),
         EntityKindNumber::Thornback => thornback(&figure, seconds, speed, is_charging, flash),
         EntityKindNumber::Umbrox => umbrox(&figure, seconds, speed, flash),
+        EntityKindNumber::Gulpjaw => deep::gulpjaw(&figure, seconds, speed, is_charging, flash),
     }
     figure.take()
 }
@@ -227,6 +228,7 @@ pub fn light_ball(position: DVec3, seconds: f32, light: Vec4) -> Vec<Shape> {
 }
 /// A group of boxes in the colors of the power. The parts at the back are smaller. The breath of a mixed dragon has the color of its own stone.
 pub fn breath(power: WolfPower, look: AnimalLook, coat: AnimalCoat, position: DVec3, yaw: f32, seconds: f32, light: Vec4) -> Vec<Shape> {
+    if power.is_great() { return wonders::breath(power, look, coat, position, yaw, seconds, light); }
     let figure = ShapeBuilder::new(position, yaw, light);
     let main = condition::color(power);
     let hot: Paint = match power {

@@ -35,7 +35,13 @@ Thing: u16 {
     Leash,
     // The food plants of version 0.6 and their meals.
     Carrot, Potato, Tomato, Corn, Strawberry, Pumpkin,
-    BakedPotato, RoastedCorn, VegetableStew, PumpkinPie, FruitSalad,}}
+    BakedPotato, RoastedCorn, VegetableStew, PumpkinPie, FruitSalad,
+    /// The egg from the Tide Warden. Each player can place only one in a world.
+    DragonEgg,
+    /// The best food for a large dragon.
+    DragonTreat,
+    /// A strong blade from the Tide Warden.
+    TideTrident,}}
 
 use Thing as T;
 
@@ -70,7 +76,7 @@ pub mod pet_armor {
     }
 }
 
-/// The use of a tool. The level is from 1 (wood) to 5 (starglass).
+/// The use of a tool. The level is from 1 (wood) to 5 (starglass). The trident of the Tide Warden has level 6.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ToolInfo { pub kind: ToolKind, pub tier: u8, pub is_weapon: bool, pub rune: Option<Rune>, pub rune_level: u8 }
 
@@ -79,8 +85,8 @@ impl ToolInfo {
     fn bonus(&self, rune: Rune) -> f32 { if self.rune == Some(rune) { self.rune_level as f32 } else { 0.0 } }
 
     /// The number of times that a player can use the tool.
-    pub fn durability(&self) -> u16 { ([0.0f32, 60.0, 140.0, 240.0, 420.0, 1200.0][self.tier as usize] * (1.0 + 0.6 * self.bonus(Rune::Lasting))) as u16 }
-    pub fn speed(&self) -> f32 { [1.0f32, 2.2, 3.6, 5.5, 8.0, 11.0][self.tier as usize] * (1.0 + 0.3 * self.bonus(Rune::Haste)) }
+    pub fn durability(&self) -> u16 { ([0.0f32, 60.0, 140.0, 240.0, 420.0, 1200.0, 2400.0][self.tier as usize] * (1.0 + 0.6 * self.bonus(Rune::Lasting))) as u16 }
+    pub fn speed(&self) -> f32 { [1.0f32, 2.2, 3.6, 5.5, 8.0, 11.0, 11.0][self.tier as usize] * (1.0 + 0.3 * self.bonus(Rune::Haste)) }
     pub fn damage(&self) -> f32 {
         (if self.is_weapon { 3.0 } else { 2.0 }) + self.tier as f32 * (if self.is_weapon { 1.3 } else { 0.5 }) + 1.6 * self.bonus(Rune::Keen)
     }
@@ -124,6 +130,7 @@ impl Item {
     pub fn makes(self, block: Block) -> bool { self.as_block() == Some(block.kind()) && self.look() == furniture::look(block) }
 
     pub fn largest_count(self) -> u16 {
+        if self.as_thing() == Some(T::DragonEgg) { return 1; }
         if self.tool().is_none() && self.armor().is_none() && self.pet_armor().is_none() && self.as_thing() != Some(T::FishingRod) { 50 } else { 1 }
     }
 
@@ -143,6 +150,7 @@ impl Item {
     pub fn tool(self) -> Option<ToolInfo> {
         let thing = self.as_thing()?;
         if thing == T::Shears { return Some(ToolInfo::new(ToolKind::Shears, 3, false)); }
+        if thing == T::TideTrident { return Some(ToolInfo::new(ToolKind::None, 6, true)); }
         let offset = (thing as u16).checked_sub(T::WoodPick as u16).filter(|o| *o < 20)?;
         let kind = [ToolKind::Pick, ToolKind::Axe, ToolKind::Shovel, ToolKind::None][offset as usize / 5];
         Some(ToolInfo::new(kind, (offset % 5 + 1) as u8, kind == ToolKind::None))
@@ -187,7 +195,7 @@ impl Item {
     pub fn name(self) -> String {
         if let Some(block) = self.as_block() { return block.definition().name.clone(); }
         let Some(thing) = self.as_thing() else { return String::new() };
-        if self.tool().is_some() && thing != T::Shears {
+        if self.tool().is_some() && !matches!(thing, T::Shears | T::TideTrident) {
             let offset = (thing as u16 - T::WoodPick as u16) as usize;
             return format!("{} {}", ["Wood", "Stone", "Copper", "Iron", "Starglass"][offset % 5], ["Pick", "Axe", "Shovel", "Blade"][offset / 5]);
         }
@@ -300,6 +308,8 @@ pub mod mining {
         if kind == K::BeeHive { return vec![s(T::Honeycomb.into(), if random < 0.5 { 2 } else { 3 }), s(K::EmptyHive.into(), 1)]; }
         // A green apple is not ready.
         if kind == K::HangingApple && state != 0 { return vec![]; }
+        // A clam does not live in a satchel. Only its shell and its pearl stay.
+        if kind == K::PearlClam { return if state == 0 { vec![s(K::Nacre.into(), 1), s(T::TidePearl.into(), 1)] } else { vec![s(K::Nacre.into(), 1)] }; }
         // Only the first half of a door or a bed gives the item.
         if !furniture::is_first_half(broken) { return vec![]; }
         let result = kind_drops(kind, tool, random);
@@ -321,6 +331,7 @@ pub mod mining {
             K::SparkLampLit => one(K::SparkLamp.into()),
             K::Stone => one(K::Rubble.into()),
             K::HangingApple => one(T::Apple.into()),
+            K::PearlClam => one(K::Nacre.into()),
             K::DimLantern => one(K::Lantern.into()),
             K::ColdFireplace | K::HotStove | K::LitTelevision => one(kind.usual_kind().into()),
             K::TilledSoil => one(K::Soil.into()),

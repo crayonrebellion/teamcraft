@@ -154,7 +154,7 @@ impl Session {
         let view_columns = settings::read(|s| s.view_columns);
         use BlockKind as K;
         Self {
-            client: GameClient::new(link, profile, code, view_columns as u8), hosting, panel: Panel::None, body: PlayerBody::new(DVec3::ZERO), yaw: 0.0, pitch: 0.0, now: 0.0,
+            client: GameClient::new(link, profile, code, view_columns as u8), hosting, panel: Panel::None, body: PlayerBody::for_player(DVec3::ZERO), yaw: 0.0, pitch: 0.0, now: 0.0,
             guide: Guide::default(), map: WorldMap::default(), tags: vec![], ready_part: 0.0, frames_per_second: 0, save_problem: None, stations: HashSet::from([Station::Hands]),
             slots: [K::StoneBrick, K::ClayBrick, K::AmberPlanks, K::SilverPlanks, K::Glass, K::Lantern, K::AmberLog, K::Turf].map(Item::block),
             mount: None, trader: None, pet_to_name: None, target: None, meshes: vec![], played: vec![], rain: 0.0, tune: None, sounds: sounds::Ears::default(),
@@ -282,6 +282,18 @@ impl Session {
         self.play(Sound::Make, 0.7);
     }
 
+    /// Opens the window for the name of a new dragon when the player does nothing else.
+    fn welcome_dragon(&mut self) {
+        if self.panel != Panel::None || self.client.faint_reason.is_some() { return; }
+        let Some(id) = self.client.nameless_dragon.take() else { return };
+        self.pet_to_name = Some(id);
+        self.play_with(Sound::Roar, 0.9, 1.7, self.client.entities.get(&id).map_or(self.body.position, |e| e.state.position));
+        self.open(Panel::PetName);
+    }
+
+    /// True when the open window is for the first name of a dragon from an egg.
+    pub fn names_a_new_dragon(&self) -> bool { self.pet_to_name.and_then(|id| self.client.entities.get(&id)).is_some_and(|e| AnimalCoat::from_value(e.state.coat).is_colossal) }
+
     pub fn name_pet(&mut self, text: &str) {
         if let Some(pet) = self.pet_to_name { self.client.name_pet(pet, text); }
         self.close_panel();
@@ -345,9 +357,9 @@ impl Session {
 
     fn is_active(&self, effect: Effect) -> bool { self.client.effects.get(&effect).is_some_and(|end| *end > self.now) }
 
-    /// The strength of the Tide Warden from 0 to 1, or None when it sleeps.
-    pub fn warden_strength(&self) -> Option<f32> {
-        self.client.entities.values().find(|e| e.state.kind == EntityKind::TideWarden).map(|e| (e.state.detail >> 8) as f32 / 200.0)
+    /// The strength of the Tide Warden from 0 to 1, or None when it sleeps. The second value is true when it is angry.
+    pub fn warden_strength(&self) -> Option<(f32, bool)> {
+        self.client.entities.values().find(|e| e.state.kind == EntityKind::TideWarden).map(|e| ((e.state.detail >> 8) as f32 / 200.0, e.state.detail >> 5 & 1 != 0))
     }
 
     /// The name of the breath of the dragon that the player rides.
@@ -422,6 +434,7 @@ impl Session {
             self.view_columns = view_columns;
             self.client.set_view_distance(view_columns as u8);
         }
+        self.welcome_dragon();
         self.update_mount();
         let held = self.held().map(|s| s.item).filter(|_| self.client.is_creative);
         self.client.hold(held);
@@ -453,9 +466,10 @@ impl Session {
     fn update_mount(&mut self) {
         let number = self.client.number;
         let mount = self.mount_kind(number);
-        let is_horse = mount == Some(AnimalKind::Horse);
-        self.body.speed_factor = if self.is_active(Effect::Swift) { 1.4 } else { 1.0 } * if is_horse { 1.9 } else { 1.0 };
-        self.body.jump_factor = if self.is_active(Effect::Leap) { 1.35 } else { 1.0 } * if is_horse { 1.3 } else { 1.0 };
+        let is_fanhorn = mount == Some(AnimalKind::Fanhorn);
+        let is_horse = is_fanhorn || mount == Some(AnimalKind::Horse);
+        self.body.speed_factor = if self.is_active(Effect::Swift) { 1.4 } else { 1.0 } * if is_fanhorn { 1.6 } else if is_horse { 1.9 } else { 1.0 };
+        self.body.jump_factor = if self.is_active(Effect::Leap) { 1.35 } else { 1.0 } * if is_fanhorn { 1.9 } else if is_horse { 1.3 } else { 1.0 };
         self.body.extra_height = self.seat_height(number);
         self.body.flight_look = (mount == Some(AnimalKind::Dragon)).then(|| self.direction());
         self.body.fall_limit = self.client.has_soft_fall.then_some(5.0);

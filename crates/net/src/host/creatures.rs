@@ -1,4 +1,5 @@
 use super::depths::WardenState;
+use teamcraft_rules::creature::tide_warden;
 use super::*;
 
 /// The effects of the bites of special wolves.
@@ -78,6 +79,7 @@ impl GameHost {
         if self.settings.mode != Mode::Survival || self.settings.is_peaceful {
             self.creatures.clear();
             self.spores.clear();
+            self.waves.clear();
             return;
         }
         if self.step_number % (3 * 60) == 0 { for number in self.numbers() { self.try_spawn(number); } }
@@ -92,6 +94,7 @@ impl GameHost {
             if self.step_creature(&mut creature, time) { self.creatures.insert(id, creature); } else { self.creatures.remove(&id); }
         }
         self.step_spores(time);
+        self.step_waves(time);
     }
 
     // MARK: Start
@@ -111,8 +114,9 @@ impl GameHost {
         let point = place.floor_center();
         if self.players.values().any(|p| p.pose.position.distance(point) < 14.0) { return; }
         if is_reef {
-            // The area near the well is safe.
-            if point.distance(underglow::ARRIVAL) > 40.0 { for step in 0..2 { self.spawn(C::Tideling, point + v(0.0, step as f64 * 0.01, 0.0)); } }
+            // The area near the well and the villages are safe.
+            if point.distance(underglow::ARRIVAL) <= 40.0 || self.generator.reef_villages().iter().any(|p| flat(p.center() - point).length() < 34.0) { return; }
+            if chance::whole(0..=3) == 0 { self.spawn(C::Gulpjaw, point); } else { for step in 0..2 { self.spawn(C::Tideling, point + v(0.0, step as f64 * 0.01, 0.0)); } }
             return;
         }
         // The strong monsters come only at night, and only outside.
@@ -233,7 +237,7 @@ impl GameHost {
                 walk_around(creature);
             },
             C::Duskwing => self.fly(creature),
-            C::Murkstalker | C::Gloombell | C::Thornback | C::Umbrox => self.step_night(creature, target, time),
+            C::Murkstalker | C::Gloombell | C::Thornback | C::Umbrox | C::Gulpjaw => self.step_night(creature, target, time),
             C::TideWarden => {}
         }
         self.move_body(creature, time);
@@ -287,7 +291,7 @@ impl GameHost {
             if let Some(number) = hit {
                 match spore.kind {
                     SporeKind::Spore => self.hurt(number, 2.0, "The spores made you sleepy."),
-                    SporeKind::Rock => self.hurt(number, 4.0, "The rocks were too heavy."),
+                    SporeKind::Rock => self.hurt(number, 8.0, "The rocks were too heavy."),
                     SporeKind::Light => self.hurt(number, C::Gloombell.strength(), "The gloombell was too bright."),
                 }
             }
@@ -300,7 +304,7 @@ impl GameHost {
         let player = &self.players[&number];
         if !player.vitals.is_alive() || self.step_number - player.last_attack < 18 { return; }
         let (position, tool) = (player.pose.position, player.held_tool());
-        if creature.body.position.distance(position) >= if creature.kind == C::TideWarden { 6.5 } else { 5.0 } { return; }
+        if creature.body.position.distance(position) >= if creature.kind == C::TideWarden { tide_warden::REACH } else { 5.0 } { return; }
         self.note_hit(number, Foe::Creature(id), tool.is_some());
         self.strike(id, tool.map_or(2.0, |t| t.damage()), position, 9.0, number, false);
     }
@@ -368,9 +372,9 @@ impl GameHost {
         use BlockKind as K;
         if !self.is_alive(number) || !self.can_reach(position, number) { return; }
         let Some(block) = self.block(position) else { return };
-        // Doors and wells work for all players. Other blocks in a guarded area do not.
+        // Doors, gates, and wells work for all players. Other blocks in a guarded area do not.
         let kind = block.kind();
-        if !self.can_build(position, number) && !kind.is_door() && !matches!(kind, K::GlowWell | K::TideBell) && !kind.is_bed() { return self.tell(number, "The host guards this area."); }
+        if !self.can_build(position, number) && !kind.is_door() && !kind.is_gate() && !matches!(kind, K::GlowWell | K::TideBell) && !kind.is_bed() { return self.tell(number, "The host guards this area."); }
         if kind.is_fence() { return self.use_fence(position, number); }
         // A stick changes the color or the picture.
         if furniture::has_looks(kind) && self.players[&number].holds(Thing::Stick) { return self.set_both_halves(furniture::next(block), position); }
@@ -383,8 +387,11 @@ impl GameHost {
             K::Piano => self.set_block(furniture::play(block, chance::unit32()), position),
             K::DimLantern => self.set_block(K::Lantern.into(), position),
             K::HangingApple => self.pick_apple(position, number),
+            K::PearlClam if block.state() == 0 => self.open_clam(position, number),
+            K::PearlClam => self.tell(number, "The clam is empty. It makes a new pearl in some minutes."),
             K::BeeHive => self.harvest_hive(position),
             K::AmberDoor | K::SilverDoor | K::NeedleDoor => self.set_door(position, block.state() ^ door_state::OPEN),
+            _ if kind.is_gate() => self.set_block(Block::with(kind, block.state() ^ door_state::OPEN), position),
             K::SparkSwitch => self.set_block(Block::with(kind, block.state() ^ 1), position),
             K::Timer => self.set_block(Block::with(kind, (block.state() + 8) & 31), position),
             _ => match furniture::switch(block) {
@@ -405,9 +412,9 @@ impl GameHost {
     pub(super) fn add_creature_states(&self, all: &mut Vec<EntityState>) {
         all.extend(self.creatures.iter().map(|(id, c)| {
             // The second bit shows a thornback that runs at its target.
-            let mut detail = (c.hurt_time > 0.0) as u16 | ((c.charge_time > 0.0) as u16) << 1;
+            let mut detail = (c.hurt_time > 0.0) as u32 | ((c.charge_time > 0.0) as u32) << 1;
             let strength = c.warden.as_ref().map_or(c.kind.health(), |w| w.strength);
-            if let Some(warden) = &c.warden { detail |= (warden.action as u16) << 1 | (((c.health / strength).clamp(0.0, 1.0) * 200.0) as u16) << 8; }
+            if let Some(warden) = &c.warden { detail |= (warden.action as u32) << 1 | (warden.is_furious as u32) << 5 | (((c.health / strength).clamp(0.0, 1.0) * 200.0).ceil() as u32) << 8; }
             let condition = c.ailments.condition(c.health / strength).value();
             EntityState { condition, ..EntityState::simple(*id, c.kind.into(), detail, c.body.position, c.yaw) }
         }));
@@ -415,7 +422,10 @@ impl GameHost {
             let kind = match spore.kind { SporeKind::Spore => EntityKind::Spore, SporeKind::Rock => EntityKind::TideRock, SporeKind::Light => EntityKind::LightBall };
             EntityState::simple(*id, kind, 0, spore.position, 0.0)
         }));
-        all.extend(self.breaths.iter().map(|(id, b)| EntityState { coat: b.look.1.value(), ..EntityState::simple(*id, EntityKind::Breath, b.power as u16 | (b.look.0 as u16) << 8, b.position, b.yaw) }));
+        all.extend(self.waves.iter().map(|(id, w)| EntityState { coat: ((w.center.x * 16.0) as i32 as u32) as u64, ..EntityState::simple(*id, EntityKind::Shockwave, 0, w.center + v(w.radius, 0.0, 0.0), 0.0) }));
+        all.extend(self.creatures.values().filter_map(|c| c.warden.as_ref()?.beam_state()));
+        all.extend(self.wonder_states());
+        all.extend(self.breaths.iter().map(|(id, b)| EntityState { coat: b.look.1.value(), ..EntityState::simple(*id, EntityKind::Breath, b.power as u32 | (b.look.0 as u32) << 8, b.position, b.yaw) }));
     }
 }
 

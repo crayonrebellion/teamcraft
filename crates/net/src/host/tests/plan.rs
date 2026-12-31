@@ -416,12 +416,17 @@ fn old_and_new_babies_keep_their_ancestors() {
     game.keep_only(&[dragon]);
     let data = game.host.animal_data();
     let read = |data: &[u8], version: u8| super::super::farm::read_animal(&mut ByteReader::new(&data[4..]), version, &mut vec![]).unwrap();
-    let next = read(&data, 5);
+    let next = read(&data, 6);
     assert_eq!((next.breed, next.coat), (7, family));
     // Version 0.8 had three bytes in the place of the coat: the second look, the marks, and the armor.
-    let place = data.windows(4).position(|part| part == family.value().to_le_bytes()).unwrap();
+    let place = data.windows(8).position(|part| part == family.value().to_le_bytes()).unwrap();
+    // Version 0.10 had four bytes for the coat.
     let mut old = data.clone();
-    old.splice(place..place + 4, [8, 3, 1]);
+    old.splice(place + 4..place + 8, []);
+    let next = read(&old, 5);
+    assert_eq!((next.breed, next.coat), (7, family));
+    let mut old = data.clone();
+    old.splice(place..place + 8, [8, 3, 1]);
     let next = read(&old, 4);
     assert_eq!((next.breed, next.coat.family, next.coat.armor), (7, [7, 7, 8, 8], 1));
     assert!(next.coat.is_mixed(7) && next.health == animal.health);

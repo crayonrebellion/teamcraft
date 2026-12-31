@@ -258,7 +258,7 @@ fn a_hit_makes_a_pet_stay_and_never_hurts_it() {
         let breed = game.animal(pet).breed;
         game.c[MIA].change_breed(pet);
         game.step(6);
-        assert_eq!(game.animal(pet).breed, (breed + 1) % kind.breed_count());
+        assert_eq!(game.animal(pet).breed, (breed + 1) % if kind == A::Dragon { A::FIRST_GREAT } else { kind.breed_count() });
     }
 }
 

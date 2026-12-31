@@ -82,9 +82,10 @@ impl BlockKind {
 
     pub fn is_door(self) -> bool { matches!(self, K::AmberDoor | K::SilverDoor | K::NeedleDoor | K::IronDoor) }
     pub fn is_fence(self) -> bool { matches!(self, K::AmberFence | K::SilverFence | K::NeedleFence) }
+    pub fn is_gate(self) -> bool { matches!(self, K::AmberGate | K::SilverGate | K::NeedleGate) }
 }
 
-/// The meaning of the state bits of a door. The two low bits hold the direction.
+/// The meaning of the state bits of a door. The two low bits hold the direction. A gate uses the same bits, but it has no upper half.
 pub mod door_state {
     pub const OPEN: u8 = 4;
     pub const UPPER: u8 = 8;
@@ -106,7 +107,10 @@ fn make_table(make: impl Fn(Block) -> Option<Vec<BlockBox>>) -> Table {
 
 static VISIBLE: LazyLock<Table> = LazyLock::new(|| make_table(visible));
 static WALLS: LazyLock<Table> = LazyLock::new(|| make_table(|block| {
-    if block.kind().is_fence() { Some(vec![BlockBox::new(4, 0, 4, 12, 24, 12, BoxPart::Main)]) } else { furniture::walls(block) }
+    if block.kind().is_fence() { return Some(vec![BlockBox::new(4, 0, 4, 12, 24, 12, BoxPart::Main)]); }
+    // A closed gate is as high as a fence. Everybody can go through an open gate.
+    if block.kind().is_gate() { return Some(if block.state() & door_state::OPEN != 0 { vec![] } else { vec![BlockBox::new(0, 0, 6, 16, 24, 10, BoxPart::Main).turned((block.state() & 3) as usize)] }); }
+    furniture::walls(block)
 }));
 
 fn visible(block: Block) -> Option<Vec<BlockBox>> {
@@ -126,12 +130,30 @@ fn visible(block: Block) -> Option<Vec<BlockBox>> {
     }
     if kind.is_door() { return Some(vec![(if state & door_state::OPEN != 0 { b(0, 0, 0, 3, 16, 16) } else { b(0, 0, 13, 16, 16, 16) }).turned(facing)]); }
     if kind.is_fence() { return Some(vec![b(6, 0, 6, 10, 16, 10)]); }
+    if kind.is_gate() {
+        // Two short posts hold two wings. The wings of an open gate point away from the player.
+        let mut parts = vec![b(0, 3, 7, 2, 16, 9), b(14, 3, 7, 16, 16, 9)];
+        parts.extend(if state & door_state::OPEN != 0 {
+            [0, 14].into_iter().flat_map(|x| [b(x, 5, 1, x + 2, 8, 7), b(x, 11, 1, x + 2, 14, 7), b(x, 5, 0, x + 2, 14, 1)]).collect::<Vec<_>>()
+        } else {
+            vec![b(2, 5, 7, 14, 8, 9), b(2, 11, 7, 14, 14, 9), b(6, 8, 7, 10, 11, 9)]
+        });
+        return Some(parts.into_iter().map(|p| p.turned(facing)).collect());
+    }
     if kind == K::HangingApple {
         return Some(if state == 0 {
             vec![b(5, 5, 5, 11, 11, 11), BlockBox::new(7, 11, 7, 9, 16, 9, BoxPart::Dark), BlockBox::new(9, 11, 7, 12, 12, 9, BoxPart::Metal)]
         } else {
             vec![b(6, 9, 6, 10, 13, 10), BlockBox::new(7, 13, 7, 9, 16, 9, BoxPart::Dark)]
         });
+    }
+    if kind == K::PearlClam {
+        // An empty clam is closed, so a player sees from all sides that it has no pearl.
+        if state != 0 { return Some(vec![b(3, 0, 2, 13, 2, 14), b(1, 1, 3, 15, 4, 13), b(2, 4, 4, 14, 6, 13), b(4, 6, 6, 12, 7, 12)]); }
+        // The lower shell is a flat bowl. The upper shell stands at the back, and it is open.
+        let mut parts = vec![b(3, 0, 2, 13, 2, 14), b(1, 1, 4, 15, 4, 13), b(2, 4, 11, 14, 10, 13), b(3, 9, 9, 13, 13, 12), b(5, 12, 7, 11, 14, 10)];
+        parts.push(BlockBox::new(6, 4, 5, 10, 8, 9, BoxPart::Porcelain));
+        return Some(parts);
     }
     if kind == K::Ladder {
         let mut parts = vec![b(2, 0, 0, 4, 16, 3), b(12, 0, 0, 14, 16, 3)];
@@ -201,7 +223,7 @@ pub mod placement {
             K::FairyLights => (wall <= 4).then_some(wall),
             K::HangingLamp => (wall == 4).then_some(0),
             K::NotGate | K::AndGate | K::Timer => Some(facing),
-            _ if kind.is_door() || furniture::has_direction(kind) => Some(facing),
+            _ if kind.is_door() || kind.is_gate() || furniture::has_direction(kind) => Some(facing),
             K::SparkSwitch => if wall == 5 { Some(0) } else { (wall < 4).then_some((wall + 1) << 1) },
             K::Pusher | K::Puller => Some(direction::nearest(look) as u8),
             _ => Some(0),
@@ -223,7 +245,7 @@ pub mod placement {
                 Some(BlockForm::Slab) => 3,
                 Some(BlockForm::Stairs) => 8,
                 Some(BlockForm::Slope) => 4,
-                None => if kind.is_door() { 4 } else { furniture::state_count(kind).unwrap_or(1) },
+                None => if kind.is_door() || kind.is_gate() { 4 } else { furniture::state_count(kind).unwrap_or(1) },
             },
         }
     }
@@ -235,7 +257,7 @@ pub mod placement {
             K::Ladder | K::Painting | K::WallCabinet | K::Mirror | K::Curtain | K::WallShelf => Some(state & 3),
             K::FairyLights => Some((state & 7).min(4)),
             K::SparkSwitch => Some(if state >> 1 == 0 { 5 } else { (state >> 1) - 1 }),
-            K::SparkWire | K::StepPlate | K::NotGate | K::AndGate | K::Timer | K::Rug | K::FloorLamp | K::FlowerPot => Some(5),
+            K::SparkWire | K::StepPlate | K::NotGate | K::AndGate | K::Timer | K::Rug | K::FloorLamp | K::FlowerPot | K::PearlClam => Some(5),
             K::HangingApple | K::HangingLamp => Some(4),
             kind => (matches!(block.definition().shape, BlockShape::Plant | BlockShape::Mat) || kind.is_door()).then_some(5),
         }

@@ -182,6 +182,43 @@ fn fences_and_closed_doors_stop_the_body() {
 }
 
 #[test]
+fn a_closed_gate_stops_the_body_and_an_open_gate_does_not() {
+    for (is_open, jump) in [(false, false), (false, true), (true, false)] {
+        let mut world = TestWorld::default();
+        for z in -3..=3 { world.put(4, 10, z, BlockKind::AmberFence); }
+        world.put(4, 10, 0, Block::with(BlockKind::AmberGate, 1 | if is_open { door_state::OPEN } else { 0 }));
+        let mut body = at(2.5, 10.0, 0.5);
+        run(&mut body, MoveInput { jump, ..FORWARD }, 2.0, &world, |_| {});
+        assert_eq!(body.position.x > 5.0, is_open, "open {is_open}, jump {jump}");
+    }
+}
+
+#[test]
+fn farm_animals_breed_with_seeds() {
+    let seeds: Item = Thing::GrainSeed.into();
+    for kind in [AnimalKind::Sheep, AnimalKind::Woolback, AnimalKind::Cow, AnimalKind::Pig, AnimalKind::PuddleHen, AnimalKind::ShellTortoise, AnimalKind::Horse] {
+        assert!(kind.breeds_with(seeds) && kind.breeds_with(kind.breeding_food().unwrap()), "{kind:?}");
+    }
+    assert!(!AnimalKind::Wolf.breeds_with(seeds) && !AnimalKind::Dragon.breeds_with(seeds) && !AnimalKind::Villager.breeds_with(seeds));
+}
+
+#[test]
+fn geysers_throw_only_players_up() {
+    struct Vent;
+    impl BlockSource for Vent {
+        fn block(&self, _: i32, y: i32, _: i32) -> Option<Block> { Some(if y == 0 { Block::with(BlockKind::Geyser, 5) } else if y < 0 { BlockKind::Stone.into() } else { Block::AIR }) }
+    }
+    let x = underglow::START as f64 + 10.5;
+    let highest = |mut body: PlayerBody, input: MoveInput| (0..600).map(|_| { body.step(&input, 0.0, &Vent, 1.0 / 60.0); body.position.y }).fold(0.0, f64::max);
+    let place = DVec3::new(x, 1.0, 0.5);
+    let high = highest(PlayerBody::for_player(place), MoveInput::default());
+    assert!((19.0..=22.0).contains(&high), "{high}");
+    assert!(highest(PlayerBody::new(place), MoveInput::default()) < 1.1);
+    assert!(highest(PlayerBody::for_player(place), MoveInput { sneak: true, ..Default::default() }) < 1.1);
+    assert!(highest(PlayerBody::for_player(DVec3::new(0.5, 1.0, 0.5)), MoveInput::default()) < 5.0);
+}
+
+#[test]
 fn players_jump_higher_in_the_underglow() {
     let height = |x: f64| {
         let mut world = TestWorld { floor_edge: i32::MAX, ..Default::default() };
@@ -321,8 +358,10 @@ fn new_trees_fit_near_the_border_of_a_column() {
 #[test]
 fn each_dragon_type_has_a_home() {
     let homes: HashSet<u8> = Biome::ALL.iter().flat_map(|b| AnimalKind::dragons(*b).iter().copied()).collect();
-    assert_eq!(homes.len(), AnimalKind::Dragon.breed_count() as usize);
-    assert!(AnimalKind::Dragon.breed_count() <= 16, "The look of an animal has four bits for the type.");
+    // The last eight types come only from the eggs of the Tide Warden.
+    assert_eq!(homes.len(), AnimalKind::FIRST_GREAT as usize);
+    assert_eq!(AnimalKind::Dragon.breed_count() as usize, homes.len() + AnimalKind::GREAT_COUNT);
+    assert!(AnimalKind::Dragon.breed_count() <= 32, "The look of an animal has five bits for the type.");
 }
 
 // MARK: Items
@@ -385,7 +424,8 @@ fn player_can_get_every_tool() {
     for z in -7..=7 { for x in -7..=7 { add(x * 11, z * 11); } }
     add(underglow::WELL.column().x + 2, 2);
     let mut items: HashSet<Item> = CreatureKind::ALL.iter().flat_map(|k| [k.drops(0.0), k.drops(0.99)]).flatten().map(|s| s.item).collect();
-    // The host tests confirm the gifts of the animals, the crops, and the fish.
+    // The host tests confirm the gifts of the animals, the crops, the fish, and the rewards of the Tide Warden.
+    items.extend([Thing::DragonEgg, Thing::TideTrident].map(Item::thing));
     items.extend(AnimalKind::ALL.iter().flat_map(|k| k.drops(0.0)).map(|s| s.item));
     items.extend(AnimalKind::ALL.iter().filter_map(|k| k.gift()).map(|g| g.0));
     items.extend([Thing::Grain, Thing::Glimmerfin, Thing::TidePearl, Thing::Honeycomb].map(Item::thing));
@@ -581,7 +621,7 @@ fn small_formats_keep_all_values() {
     for breed in 0..8 {
         let look = AnimalLook { is_young: breed % 2 == 0, is_tame: true, is_sitting: breed > 3, is_flying: true, breed, owner_color: 7 - breed, ..Default::default() };
         assert_eq!(AnimalLook::from_detail(look.detail()), look);
-        let coat = AnimalCoat { family: [breed, 15 - breed, 3, 9], pattern: 255 - breed, armor: breed % 4, is_growling: breed > 2 };
+        let coat = AnimalCoat { family: [breed, 31 - breed, 3, 20], pattern: 255 - breed, armor: breed % 4, is_growling: breed > 2, is_colossal: breed > 13, growth: breed * 2, is_hungry: breed == 5, is_egg: breed == 6 };
         assert_eq!(AnimalCoat::from_value(coat.value()), coat);
     }
     for value in 0..=u16::MAX >> 1 {

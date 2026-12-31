@@ -1,4 +1,5 @@
 use super::*;
+use crate::host::WardenAction;
 use {BlockKind as K, Thing as T};
 
 #[test]
@@ -47,32 +48,153 @@ fn treasure_chest_has_items_only_one_time() {
     assert!(game.host.drops.len() >= before + 3);
 }
 
-#[test]
-fn warden_fights_and_gives_the_light_back() {
-    let mut game = Game::field();
-    game.host.settings.is_peaceful = false;
-    game.host.set_time(0.5);
-    game.give(MIA, T::StarglassBlade, 1);
+/// The result of one fight in the arena: the seconds, the part of the health that the Tide Warden lost, and the actions that it used.
+struct Fight { seconds: f64, part: f32, actions: HashSet<u32>, lowest: f32, has_won: bool }
+
+/// A player walks and jumps as a person does, with a reaction time of 0.3 seconds. The player drinks a small number of drinks.
+fn fight(game: &mut Game, is_skilled: bool, drinks: usize) -> Fight {
     let id = game.host.wake_warden();
-    // The test moves the Tide Warden to the field, because the arena is not in memory.
-    game.host.move_creature(id, game.place + v(3.0, 0.0, 0.0));
-    let (mut actions, mut lowest, mut hits) = (HashSet::new(), 20.0f32, 0);
-    while game.host.creatures.contains_key(&id) && hits < 400 {
+    let (mut place, mut drinks) = (game.place, drinks);
+    let mut result = Fight { seconds: 0.0, part: 0.0, actions: HashSet::new(), lowest: 20.0, has_won: false };
+    let mut old = (WardenAction::Roar, 0.0);
+    let mut jump = 0.0f64;
+    for step in 0..60 * 600 {
+        let Some(creature) = game.host.creatures.get(&id) else { result.has_won = true; break };
+        let state = creature.warden.clone().unwrap();
+        let (giant, yaw) = (creature.body.position, creature.yaw);
+        result.part = 1.0 - creature.health / state.strength;
+        result.seconds = step as f64 / 60.0;
+        let offset = flat(place - giant);
+        let (far, out) = (offset.length(), offset.normalize_or_zero());
+        if state.action != old.0 { old = (state.action, result.seconds); }
+        let has_seen = result.seconds - old.1 > 0.3;
+        let side = v(-out.z, 0.0, out.x);
+        let mut way = if far > 5.5 { -out } else { DVec3::ZERO };
+        if is_skilled && has_seen {
+            match state.action {
+                WardenAction::Slam => { if state.time_left < 0.25 && jump <= 0.0 { jump = 0.9; } }
+                WardenAction::Crouch | WardenAction::Charge => {
+                    let front = v(yaw.sin() as f64, 0.0, -yaw.cos() as f64);
+                    let right = v(-front.z, 0.0, front.x);
+                    way = if offset.dot(right) > 0.0 { right } else { -right };
+                }
+                WardenAction::Stare | WardenAction::Beam => way = side,
+                WardenAction::ThrowRocks => way = side,
+                _ => {}
+            }
+            if game.host.waves.values().any(|w| (flat(place - w.center).length() - w.radius).abs() < 2.4) && jump <= 0.0 { jump = 0.7; }
+        }
+        jump -= 1.0 / 60.0;
+        let is_up = jump > 0.0;
+        if !is_up || step % 2 == 0 { place += way * 5.0 / 60.0; }
+        place.y = game.place.y + if is_up { 1.2 } else { 0.0 };
+        if step % 3 == 0 { game.c[MIA].move_to(PlayerPose { is_on_ground: !is_up, ..on_ground(place, yaw_to(-offset)) }); }
+        // The small monsters come first.
+        let near = game.host.creatures.iter().filter(|(i, c)| **i != id && c.body.position.distance(place) < 4.0).map(|(i, _)| *i).next();
+        if let Some(other) = near.filter(|_| step % 20 == 0 && is_skilled) { game.c[MIA].attack(other); } else if step % 20 == 0 && far < 8.0 { game.c[MIA].attack(id); }
+        game.step(1);
+        if let Some(entity) = game.c[MIA].entities.get(&id) { result.actions.insert(entity.state.detail >> 1 & 15); }
+        result.lowest = result.lowest.min(game.health());
+        if !game.host.players.values().next().unwrap().vitals.is_alive() { break; }
+        if game.health() < 8.0 && drinks > 0 { drinks -= 1; game.heal(); }
+    }
+    result
+}
+
+fn arena(armor: [Thing; 4], blade: Thing) -> Game {
+    let mut game = super::deep::below(settings(Mode::Survival), None, |_| underglow::BELL + IVec3::new(3, 0, 4));
+    game.host.settings.keeps_items = true;
+    game.hold(MIA, item(blade, 1));
+    let number = game.c[MIA].number;
+    let player = game.host.player_mut(number);
+    for (slot, part) in armor.into_iter().enumerate() { player.armor.exchange(Some(item(part, 1)), slot); }
+    game
+}
+
+#[test]
+fn one_prepared_player_can_win_against_the_warden() {
+    let mut game = arena([T::StarglassHelmet, T::StarglassVest, T::StarglassLegGuards, T::StarglassBoots], T::StarglassBlade);
+    let result = fight(&mut game, true, 4);
+    assert!(result.has_won, "{} of the health after {} seconds", result.part, result.seconds);
+    assert!((60.0..480.0).contains(&result.seconds), "{} seconds", result.seconds);
+    assert!((0..=8).filter(|a| *a != WardenAction::ThrowRocks as u32).all(|a| result.actions.contains(&a)), "{:?}", result.actions);
+    assert!(result.lowest < 16.0);
+    game.step(60);
+    assert_eq!(game.count(T::TidePearl), 4);
+    assert!(game.c[MIA].glimmer >= 400 && game.c[MIA].is_light_back);
+    let eggs = |g: &Game| g.host.drops.values().filter(|d| d.stack.item == T::DragonEgg.into()).count() as i64 + g.count(T::DragonEgg);
+    assert_eq!(eggs(&game), 1);
+    // A player who placed an egg gets other things.
+    game.host.settings.dragon_eggs.insert("Mia".into(), 14);
+    let id = game.host.wake_warden();
+    let number = game.c[MIA].number;
+    game.host.creatures.get_mut(&id).unwrap().warden.as_mut().unwrap().action = WardenAction::Rest;
+    game.host.creatures.get_mut(&id).unwrap().health = 1.0;
+    game.host.strike(id, 5.0, DVec3::ZERO, 0.0, number, false);
+    game.step(6);
+    assert_eq!((eggs(&game), game.count(T::TideTrident), game.count(T::DragonTreat)), (1, 1, 5));
+}
+
+#[test]
+fn a_player_without_preparation_loses_against_the_warden() {
+    let mut game = arena([T::CopperHelmet, T::CopperVest, T::CopperLegGuards, T::CopperBoots], T::IronBlade);
+    let result = fight(&mut game, false, 4);
+    assert!(!result.has_won && result.part < 0.7, "{}", result.part);
+    // With good armor, a player who does not move away also loses.
+    let mut game = arena([T::StarglassHelmet, T::StarglassVest, T::StarglassLegGuards, T::StarglassBoots], T::StarglassBlade);
+    let result = fight(&mut game, false, 4);
+    assert!(!result.has_won, "{} seconds", result.seconds);
+}
+
+#[test]
+fn the_warden_throws_rocks_at_a_player_who_stays_away() {
+    let mut game = arena([T::StarglassHelmet, T::StarglassVest, T::StarglassLegGuards, T::StarglassBoots], T::StarglassBlade);
+    let id = game.host.wake_warden();
+    let mut rocks = HashSet::new();
+    for _ in 0..160 {
+        // The Tide Warden stays at its place, so the distance is always large.
+        game.host.move_creature(id, game.place + v(16.0, 0.0, 0.0));
         game.c[MIA].move_to(on_ground(game.place, 0.0));
-        game.c[MIA].attack(id);
-        game.step(18);
-        hits += 1;
-        if let Some(entity) = game.c[MIA].entities.get(&id) { actions.insert(entity.state.detail >> 1 & 3); }
-        lowest = lowest.min(game.health());
+        game.heal();
+        game.step(12);
+        rocks.extend(game.host.spores.keys().copied());
+    }
+    assert!(rocks.len() >= 5);
+}
+
+#[test]
+fn a_jump_goes_over_the_wave() {
+    let mut game = Game::empty();
+    game.host.settings.is_peaceful = false;
+    for (is_up, is_hurt) in [(true, false), (false, true)] {
+        game.host.waves.insert(7, crate::host::depths::Wave { center: game.place + v(-4.0, 0.0, 0.0), radius: 2.0, hits: HashSet::new() });
+        for _ in 0..30 {
+            game.c[MIA].move_to(PlayerPose { is_on_ground: !is_up, ..on_ground(game.place + v(0.0, if is_up { 0.8 } else { 0.0 }, 0.0), 0.0) });
+            game.step(2);
+        }
+        assert_eq!(game.health() < 19.0, is_hurt);
+        game.host.waves.clear();
         game.heal();
     }
-    assert!(hits > 20 && hits < 400, "{hits} hits");
-    assert!(actions.contains(&1) && actions.contains(&3), "{actions:?}");
-    assert!(lowest < 20.0);
-    game.step(6);
-    assert_eq!(game.count(T::TidePearl), 2);
-    assert!(game.c[MIA].glimmer >= 250);
-    assert!(game.c[MIA].is_light_back);
+}
+
+#[test]
+fn a_pillar_stops_the_beam() {
+    for has_pillar in [true, false] {
+        let mut game = Game::empty();
+        game.host.settings.is_peaceful = false;
+        let feet = BlockPosition::at(game.place);
+        if has_pillar { for y in 0..6 { for z in -1..=1 { game.host.edit(K::StoneBrick, feet + IVec3::new(2, y, z)); } } }
+        let id = game.host.wake_warden();
+        game.host.move_creature(id, game.place + v(12.0, 0.0, 0.0));
+        let warden = game.host.creatures.get_mut(&id).unwrap().warden.as_mut().unwrap();
+        (warden.action, warden.time_left, warden.beam.1) = (WardenAction::Beam, 3.0, game.place);
+        for _ in 0..20 {
+            game.c[MIA].move_to(on_ground(game.place, 0.0));
+            game.step(3);
+        }
+        assert_eq!(game.health() >= 19.0, has_pillar, "{}", game.health());
+    }
 }
 
 #[test]

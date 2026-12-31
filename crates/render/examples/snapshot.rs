@@ -119,6 +119,8 @@ fn main() {
     match option("place").as_deref() {
         Some("reef") => (x, z) = (underglow::CENTER.x as f64, 0.0),
         Some("arena") => (x, z) = (underglow::BELL.x as f64, underglow::BELL.z as f64 + 14.0),
+        Some("glimfolk") => { let v = terrain.reef_villages()[number("number", 0.0) as usize % 3]; (x, z) = (v.x as f64 + number("dx", 0.0), v.z as f64 + number("dz", 30.0)) }
+        Some("shrine") => { let v = terrain.reef_shrines()[number("number", 0.0) as usize % 5]; (x, z) = (v.x as f64 + number("dx", 0.0), v.z as f64 + number("dz", 14.0)) }
         Some("village") => if let Some(v) = terrain.nearest_village(0, 0) { (x, z) = (v.center.x as f64 + number("dx", 0.0), v.center.z as f64 + number("dz", 30.0)) },
         _ => {}
     }
@@ -130,7 +132,20 @@ fn main() {
     let start = Instant::now();
     let columns = (0..side * side).into_par_iter().map(|i| terrain.make_column(ColumnPosition::new(first.x + i % side, first.z + i / side))).collect();
     let mut area = Area { columns, first, side, origin: BlockPosition::new(x as i32, ground.height, z as i32) };
-    if let Some(home) = option("home") { if home == "rooms" { area.add_rooms(); } else { area.add_home(home == "field"); } }
+    // --home plain makes a large flat field, and --home pen makes a field with the three fences and their gates.
+    if matches!(option("home").as_deref(), Some("plain" | "pen")) { for z in -44..=44 { for x in -44..=44 { for y in 0..=60 { area.put(x, y, z, Block::AIR); } area.put(x, -1, z, Block::new(K::Turf)); } } }
+    if option("home").as_deref() == Some("pen") {
+        for (part, (fence, gate)) in [(K::AmberFence, K::AmberGate), (K::SilverFence, K::SilverGate), (K::NeedleFence, K::NeedleGate)].into_iter().enumerate() {
+            for x in 0..5 { area.put(part as i32 * 5 - 7 + x, 0, -5, if x == 2 { Block::with(gate, if part == 1 { 4 } else { 0 }) } else { Block::new(fence) }); }
+        }
+        // The blocks of the Underglow are behind the fences.
+        for (i, block) in [Block::new(K::Nacre), Block::new(K::KelpWeave), Block::new(K::BubbleGlass), Block::new(K::JellyLamp), Block::new(K::PearlClam), Block::with(K::PearlClam, 1), Block::new(K::Geyser)].into_iter().enumerate() { area.put(i as i32 * 2 - 6, 0, -8, block); area.put(i as i32 * 2 - 6, 0, -3, block); }
+    }
+    else if option("home").as_deref() == Some("plain") {}
+    else if let Some(home) = option("home") { if home == "rooms" { area.add_rooms(); } else { area.add_home(home == "field"); } }
+    // The Underglow has a different height than the surface, so the ground is the first block below the camera.
+    let level = if is_reef { (1..y as i32).rev().find(|h| area.block(x as i32, h - 1, z as i32).definition().is_solid).unwrap_or(level) } else { level };
+    let y = if is_reef && option("y").is_none() { level as f64 + number("up", 9.0) } else { y };
     let cave = option("cave").and_then(|c| c.parse().ok()).map(|c: usize| area.light_cave(c, number("low", 12.0) as i32, number("high", 60.0) as i32));
     let terrain_time = start.elapsed();
     let start = Instant::now();
@@ -174,6 +189,17 @@ fn main() {
             let (far, across) = if i < 3 { (6.5, (i as f64 - 1.0) * 5.4) } else { (13.0, (i as f64 - 4.5) * 5.6) };
             show(AnimalKind::Dragon, AnimalLook { is_tame: i == 1, breed: 7 + i, owner_color: 1, ..look }, 0, place(far, across, 0.0), 0.8, 0.0);
         },
+        // Colossal dragons, their eggs, or their breaths: --breed 14 --count 4 --wide 8 --growth 63 --egg 40 --breath 0 --wonder 1.2 --weak 1
+        Some("great") => for i in 0..number("count", 1.0) as u8 {
+            let across = (i as f64 - (number("count", 1.0) - 1.0) / 2.0) * number("wide", 8.0);
+            let (breed, p) = (number("breed", 14.0) as u8 + i, place(number("far", 9.0), across, number("rise", 0.0)));
+            let coat = AnimalCoat { is_colossal: true, is_egg: option("egg").is_some(), growth: option("egg").map_or(number("growth", 0.0), |e| e.parse().unwrap()) as u8, ..Default::default() };
+            let (look, yaw, seconds) = (AnimalLook { breed, is_flying: option("fly").is_some(), is_tame: option("tame").is_some(), ..look }, camera.yaw + number("turn", 2.3) as f32, number("seconds", 1.3) as f32);
+            let power = AnimalKind::dragon_power(breed);
+            more.extend(if option("wonder").is_some() { wonders::wonder(power, option("weak").is_none(), look, coat, p, number("wonder", 1.0) as f32, seconds, light) }
+                else if option("breath").is_some() { night::breath(power, look, coat, p, yaw, seconds, light) }
+                else { animal(AnimalKind::Dragon, look, coat, Condition::default(), &AnimalScene { position: p, yaw, seconds, light, ..Default::default() }) });
+        }
         // One dragon near the camera: --breed 9
         Some("dragon") => show(AnimalKind::Dragon, AnimalLook { breed: number("breed", 7.0) as u8, is_flying: option("fly").is_some(), ..look }, 0, place(number("far", 7.0), 0.0, 0.0), number("turn", 0.8) as f32, 0.0),
         Some("animals") => {
@@ -194,8 +220,8 @@ fn main() {
             let (p, yaw) = (place(number("far", 3.0), 0.0, number("rise", 0.0)), camera.yaw + PI + 0.5);
             more.extend(match number("number", 0.0) as i32 {
                 0 => creatures::gloomcap(p, yaw, 1.3, false, light), 1 => creatures::rattlekin(p, yaw, 1.3, false, light), 2 => creatures::duskwing(p, yaw, 1.3, false, light), 3 => reef::tideling(p, yaw, 1.3, false, light),
-                4 => reef::warden(p, yaw, 1.0, 1.0, 0, false, light),
-                n => night::shapes([N::Murkstalker, N::Gloombell, N::Thornback, N::Umbrox][(n - 5) as usize], p, yaw, 1.3, 0.0, false, false, light),
+                4 => warden::warden(p, yaw, 1.0, 1.0, warden::WardenPose { action: number("action", 0.0) as u32, is_furious: option("fury").is_some(), is_hurt: false }, light),
+                n => night::shapes([N::Murkstalker, N::Gloombell, N::Thornback, N::Umbrox, N::Gulpjaw][(n - 5) as usize], p, yaw, 1.3, 0.0, false, option("charge").is_some(), light),
             });
         }
         // Two usual animals at the sides, and four babies between them: --kind Dragon --breed 7 --other 8
@@ -227,6 +253,9 @@ fn main() {
             use night::EntityKindNumber as N;
             for (kind, far, across) in [(N::Murkstalker, 4.4, 2.4), (N::Gloombell, 6.0, -1.2), (N::Thornback, 6.4, 1.6), (N::Umbrox, 8.4, 4.4)] { more.extend(night::shapes(kind, place(far, across, 0.0), yaw, 1.3, 0.0, false, false, light)); }
         }
+        Some("glimfolk") => for i in 0..4u8 {
+            more.extend(animal(AnimalKind::Villager, AnimalLook { is_happy: i == 2, breed: 5 + i, ..look }, AnimalCoat { pattern: 5 * i + 1, ..Default::default() }, Condition::default(), &AnimalScene { position: place(number("far", 3.4), (i as f64 - 1.5) * 1.1, 0.0), yaw: camera.yaw + PI + 0.3, seconds: 1.3, light, ..Default::default() }));
+        },
         Some("people") => for i in 0..5u8 {
             show(AnimalKind::Villager, AnimalLook { is_happy: i == 2, breed: i, ..look }, 0, place(3.4, (i as f64 - 2.0) * 0.95, 0.0), 0.3, 0.0);
         },
@@ -241,9 +270,15 @@ fn main() {
             shapes.extend(explorer::shapes(position, yaw, 0.0, i as i32, 0.0, 0.0, false, false, true, 1.0, None, &[], Vec4::new(0.4, 0.8, 0.65, 0.45)));
         }
     }
-    if option("place").as_deref() == Some("arena") {
+    // --place arena --attack 1 shows the wave and the beam.
+    if option("attack").is_some() {
+        let feet = DVec3::new(underglow::BELL.x as f64 + 0.5, 60.0, underglow::BELL.z as f64 - 9.0);
+        shapes.extend(warden::warden(feet, PI, 1.0, 1.0, warden::WardenPose { action: 7, is_furious: true, is_hurt: false }, light));
+        shapes.extend(warden::shockwave(feet, 11.0, 1.0, light));
+        shapes.extend(warden::beam(teamcraft_rules::creature::tide_warden::mouth(feet, PI), feet + DVec3::new(7.0, 0.0, 15.0), true, true, 1.0, light));
+    } else if option("place").as_deref() == Some("arena") {
         let bell = DVec3::new(underglow::BELL.x as f64 + 0.5, 60.0, underglow::BELL.z as f64);
-        for i in 0..4 { shapes.extend(reef::warden(bell + DVec3::new(i as f64 * 5.0 - 7.5, 0.0, -2.0), PI, 1.0, 1.0, i, false, light)); }
+        for i in 0..4 { shapes.extend(warden::warden(bell + DVec3::new(i as f64 * 12.0 - 18.0, 0.0, -9.0), PI, 1.0, 1.0, warden::WardenPose { action: i, is_furious: i == 1, is_hurt: false }, light)); }
         for i in 0..3 { shapes.extend(reef::tideling(bell + DVec3::new(i as f64 * 2.0 - 2.0, 0.0, 7.0), PI + 0.4, 1.0 + i as f32, false, light)); }
     }
     let mut overlays = if option("hand").is_some() { held::first_person(Some(Item::thing(Thing::CopperPick)), 1, &camera, 0.0, glam::Vec2::ZERO, light) } else { vec![] };

@@ -33,6 +33,16 @@ pub fn held_boxes(item: Item) -> Vec<HeldBox> {
     }
     match item.as_thing() {
         Some(T::Stick) => return vec![b([0.0, 0.16, 0.0], [0.028, 0.30, 0.028], wood, 0.0)],
+        Some(T::TideTrident) => {
+            let (coral, blue) = (rgb(0xB03F62).skin(Skin::Cap), color.skin(Skin::Metal));
+            let mut boxes = vec![b([0.0, 0.18, 0.0], [0.026, 0.42, 0.026], coral, 0.0), b([0.0, 0.60, 0.0], [0.028, 0.030, 0.15], blue, 0.2)];
+            for (z, high) in [(-0.13, 0.13), (0.0, 0.19), (0.13, 0.13)] { boxes.push(b([0.0, 0.61 + high, z], [0.020, high, 0.026], blue * 1.2, 0.5)); }
+            return boxes;
+        }
+        Some(T::DragonEgg) => {
+            let shell = color.skin(Skin::Scales);
+            return vec![b([0.0, 0.16, 0.0], [0.13, 0.15, 0.13], shell, 0.0), b([0.0, 0.33, 0.0], [0.09, 0.04, 0.09], shell * 1.15, 0.0), b([0.0, 0.0, 0.0], [0.09, 0.03, 0.09], shell * 0.8, 0.0), b([0.0, 0.17, 0.0], [0.134, 0.03, 0.134], rgb(0x3FD8D0), 0.7)];
+        }
         Some(T::Bone) => {
             let mut boxes = vec![b([0.0, 0.14, 0.0], [0.032, 0.17, 0.032], color, 0.0)];
             for y in [-0.03, 0.31] { for z in [-0.045, 0.045] { boxes.push(b([0.0, y, z], [0.036; 3], color, 0.0)); } }

@@ -28,14 +28,14 @@ pub const BELL: BlockPosition = BlockPosition::new(CENTER.x, 60, 190);
 pub fn contains_x(x: f64) -> bool { x >= START as f64 }
 pub fn contains_column(position: ColumnPosition) -> bool { position.x >= START >> 5 }
 
-/// The area near the well and the area of the Tide Warden stay open.
-fn is_reef_free(x: i32, z: i32) -> bool {
-    let (x, z) = (x as f32, z as f32);
-    let far = ARENA_RADIUS + 6.0;
-    x * x + z * z > 100.0 && x * x + (z - ARENA_Z) * (z - ARENA_Z) > far * far
-}
-
 impl TerrainGenerator {
+    /// The area near the well, the area of the Tide Warden, and the villages stay open.
+    pub(crate) fn is_reef_free(&self, x: i32, z: i32) -> bool {
+        let (fx, fz) = (x as f32, z as f32);
+        let far = ARENA_RADIUS + 6.0;
+        fx * fx + fz * fz > 100.0 && fx * fx + (fz - ARENA_Z) * (fz - ARENA_Z) > far * far && self.is_wild_reef(x, z)
+    }
+
     /// The height of the reef. The values are relative to the center.
     pub(crate) fn reef_height(&self, x: f32, z: f32) -> i32 {
         let distance = (x * x + z * z).sqrt();
@@ -44,6 +44,7 @@ impl TerrainGenerator {
         let to_arena = (x * x + (z - ARENA_Z) * (z - ARENA_Z)).sqrt();
         height = 60.0 + (height - 60.0) * smooth(ARENA_RADIUS, ARENA_RADIUS + 26.0, to_arena);
         height += smooth(RADIUS - 50.0, RADIUS, distance) * 170.0;
+        height = self.flatten_reef(x, z, height);
         (height.round() as i32).clamp(40, 236)
     }
 
@@ -67,14 +68,24 @@ impl TerrainGenerator {
         for z in 0..32usize {
             for x in 0..32usize {
                 let height = heights[x | z << 5];
-                if !(54..120).contains(&height) || !is_reef_free(base_x + x as i32, base_z + z as i32) { continue; }
+                if !(54..120).contains(&height) || !self.is_reef_free(base_x + x as i32, base_z + z as i32) { continue; }
                 let chance = position_unit(base_x + x as i32, 43, base_z + z as i32, self.seed);
                 if chance < 0.07 { buffer[Section::index(x, height as usize, z)] = if chance < 0.022 { K::GlowKelp } else { K::SeaFan }.into(); }
             }
         }
         self.place_corals(&mut buffer, base_x, base_z);
+        self.place_reef_places(&mut buffer, base_x, base_z);
         place_reef_buildings(&mut buffer, base_x, base_z);
         Column::new(position, &buffer)
+    }
+
+    /// The lowest and the highest block of the island at this place, or None.
+    pub(crate) fn island(&self, x: i32, z: i32) -> Option<(i32, i32)> {
+        let (fx, fz) = (x as f32, z as f32);
+        let (distance, field) = ((fx * fx + fz * fz).sqrt(), self.cavern.sample(fx / 46.0, 3.5, fz / 46.0));
+        if distance <= 44.0 || distance >= RADIUS - 60.0 || field <= 0.26 || self.is_below_open_sky(x, z) { return None; }
+        let (middle, size) = (108 + (self.land.sample(fx / 130.0, 9.5, fz / 130.0) * 26.0) as i32, (field - 0.26) * 34.0);
+        Some((middle - (size * 1.7) as i32, middle + (size * 0.4) as i32))
     }
 
     /// Islands of stone are in the air above the reef. Starglass is in some of them.
@@ -82,11 +93,7 @@ impl TerrainGenerator {
         for z in 0..32usize {
             for x in 0..32usize {
                 let (wx, wz) = (base_x + x as i32, base_z + z as i32);
-                let (fx, fz) = (wx as f32, wz as f32);
-                let (distance, field) = ((fx * fx + fz * fz).sqrt(), self.cavern.sample(fx / 46.0, 3.5, fz / 46.0));
-                if distance <= 44.0 || distance >= RADIUS - 60.0 || field <= 0.26 { continue; }
-                let (middle, size) = (108 + (self.land.sample(fx / 130.0, 9.5, fz / 130.0) * 26.0) as i32, (field - 0.26) * 34.0);
-                let (low, high) = (middle - (size * 1.7) as i32, middle + (size * 0.4) as i32);
+                let Some((low, high)) = self.island(wx, wz) else { continue };
                 for y in low..=high {
                     let random = position_hash(wx, y, wz, self.seed);
                     let kind = if y == high { K::ReefSand } else if y == low && random & 3 == 0 { K::TealCoral }
@@ -107,7 +114,7 @@ impl TerrainGenerator {
                 if random % 100 >= 58 { continue; }
                 let (x, z) = (cx * 11 + 2 + ((random >> 8) % 7) as i32, cz * 11 + 2 + ((random >> 12) % 7) as i32);
                 let ground = self.reef_height(x as f32, z as f32);
-                if ground >= 120 || !is_reef_free(x, z) || ((x * x + z * z) as f32).sqrt() <= 16.0 { continue; }
+                if ground >= 120 || !self.is_reef_free(x, z) || ((x * x + z * z) as f32).sqrt() <= 16.0 { continue; }
                 let kind = [K::RoseCoral, K::GoldCoral, K::TealCoral][((random >> 16) % 3) as usize];
                 let mut put = |dx: i32, dy: i32, dz: i32| {
                     let (px, pz) = (x + dx - base_x, z + dz - base_z);

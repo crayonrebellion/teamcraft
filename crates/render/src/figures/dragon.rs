@@ -1,4 +1,4 @@
-//! The fourteen types of dragons.
+//! The body of all dragons, and the special parts of the fourteen usual types. The file `colossal.rs` has the parts of the other eight types.
 
 use super::*;
 
@@ -8,9 +8,16 @@ pub static DRAGON_SIZE: f32 = 2.0;
 pub fn size(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f32 {
     if kind == AnimalKind::Dragon { DRAGON_SIZE * coat.dragon_scale(breed) as f32 } else { 1.0 }
 }
+/// The height of the high saddle on a colossal dragon, in blocks
+pub fn saddle_rise(coat: AnimalCoat) -> f32 { if coat.is_colossal && !coat.is_egg { coat.dragon_scale(0) as f32 * 0.5 - 0.5 } else { 0.0 } }
 /// The type of the body. The order is the same as the order of the coats.
 #[derive(Clone, Copy, PartialEq)]
-pub enum DragonBody { Ember, Cinder, Rime, Gale, Bloom, Crag, Moss, Tide, Sol, Prism, Glacier, Dusk, Glow, Dune }
+pub enum DragonBody { Ember, Cinder, Rime, Gale, Bloom, Crag, Moss, Tide, Sol, Prism, Glacier, Dusk, Glow, Dune, Aurora, Abyss, Clockwork, Nebula, Plume, Lantern, Phantom, Hive }
+
+impl DragonBody {
+    /// True for the types from the eggs of the Tide Warden.
+    pub fn is_great(self) -> bool { self as u8 >= AnimalKind::FIRST_GREAT }
+}
 
 pub fn dragon_body(breed: u8) -> DragonBody {
     body_of(breed)
@@ -38,17 +45,24 @@ fn girth(breed: u8) -> f32 {
         DragonBody::Glacier => 1.28,
         DragonBody::Dusk => 0.84,
         DragonBody::Glow => 1.08,
+        DragonBody::Abyss | DragonBody::Hive => 1.16,
+        DragonBody::Clockwork => 1.1,
+        DragonBody::Aurora | DragonBody::Phantom => 0.86,
         _ => 1.0,
     }
 }
 #[derive(Clone, Copy)]
 struct DragonCoat { main: u32, back: u32, belly: u32, wing: u32, stone: u32 }
 /// The colors of each type. The order is the same as the order of the bodies.
-static DRAGONS: [DragonCoat; 14] = [DragonCoat { main: 0xB5462E, back: 0x5A2A2E, belly: 0xF2B45A, wing: 0xE07A3A, stone: 0xFF8A2E }, DragonCoat { main: 0x443B40, back: 0xD9622E, belly: 0x7A5A50, wing: 0xA8402A, stone: 0xFF6A2E }, DragonCoat { main: 0xA9D4E6, back: 0x5C8FBF, belly: 0xF2FAFF, wing: 0x7FB6DC, stone: 0x8FE4FF }, DragonCoat { main: 0x5A5FA8, back: 0x2E3368, belly: 0xF2D95A, wing: 0x7D84D6, stone: 0xFFE75A }, DragonCoat { main: 0x7FB56A, back: 0x3F7A55, belly: 0xF6C7D4, wing: 0xE89AB6, stone: 0xFF7FA8 }, DragonCoat { main: 0x9A8C78, back: 0x5E564C, belly: 0xD9CDB4, wing: 0x7E9A6C, stone: 0xE8D2A0 }, DragonCoat { main: 0x3E6B34, back: 0x6B4A2C, belly: 0xB9C77A, wing: 0x5FA03C, stone: 0xB8F04A },
+static DRAGONS: [DragonCoat; 22] = [DragonCoat { main: 0xB5462E, back: 0x5A2A2E, belly: 0xF2B45A, wing: 0xE07A3A, stone: 0xFF8A2E }, DragonCoat { main: 0x443B40, back: 0xD9622E, belly: 0x7A5A50, wing: 0xA8402A, stone: 0xFF6A2E }, DragonCoat { main: 0xA9D4E6, back: 0x5C8FBF, belly: 0xF2FAFF, wing: 0x7FB6DC, stone: 0x8FE4FF }, DragonCoat { main: 0x5A5FA8, back: 0x2E3368, belly: 0xF2D95A, wing: 0x7D84D6, stone: 0xFFE75A }, DragonCoat { main: 0x7FB56A, back: 0x3F7A55, belly: 0xF6C7D4, wing: 0xE89AB6, stone: 0xFF7FA8 }, DragonCoat { main: 0x9A8C78, back: 0x5E564C, belly: 0xD9CDB4, wing: 0x7E9A6C, stone: 0xE8D2A0 }, DragonCoat { main: 0x3E6B34, back: 0x6B4A2C, belly: 0xB9C77A, wing: 0x5FA03C, stone: 0xB8F04A },
     DragonCoat { main: 0x2F8F9E, back: 0x1F5C74, belly: 0xF4DDB0, wing: 0x59C9BE, stone: 0x8CFFE6 }, DragonCoat { main: 0xE0A63A, back: 0xA8542A, belly: 0xFFF0C2, wing: 0xF2C84E, stone: 0xFFE27A },
     DragonCoat { main: 0xC4B6EA, back: 0x7B57C4, belly: 0xF3EEFF, wing: 0x9ADFE6, stone: 0xE58CFF }, DragonCoat { main: 0x5E93C4, back: 0x34608F, belly: 0xDDF1FF, wing: 0x9CC8EC, stone: 0xBFF0FF },
     DragonCoat { main: 0x3B2F63, back: 0x241C42, belly: 0x8E73BE, wing: 0x6A4FA8, stone: 0xFFF2B8 }, DragonCoat { main: 0x35506B, back: 0x233A52, belly: 0x9FC9C4, wing: 0x3F8FA0, stone: 0x86FFE4 },
-    DragonCoat { main: 0xD9B77C, back: 0x9C6B3C, belly: 0xF6E7C6, wing: 0xC98E52, stone: 0xFFC46A }];
+    DragonCoat { main: 0xD9B77C, back: 0x9C6B3C, belly: 0xF6E7C6, wing: 0xC98E52, stone: 0xFFC46A },
+    DragonCoat { main: 0xDDF0EE, back: 0x4FA8A0, belly: 0xFFFFFF, wing: 0x55E6B0, stone: 0xE77BFF }, DragonCoat { main: 0x16264A, back: 0x0C1530, belly: 0x3E8AA8, wing: 0x2450A0, stone: 0x38E8FF },
+    DragonCoat { main: 0xB9782F, back: 0x5E4030, belly: 0xEBD59A, wing: 0x7F9A9C, stone: 0x4FF0C8 }, DragonCoat { main: 0x24154A, back: 0x4A1F7A, belly: 0xD468D8, wing: 0x3B2C9E, stone: 0xFFE9A0 },
+    DragonCoat { main: 0x1F9C8E, back: 0xE8523C, belly: 0xFFE9B8, wing: 0x2E6BE0, stone: 0xFFC83A }, DragonCoat { main: 0xC7262E, back: 0xF2B632, belly: 0xFFF1D0, wing: 0xE8602E, stone: 0xFFD75A },
+    DragonCoat { main: 0x3C4C62, back: 0x26303F, belly: 0xE6E4D4, wing: 0x55708C, stone: 0x7CFFD0 }, DragonCoat { main: 0xE8A321, back: 0x3A2618, belly: 0xFFE08A, wing: 0xFFE9A8, stone: 0xFFB01E }];
 /// The pictures on the scales, the back, and the wings of each type
 fn skins(type_: DragonBody) -> (Skin, Skin, Skin) {
     use DragonBody as D;
@@ -58,12 +72,21 @@ fn skins(type_: DragonBody) -> (Skin, Skin, Skin) {
         D::Moss => (Skin::Bark, Skin::Bark, Skin::Leaf), D::Tide => (Skin::Fish, Skin::Fish, Skin::Membrane), D::Sol => (Skin::Scales, Skin::Scales, Skin::Feather),
         D::Prism => (Skin::Crystal, Skin::Crystal, Skin::Crystal), D::Glacier => (Skin::Ice, Skin::Ice, Skin::Ice), D::Dusk => (Skin::Stars, Skin::Scales, Skin::Stars),
         D::Glow => (Skin::Cap, Skin::Hide, Skin::Cap), D::Dune => (Skin::Sand, Skin::Scales, Skin::Sand),
+        D::Aurora => (Skin::Fur, Skin::Fur, Skin::Membrane), D::Abyss => (Skin::Fish, Skin::Hide, Skin::Membrane), D::Clockwork => (Skin::Metal, Skin::Metal, Skin::Metal),
+        D::Nebula => (Skin::Stars, Skin::Stars, Skin::Stars), D::Plume => (Skin::Feather, Skin::Feather, Skin::Feather), D::Lantern => (Skin::Scales, Skin::Cloth, Skin::Cloth),
+        D::Phantom => (Skin::Hide, Skin::Hide, Skin::Membrane), D::Hive => (Skin::Fur, Skin::Fur, Skin::Crystal),
     }
 }
 /// The two colors in the breath of a mixed dragon
 pub fn breath_colors(look: AnimalLook, coat: AnimalCoat) -> (Paint, Paint) {
     let of = |breed: u8| DRAGONS[breed as usize % DRAGONS.len()];
     (blend(look, coat, |b| of(b).stone), blend(look, coat, |b| of(b).wing) * 1.1)
+}
+/// The colors of an egg: the shell, two types of spots, and the light in the cracks
+pub fn egg_colors(look: AnimalLook, coat: AnimalCoat) -> [Paint; 4] {
+    let of = |breed: u8| DRAGONS[breed as usize % DRAGONS.len()];
+    let (scales, plates, _) = skins(dragon_body(look.breed));
+    [blend(look, coat, |b| of(b).main).mark(blend(look, coat, |b| of(b).stone)).skin(scales), blend(look, coat, |b| of(b).back).skin(plates), blend(look, coat, |b| of(b).belly), blend(look, coat, |b| of(b).stone)]
 }
 /// The movement of the complete body: it goes down when the wings go up.
 pub fn base(look: AnimalLook, motion: DragonMotion) -> f32 {
@@ -82,9 +105,12 @@ pub fn dragon_neck(look: AnimalLook, coat: AnimalCoat, motion: DragonMotion, is_
             DragonBody::Moss | DragonBody::Dusk | DragonBody::Glow => -0.40,
             DragonBody::Crag | DragonBody::Sol | DragonBody::Prism | DragonBody::Glacier | DragonBody::Gale | DragonBody::Bloom => -0.32,
             DragonBody::Rime => -0.24,
+            type_ if type_.is_great() => -0.46,
             _ => -0.08,
         }
     };
+    // The rider of a large dragon sits near its back, so all heads are low.
+    let drop = if drop < 0.0 && coat.ancestors(look.breed).iter().any(|a| *a >= AnimalKind::FIRST_GREAT) { drop.min(-0.46) } else { drop };
     let low: f32 = (if is_angry { -0.16 } else { 0.0 }) + drop;
     (0..5).into_iter().map(|index| {
     let t = index as f32 / 4.0;
@@ -190,6 +216,8 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
         }
     };
     let crystals = [stone, wing, back * 1.3];
+    let great = colossal::Parts { figure, main, back, belly, wing, stone, wide, seconds, b };
+    if type_.is_great() { great.around(type_, !look.is_flying); }
     // The marks on the back. There is a free place for the rider.
     for (index, z) in [-0.50, 0.30, 0.42, 0.55].into_iter().enumerate() {
         let index = index as i32;
@@ -253,6 +281,7 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
                 figure.add(place + v(0.0, 0.005, 0.0), v(0.28, 0.018, 0.045), back);
                 figure.add(place + v(0.0, 0.03, 0.0), v(0.10, 0.02, 0.03), wing);
             }
+            _ if type_.is_great() => great.on_back(type_, index as usize, place),
             _ => {
                 let high = 0.05 + (index % 2) as f32 * 0.03;
                 figure.add(v(0.0, 1.16, z) + b, v(0.05, high, 0.045), back);
@@ -303,6 +332,9 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
     }
     // The neck has four parts, and the throat has the stone. One type has three necks, and one type has two necks.
     let neck = dragon_neck(look, mix, motion, is_angry, is_ridden, 0.0, seconds).into_iter().map(|it| it + v(shake, 0.0, 0.0)).collect::<Vec<_>>();
+    // This box closes the space between the body and the neck.
+    let first: f32 = if type_ == DragonBody::Gale { 0.8 } else { 1.0 };
+    figure.add((neck[0] + v(0.0, 0.94, -0.56) + b) / 2.0, v(0.15 * first, 0.14 * first, 0.09), main * 0.97);
     let sides = if type_ == DragonBody::Cinder { &[0.0, -1.0, 1.0][..] } else if type_ == DragonBody::Dune { &[-0.62, 0.62][..] } else { &[0.0][..] };
     for lane in sides.iter().copied() {
         // The heads do not move together.
@@ -364,6 +396,7 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
                     }
                     figure.turned(middle + (rotation * v(0.0, size, 0.0)), v(size * 0.7, 0.014, 0.04), wing, rotation);
                 }
+                _ if head_type.is_great() => great.on_neck(head_type, index as usize, middle, rotation, size),
                 _ => figure.turned(middle + (rotation * v(0.0, size + 0.025, 0.01)), v(0.03, 0.045, 0.045), back, rotation),
             }
             // Plates at the throat
@@ -511,8 +544,10 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
                     face(v(side * 0.20, -0.04, 0.14), v(0.09, 0.13, 0.03), back, 0.0);
                     face(v(side * 0.20, -0.04, 0.108), v(0.05, 0.08, 0.006), wing, 0.0);
                 }
+                _ => great.on_head(head_type, side, head, nod, large, jaw),
             }
         }
+        great.on_head_center(head_type, head, nod, large);
         if head_type == DragonBody::Dusk { face(v(0.0, 0.134, -0.10), v(0.035, 0.008, 0.035), stone, 1.0); }
         if head_type == DragonBody::Glow {
             // A small lamp hangs from a bent branch in front of the head.
@@ -526,7 +561,7 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
     }
     // The tail has eight parts or more. A wave goes through it from the body to its end.
     let air = motion.spread;
-    let count = match tail_type { DragonBody::Gale => 13, DragonBody::Dusk | DragonBody::Dune => 11, _ => 8 };
+    let count = match tail_type { DragonBody::Gale => 13, DragonBody::Dusk | DragonBody::Dune | DragonBody::Lantern | DragonBody::Phantom => 11, DragonBody::Aurora | DragonBody::Nebula => 10, _ => 8 };
     for lane in (if tail_type == DragonBody::Moss { &[-1.0, 1.0][..] } else { &[0.0][..] }).iter().copied() {
         let mut joint = v(lane * 0.11, 0.92, 0.56) + b;
         for step in 0..count {
@@ -548,6 +583,7 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
                     DragonBody::Glacier => figure.turned(middle + (rotation * v(0.0, size * 0.9 + 0.02, 0.0)), v(size * 0.75, 0.045, 0.065), if step % 2 == 0 { wing } else { back * 1.5 }, rotation),
                     DragonBody::Dusk | DragonBody::Glow => figure.both(middle + (rotation * v(0.0, size * 0.9 + 0.01, 0.0)), v(0.026, 0.014, 0.026), stone, rotation, 0.8 + (seconds * 1.8 - t * 0.7).sin() * 0.4),
                     DragonBody::Dune => figure.turned(middle, v(size + 0.012, size * 0.9 + 0.012, 0.035), back, rotation),
+                    _ if tail_type.is_great() => great.on_tail(tail_type, step, middle, rotation, size),
                     _ => figure.turned(middle + (rotation * v(0.0, size * 0.9 + 0.025, 0.0)), v(0.024, 0.038, 0.04), back, rotation),
                 }
             }
@@ -630,34 +666,47 @@ pub fn dragon(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, motion: 
                     figure.turned(next + (rotation * v(0.0, 0.0, 0.13)), v(0.21, 0.020, 0.14), wing, rotation);
                     figure.turned(next + (rotation * v(0.0, 0.0, 0.12)), v(0.03, 0.030, 0.16), back, rotation);
                 }
+                _ => great.tail_end(tail_type, next, rotation),
             }
         }
     }
     // Each side has a large wing with five joints and a small wing with four joints. The small wing moves later.
-    let reach: f32 = if wing_type == DragonBody::Gale { 1.18 } else if wing_type == DragonBody::Dusk { 1.12 } else if wing_type == DragonBody::Crag { 0.95 } else { 1.0 };
-    let chord: f32 = if wing_type == DragonBody::Gale { 0.8 } else if matches!(wing_type, DragonBody::Bloom | DragonBody::Tide | DragonBody::Glow) { 1.15 } else { 1.0 };
-    dragon_wing(figure, v(0.30 * wide, 1.07, -0.34) + b, &[0.40, 0.46, 0.44, 0.38, 0.30].into_iter().map(|it| it * reach).collect::<Vec<_>>(), 0.60 * chord, 0.0, 0.55, motion, back, wing);
-    dragon_wing(figure, v(0.30 * wide, 1.03, 0.28) + b, &[0.30, 0.34, 0.32, 0.26].into_iter().map(|it| it * reach).collect::<Vec<_>>(), 0.46 * chord, 1.3, 0.10, motion, back, wing * 0.92);
+    let reach: f32 = if wing_type == DragonBody::Gale { 1.18 } else if wing_type == DragonBody::Dusk { 1.12 } else if wing_type == DragonBody::Crag { 0.95 } else if matches!(wing_type, DragonBody::Aurora | DragonBody::Nebula) { 1.15 } else { 1.0 };
+    let glow = match wing_type { DragonBody::Aurora => 0.55, DragonBody::Nebula | DragonBody::Hive => 0.3, DragonBody::Phantom => 0.25, DragonBody::Lantern => 0.12, _ => 0.0 };
+    let chord: f32 = if wing_type == DragonBody::Gale { 0.8 } else if matches!(wing_type, DragonBody::Bloom | DragonBody::Tide | DragonBody::Glow | DragonBody::Abyss | DragonBody::Plume) { 1.15 } else if wing_type == DragonBody::Hive { 0.72 } else { 1.0 };
+    dragon_wing(figure, v(0.30 * wide, 1.07, -0.34) + b, &[0.40, 0.46, 0.44, 0.38, 0.30].into_iter().map(|it| it * reach).collect::<Vec<_>>(), 0.60 * chord, 0.0, 0.55, motion, back, wing, glow);
+    dragon_wing(figure, v(0.30 * wide, 1.03, 0.28) + b, &[0.30, 0.34, 0.32, 0.26].into_iter().map(|it| it * reach).collect::<Vec<_>>(), 0.46 * chord, 1.3, 0.10, motion, back, wing * 0.92, glow);
     if look.is_tame {
         let part: f32 = if matches!(type_, DragonBody::Crag | DragonBody::Glacier) { 1.28 } else if type_ == DragonBody::Dune { 1.2 } else if type_ == DragonBody::Cinder { 0.95 } else { 1.0 };
         let _ = link(neck[0] + (neck[1] - neck[0]) * 0.35, neck[0] + (neck[1] - neck[0]) * 0.65, Vec2::new(0.182 * part, 0.175 * part), owner_color(look));
         if !look.is_young {
             let leather = rgb(0x6B432E).skin(Skin::Leather);
             let metal = rgb(0xE8C25A).skin(Skin::Metal);
+            // A colossal dragon has a high saddle, so its rider sees over the head.
+            let up = v(0.0, saddle_rise(mix) / (DRAGON_SIZE * mix.dragon_scale(look.breed) as f32), 0.0);
+            // The rider does not grow, so the saddle of a large dragon is a small part of its back.
+            let part = if mix.is_colossal { (mix.dragon_scale(look.breed) as f32).powf(-0.75) } else { 1.0 };
+            let seat = |place: Vec3, half: Vec3, color: Paint| figure.add(v(place.x * part, place.y, -0.10 + (place.z + 0.10) * part) + b + up, v(half.x * part, half.y * part, half.z * part), color);
+            if up.y > 0.0 {
+                figure.add(v(0.0, 1.13, -0.10) + b + up / 2.0, v(0.13 * part, up.y / 2.0 + 0.02, 0.11 * part), leather * 0.8);
+                for x in [-1.0, 1.0] { for z in [-1.0, 1.0] { figure.add(v(x * 0.14 * part, 1.13, z * 0.12 * part - 0.10) + b + up / 2.0, v(0.014 * part, up.y / 2.0 + 0.03, 0.014 * part), metal); } }
+            }
             for side in [-1.0, 1.0] {
                 figure.add(v(side * (0.315 * wide + 0.006), 0.90, -0.10) + b, v(0.010, 0.17, 0.030), leather);
                 figure.add(v(side * (0.315 * wide + 0.014), 0.72, -0.10) + b, v(0.018, 0.014, 0.055), metal);
-                figure.add(v(side * 0.10, 1.145, -0.255) + b, v(0.022, 0.030, 0.020), metal);
+                seat(v(side * 0.10, 1.145, -0.255), v(0.022, 0.030, 0.020), metal);
             }
-            figure.add(v(0.0, 1.10, -0.10) + b, v(0.315 * wide, 0.045, 0.17), owner_color(look));
-            figure.add(v(0.0, 1.15, -0.10) + b, v(0.17, 0.025, 0.14), leather);
-            figure.add(v(0.0, 1.18, 0.05) + b, v(0.13, 0.045, 0.025), leather * 1.25);
+            figure.add(v(0.0, 1.10, -0.10) + b, v(0.315 * wide, 0.045, 0.17 * part.sqrt()), owner_color(look));
+            seat(v(0.0, 1.15, -0.10), v(0.17, 0.025, 0.14), leather);
+            seat(v(0.0, 1.18, 0.05), v(0.13, 0.045, 0.025), leather * 1.25);
         }
     }
     1.8
 }
 /// Adds one wing on each side. The front value turns the first part of the wing to the front, so the wing has an elbow. Each part of the wing starts at the end of the part before it, so a wave goes from the body to the tip.
-pub fn dragon_wing(figure: &ShapeBuilder, root: Vec3, lengths: &[f32], chord: f32, late: f32, front: f32, motion: DragonMotion, bone: Paint, skin: Paint) {
+#[allow(clippy::too_many_arguments)]
+pub fn dragon_wing(figure: &ShapeBuilder, root: Vec3, lengths: &[f32], chord: f32, late: f32, front: f32, motion: DragonMotion, bone: Paint, skin: Paint, glow: f32) {
+    let film = skin.skin;
     // On the ground, the parts lie on the side of the body. The first number of each part shows its direction: 1 is the back, and -1 is the front.
     let folded = |way: f32| -> Quat {
         Quat::from_mat3(&Mat3::from_cols(v(0.0, 0.0, way), v(-way, 0.0, 0.0), v(0.0, -1.0, 0.0)))
@@ -690,10 +739,11 @@ pub fn dragon_wing(figure: &ShapeBuilder, root: Vec3, lengths: &[f32], chord: f3
         let color = skin * (if index % 2 == 0 { 1.0 } else { 0.90 });
         let add = |place: Vec3, half: Vec3, color: Paint| {
             let p = joint + (rotation * place);
-            figure.turned(p, half, color, rotation);
+            let glow = if color.skin == film { glow } else { 0.0 };
+            figure.both(p, half, color, rotation, glow);
             // The other side is a mirror picture.
             let mirror = Quat::from_xyzw(rotation.x, -rotation.y, -rotation.z, rotation.w);
-            figure.turned(v(-p.x, p.y, p.z), half, color, mirror);
+            figure.both(v(-p.x, p.y, p.z), half, color, mirror, glow);
         };
         add(v(length / 2.0, 0.0, 0.0), v(length / 2.0 + 0.02, thick, thick * 1.15), bone);
         add(v(0.0, 0.0, 0.0), v(thick * 1.45, thick * 1.45, thick * 1.6), bone * 1.12);

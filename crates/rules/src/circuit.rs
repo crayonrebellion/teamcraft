@@ -19,7 +19,7 @@ impl Block {
     /// True when a wire makes a connection to this block.
     pub fn is_circuit_part(self) -> bool {
         matches!(self.kind(), K::SparkWire | K::SparkSwitch | K::StepPlate | K::SparkLamp | K::SparkLampLit | K::NotGate | K::AndGate | K::Timer | K::Pusher | K::Puller)
-            || self.kind().is_door()
+            || self.kind().is_door() || self.kind().is_gate()
     }
 }
 

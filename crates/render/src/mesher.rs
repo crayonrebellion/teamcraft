@@ -62,7 +62,7 @@ static LOOKS: LazyLock<Vec<Look>> = LazyLock::new(|| {
     for kind in BlockKind::ALL {
         let (block, (top, side, bottom)) = (kind.definition(), TextureID::of(*kind));
         let mut flags = if block.shape == BlockShape::Plant { Quad::CUTOUT | Quad::SWAY } else { 0 };
-        if block.tool == ToolKind::Shears || *kind == BlockKind::Glass { flags = Quad::CUTOUT; }
+        if block.tool == ToolKind::Shears || matches!(kind, BlockKind::Glass | BlockKind::BubbleGlass) { flags = Quad::CUTOUT; }
         if block.shape == BlockShape::Mat { flags = Quad::FLAT; }
         if block.light != [0; 3] { flags |= Quad::GLOW; }
         table[*kind as usize] = Look {
@@ -290,7 +290,9 @@ impl Builder<'_> {
         if kind.is_fence() {
             for (direction, step) in steps.into_iter().enumerate() {
                 let other = self.block(i + step).kind();
-                if !(other.is_fence() || other.is_door() || self.look(i + step).is_opaque) { continue; }
+                // A gate joins the fence only at its two ends.
+                let is_gate_end = other.is_gate() && (self.block(i + step).state() as usize + direction) % 2 == 1;
+                if !(other.is_fence() || other.is_door() || is_gate_end || self.look(i + step).is_opaque) { continue; }
                 for low in [5, 11] { add(BlockBox::new(7, low, 0, 9, low + 3, 6, BoxPart::Main), direction); }
             }
         } else if kind == BlockKind::Sofa {

@@ -124,8 +124,11 @@ pub mod treasure {
 
     /// The state of such a chest in a ruin or in a room below the ground. The chests in villages have higher states.
     pub const STATE: u8 = 1;
+    /// A home of the Glimfolk, and a sunken shrine.
+    pub const REEF_HOME: u8 = 6;
+    pub const SHRINE: u8 = 7;
 
-    pub fn is_new(chest: Block) -> bool { chest.kind() == K::Chest && (1..=5).contains(&chest.state()) }
+    pub fn is_new(chest: Block) -> bool { chest.kind() == K::Chest && (1..=7).contains(&chest.state()) }
 
     fn table(state: u8) -> Vec<(Item, u16, u16)> {
         let t = |thing: T, low: u16, high: u16| (Item::thing(thing), low, high);
@@ -144,6 +147,10 @@ pub mod treasure {
             // The study of a person who made drinks
             5 => vec![t(T::Vial, 2, 5), t(T::Starglass, 1, 3), t(T::DuskDust, 2, 5), t(T::SparkDust, 3, 8), t(T::MendingDraught, 1, 2), t(T::SwiftDraught, 1, 1),
                       t(T::NightDraught, 1, 1), t(T::ShellDraught, 1, 1), b(K::Bluebell, 2, 4)],
+            REEF_HOME => vec![t(T::TideScale, 1, 3), b(K::GlowKelp, 4, 10), b(K::SeaFan, 3, 8), t(T::TidePearl, 1, 1), t(T::Glimmerfin, 2, 5), b(K::BubbleGlass, 2, 6),
+                              t(T::TideDraught, 1, 1), t(T::Vial, 1, 3), b(K::KelpWeave, 4, 10), t(T::SparkDust, 2, 5), b(K::JellyLamp, 1, 2)],
+            SHRINE => vec![t(T::TidePearl, 1, 3), t(T::Starglass, 2, 5), t(T::TideScale, 2, 6), t(T::MendingDraught, 1, 2), t(T::ShellDraught, 1, 2), t(T::LeapDraught, 1, 1),
+                           t(T::IronBar, 3, 7), t(T::SparkDust, 5, 12), b(K::Geyser, 1, 1), b(K::PearlLamp, 1, 3)],
             _ => vec![t(T::Coal, 3, 8), t(T::CopperBar, 2, 6), t(T::IronBar, 1, 5), t(T::Loaf, 1, 3), b(K::Lantern, 1, 3), t(T::SparkDust, 3, 8),
                       t(T::GrainSeed, 2, 5), t(T::Cord, 2, 4), t(T::Starglass, 1, 3), t(T::Vial, 1, 3), t(T::DuskDust, 1, 4), t(T::Bone, 1, 4)],
         }

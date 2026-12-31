@@ -4,6 +4,30 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 ## [Unreleased]
 
+### Added
+
+- The Tide Warden guards a dragon egg for each player. Put the egg on the ground, and a baby dragon comes out after one day of the game.
+- Eight new dragons come only from these eggs. Each player gets a different dragon with its own body and its own breath. With food, the dragon becomes 32 blocks long.
+- A dragon from an egg needs food, and it tells you when it is hungry. Hit it with a stick to see its growth. It can also have babies.
+- The Underglow has its own people, the Glimfolk. They have three villages with special homes, and they trade new items.
+- The Underglow has three new animals: the fanhorn, the moonray, and the lamp snail. You can ride a fanhorn.
+- The Underglow has shrines with treasure, pearl clams, geysers, and a new monster, the gulpjaw.
+- New blocks: nacre, kelp weave, bubble glass, jelly lamps, and geysers.
+- Each wooden fence has a gate. The pens of new villages use a gate and no door.
+- Grain seeds breed all the animals of a farm.
+- Right-click the ground with an egg to get a baby puddle hen.
+
+### Changed
+
+- The Tide Warden is much larger and much harder to beat. It has new attacks: a wave, a run, and a beam of light.
+- The Tide Warden gives better rewards. A player who has a dragon from an egg gets a Tide Trident and food for the dragon.
+- All players need the new version to play together.
+
+### Fixed
+
+- Planks look like long boards in the painted looks, for example in Watercolor. Before, they looked like bricks.
+- The villagers of the surface do not appear in the Underglow.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

@@ -26,6 +26,8 @@ pub struct WorldMap {
     pub pixels: Pixels,
     next_update: f64,
     well: Option<BlockPosition>,
+    /// The villages of the Underglow.
+    reef: Option<[BlockPosition; 3]>,
     villages: Vec<BlockPosition>,
     well_center: Option<DVec2>,
     finder: Option<Receiver<(Option<BlockPosition>, Vec<BlockPosition>)>>,
@@ -83,6 +85,8 @@ impl WorldMap {
         if underglow::contains_x(place.x) {
             new.push(marker(MarkerKind::Bell, "Tide Bell", underglow::BELL));
             new.push(marker(MarkerKind::Well, "Well to the open sky", underglow::WELL));
+            if self.reef.is_none() { self.reef = client.seed.map(|seed| TerrainGenerator::new(seed).reef_villages()); }
+            for village in self.reef.iter().flatten() { new.push(marker(MarkerKind::Village, "Glimfolk village", *village)); }
         } else {
             self.find_well(DVec2::new(place.x, place.z), client.seed);
             // The map shows each village that the player saw, and the nearest village.

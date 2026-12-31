@@ -17,7 +17,7 @@ fn player_must_dig_for_the_correct_time() {
     }
     // The block is on the ground until a player walks to it.
     assert_eq!(game.c[MIA].satchel.count(K::AmberLog), 0);
-    assert!(game.c[MIA].entities.values().any(|e| e.state.kind == EntityKind::Drop && e.state.detail == Item::from(K::AmberLog).raw()));
+    assert!(game.c[MIA].entities.values().any(|e| e.state.kind == EntityKind::Drop && e.state.detail == Item::from(K::AmberLog).raw() as u32));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn high_fall_makes_the_player_rest() {
     assert!(game.c[MIA].faint_reason.is_some());
     assert_eq!(game.health(), 0.0);
     assert_eq!(game.count(T::Coal), 0);
-    assert!(game.c[MIA].entities.values().any(|e| e.state.detail == Item::from(T::Coal).raw()));
+    assert!(game.c[MIA].entities.values().any(|e| e.state.detail == Item::from(T::Coal).raw() as u32));
     game.c[MIA].wake_up();
     game.step(120);
     assert_eq!(game.c[MIA].faint_reason, None);
@@ -151,7 +151,7 @@ fn items_chests_and_drops_stay_after_a_restart() {
     game.step(6);
     assert_eq!(game.count(T::Starglass), 5);
     assert_eq!(game.c[MIA].chest.as_ref().unwrap().1.get(3), Some(&item(T::Starglass, 5)));
-    assert!(game.c[MIA].entities.values().any(|e| e.state.detail == Item::from(T::Starglass).raw()));
+    assert!(game.c[MIA].entities.values().any(|e| e.state.detail == Item::from(T::Starglass).raw() as u32));
 }
 
 #[test]

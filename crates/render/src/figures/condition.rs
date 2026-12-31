@@ -13,6 +13,14 @@ pub fn color(power: WolfPower) -> Paint {
         WolfPower::Luck => rgb(0x66D65C),
         WolfPower::Shield => rgb(0xF4F0C8),
         WolfPower::Forest => rgb(0x5FAE3C),
+        WolfPower::Aurora => rgb(0x3CF5A0),
+        WolfPower::Whirlpool => rgb(0x38E8FF),
+        WolfPower::Clock => rgb(0xF2C14A),
+        WolfPower::Starfall => rgb(0xFFE9A0),
+        WolfPower::Feathers => rgb(0x2E6BE0),
+        WolfPower::Sparkler => rgb(0xFF5A3C),
+        WolfPower::Phantom => rgb(0x7CFFD0),
+        WolfPower::Honey => rgb(0xFFB01E),
     }
 }
 /// Fire, ice, and lightning on a target with this height.

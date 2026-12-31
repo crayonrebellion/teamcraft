@@ -163,6 +163,7 @@ fn make_all() -> Vec<Recipe> {
     add(t(T::RoastedCorn), 3, S::Kiln, vec![thing(T::Corn, 3), thing(T::Coal, 1)]);
     add(t(T::PumpkinPie), 1, S::Kiln, vec![thing(T::Pumpkin, 1), thing(T::Grain, 2), thing(T::Egg, 1)]);
     add(t(T::VegetableStew), 1, S::Kettle, vec![thing(T::Carrot, 1), thing(T::Potato, 1), thing(T::Tomato, 1)]);
+    add(t(T::DragonTreat), 3, S::Workbench, vec![thing(T::Honeycomb, 2), thing(T::RoastMeat, 1), thing(T::TideScale, 1)]);
     add(t(T::FruitSalad), 1, S::Hands, vec![thing(T::Strawberry, 2), thing(T::Berries, 2), thing(T::Apple, 1)]);
 
     // The furniture of version 0.8.
@@ -189,5 +190,15 @@ fn make_all() -> Vec<Recipe> {
     add(b(K::Stool), 1, S::Workbench, vec![planks(2), thing(T::Wool, 1)]);
     add(b(K::Piano), 1, S::Workbench, vec![planks(8), thing(T::IronBar, 2), thing(T::Cord, 4)]);
     add(b(K::WallShelf), 1, S::Workbench, vec![planks(2), thing(T::Fiber, 3), thing(T::Stick, 2)]);
+    for (wood, gate) in [(K::AmberPlanks, K::AmberGate), (K::SilverPlanks, K::SilverGate), (K::NeedlePlanks, K::NeedleGate)] {
+        add(b(gate), 1, S::Workbench, vec![block(wood, 2), thing(T::Stick, 4)]);
+    }
+
+    // The blocks of the people in the Underglow.
+    add(b(K::Nacre), 6, S::Workbench, vec![block(K::ReefStone, 6), thing(T::TidePearl, 1)]);
+    add(b(K::KelpWeave), 3, S::Hands, vec![block(K::GlowKelp, 3)]);
+    add(b(K::BubbleGlass), 4, S::Workbench, vec![block(K::Glass, 4), thing(T::TideScale, 1)]);
+    add(b(K::JellyLamp), 2, S::Workbench, vec![block(K::BubbleGlass, 1), block(K::GlowKelp, 2)]);
+    add(b(K::Geyser), 1, S::Workbench, vec![block(K::ReefStone, 4), thing(T::SparkDust, 3), thing(T::TidePearl, 1)]);
     list
 }

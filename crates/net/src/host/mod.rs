@@ -5,6 +5,7 @@ mod creatures;
 mod dragons;
 mod farm;
 mod friends;
+mod great;
 mod leads;
 mod magic;
 mod places;
@@ -136,8 +137,10 @@ pub struct GameHost {
     pub drops: BTreeMap<u32, Drop>,
     pub creatures: BTreeMap<u32, Creature>,
     pub spores: BTreeMap<u32, Spore>,
+    pub waves: BTreeMap<u32, depths::Wave>,
     pub animals: BTreeMap<u32, Animal>,
     breaths: BTreeMap<u32, Breath>,
+    pub wonders: BTreeMap<u32, great::Wonder>,
     /// The place of each pet that follows its owner.
     pet_places: HashMap<u32, PetPlace>,
     /// The names and the leashes that the players know.
@@ -199,14 +202,17 @@ impl GameHost {
         }
         let generator = Arc::new(TerrainGenerator::new(settings.seed));
         let drops = survival::load_drops(store.as_ref())?;
-        let (animals, leashes) = farm::load_animals(store.as_ref(), drops.len() as u32 + 1)?;
+        let (settled, is_old) = village::load_settled(store.as_ref())?;
+        let (mut animals, leashes) = farm::load_animals(store.as_ref(), drops.len() as u32 + 1)?;
+        let first_free = animals.keys().next_back().map_or(drops.len() as u32, |id| *id) + 1;
+        if is_old { village::remove_lost_people(&mut animals); }
         let waypoints = waypoints::Waypoints::load(store.as_ref())?;
         let mut host = Self {
             waypoints,
-            spawn: generator.spawn_point(), loader: Loader::new(&generator), generator, settled: village::load_settled(store.as_ref())?,
-            next_entity: (drops.len() + animals.len()) as u32 + 1, drops, animals, store, backup_folder: file.map(|f| f.with_extension("backups")), settings, code: code.into(),
-            visitors: vec![], players: BTreeMap::new(), next_number: 1, blocks: HostBlocks::default(), step_number: 0, creatures: BTreeMap::new(), spores: BTreeMap::new(),
-            breaths: BTreeMap::new(), pet_places: HashMap::new(), sent_names: BTreeMap::new(), sent_leads: vec![], growing: HashSet::new(), circuit_places: HashSet::new(),
+            spawn: generator.spawn_point(), loader: Loader::new(&generator), generator, settled,
+            next_entity: first_free, drops, animals, store, backup_folder: file.map(|f| f.with_extension("backups")), settings, code: code.into(),
+            visitors: vec![], players: BTreeMap::new(), next_number: 1, blocks: HostBlocks::default(), step_number: 0, creatures: BTreeMap::new(), spores: BTreeMap::new(), waves: BTreeMap::new(),
+            breaths: BTreeMap::new(), wonders: BTreeMap::new(), pet_places: HashMap::new(), sent_names: BTreeMap::new(), sent_leads: vec![], growing: HashSet::new(), circuit_places: HashSet::new(),
             waiting_gates: HashMap::new(), pressed_plates: HashMap::new(), nests: HashSet::new(), sent_held: BTreeMap::new(), sent_worn: BTreeMap::new(), chests: HashMap::new(),
             changed_chests: HashSet::new(), are_drops_changed: false, save_problem: None,
         };
@@ -250,6 +256,7 @@ impl GameHost {
             self.step_creatures(time);
             self.step_animals(time);
             self.step_breaths(time);
+            self.step_wonders(time);
             self.step_lines();
             self.step_circuits();
             self.send_poses();
@@ -263,6 +270,7 @@ impl GameHost {
         }
         if self.step_number % second == 0 {
             self.grow_plants();
+            self.step_great();
             self.step_wild();
             self.send_held();
             self.change_weather();
@@ -328,6 +336,7 @@ impl GameHost {
         for message in [self.riders_message(), self.heads_message(), self.pet_names_message(), self.leads_message(), HostMessage::Armor(armor), HostMessage::Satchel(satchel),
             HostMessage::Glimmer(points), self.world_message()] { self.send(number, message); }
         self.add_member(&id, &name, color);
+        self.ask_missing_name(number);
         self.sent_held.clear();
         self.sent_worn.clear();
         if !is_alive { self.send(number, HostMessage::Fainted("You rested for a long time.".into())); }
@@ -470,8 +479,9 @@ impl GameHost {
             return;
         }
         // The apple grows again, so children do not lose their apple trees.
-        let regrows = old.kind() == BlockKind::HangingApple && old.state() == 0 && is_survival;
-        self.set_block(if regrows { Block::with(BlockKind::HangingApple, 1) } else { Block::AIR }, position);
+        // A clam also stays, and it makes a new pearl.
+        let regrows = matches!(old.kind(), BlockKind::HangingApple | BlockKind::PearlClam) && old.state() == 0 && is_survival;
+        self.set_block(if regrows { Block::with(old.kind(), 1) } else { Block::AIR }, position);
         if matches!(old.kind(), BlockKind::Pusher | BlockKind::Puller) && old.state() & CircuitState::EXTENDED != 0 {
             self.set_block(Block::AIR, position + direction::ALL[(old.state() & 7) as usize % 6]);
         }

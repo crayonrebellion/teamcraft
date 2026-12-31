@@ -34,7 +34,7 @@ static CUTOUTS: LazyLock<Vec<TextureID>> = LazyLock::new(|| {
 
 pub fn is_cutout(kind: BlockKind) -> bool {
     let block = kind.definition();
-    block.shape == BlockShape::Plant || block.tool == ToolKind::Shears || kind == BlockKind::Glass
+    block.shape == BlockShape::Plant || block.tool == ToolKind::Shears || matches!(kind, BlockKind::Glass | BlockKind::BubbleGlass)
 }
 
 /// The red, green, blue, and alpha bytes of one picture.

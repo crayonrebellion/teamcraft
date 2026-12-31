@@ -241,7 +241,48 @@ fn tour(mut remote: Remote) {
     let height = remote.session(|s| (s.body.position, s.mount, s.breath_name()));
     remote.say(format!("flight {height:?}, the village is at {center:?}"));
     remote.session(|s| { s.release(settings::Action::Jump); s.release(settings::Action::Forward); });
-    remote.host(move |host| { host.dismount(number); host.move_player(number, square); host.set_weather(Weather::Storm); });
+    remote.host(move |host| { host.dismount(number); host.move_player(number, square); });
+    remote.wait(1.0);
+
+    // An egg, the window for the name, and an adult dragon with its breath
+    let egg = remote.host(move |host| {
+        host.animals.remove(&dragon);
+        let egg = host.add_dragon_egg(square + DVec3::new(3.5, 0.0, 0.5), 17, number);
+        host.animals.get_mut(&egg).unwrap().egg_time = 200.0;
+        egg
+    });
+    remote.session(|s| (s.yaw, s.pitch) = (1.45, -0.25));
+    remote.wait(1.5);
+    remote.picture("egg");
+    remote.host(move |host| host.animals.get_mut(&egg).unwrap().egg_time = 0.5);
+    let has_window = remote.wait_for(6.0, |s| s.panel == Panel::PetName);
+    remote.say(format!("the window for the name of the dragon is open: {has_window}"));
+    remote.picture("dragon-name");
+    remote.session(|s| s.name_pet("Nimbus"));
+    remote.wait(1.0);
+    remote.picture("dragon-baby");
+    remote.host(move |host| {
+        let dragon = host.animals.get_mut(&egg).unwrap();
+        (dragon.growth, dragon.food_time) = (care::GROWTH_TIME, 500.0);
+        host.move_player(number, square + DVec3::Y * 30.0);
+        host.mount(egg, number);
+    });
+    remote.wait(1.5);
+    remote.session(|s| { s.pitch = 0.4; s.press(settings::Action::Jump); s.press(settings::Action::Forward); });
+    remote.wait(3.0);
+    remote.session(|s| { s.pitch = -0.25; s.release(settings::Action::Jump); });
+    remote.wait(1.0);
+    remote.picture("dragon-adult");
+    remote.session(|s| { s.release(settings::Action::Forward); s.pitch = -0.45; });
+    remote.wait(0.3);
+    remote.session(|s| s.client.breathe());
+    remote.wait(0.45);
+    remote.picture("dragon-breath");
+    remote.wait(1.9);
+    remote.picture("dragon-wonder");
+    let names = remote.session(|s| s.client.pet_names.values().cloned().collect::<Vec<_>>());
+    remote.say(format!("names {names:?}"));
+    remote.host(move |host| { host.dismount(number); host.animals.remove(&egg); host.move_player(number, square); host.set_weather(Weather::Storm); });
     remote.wait(7.0);
     remote.session(|s| (s.yaw, s.pitch) = (0.6, 0.0));
     remote.picture("storm");
@@ -261,12 +302,14 @@ fn tour(mut remote: Remote) {
     remote.say(format!("in the Underglow {is_there}, ready {is_ready}"));
     remote.picture("reef");
     remote.panel("reef-map", Panel::Map);
-    let place = remote.session(|s| { (s.yaw, s.pitch) = (0.0, 0.05); s.body.position + DVec3::new(0.0, 1.0, -9.0) });
+    let place = remote.session(|s| { (s.yaw, s.pitch) = (0.0, 0.05); s.body.position + DVec3::new(0.0, 1.0, -17.0) });
     remote.host(move |host| { // The Tide Warden lives only in a survival world.
         (host.settings.is_peaceful, host.settings.mode) = (false, Mode::Survival);
         let id = host.wake_warden(); host.move_creature(id, place); });
     remote.wait(0.8);
     remote.picture("warden");
+    remote.wait(4.0);
+    remote.picture("warden-attack");
     remote.finish();
 }
 

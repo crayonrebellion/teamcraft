@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 pub mod protocol {
     /// Increase this number when a message changes. Two different versions cannot play together.
-    pub const VERSION: u16 = 15;
+    pub const VERSION: u16 = 16;
     pub const LARGEST_CLIENT_MESSAGE: usize = 16 * 1024;
     pub const LARGEST_HOST_MESSAGE: usize = 1024 * 1024;
     pub const LARGEST_PLAYER_COUNT: usize = 8;
@@ -69,7 +69,7 @@ pub enum EntityKind {
     Drop,
     Gloomcap, Rattlekin, Duskwing, Spore,
     Woolback, PuddleHen, ShellTortoise, FishingFloat,
-    /// The high eight bits of the detail show the strength of the Tide Warden. The bits 1 and 2 show its action.
+    /// The bits 1 to 4 of the detail show the action of the Tide Warden, bit 5 shows its anger, and the bits from 8 show its strength.
     Tideling, TideWarden, TideRock,
     Sheep, Cow, Pig, Bird, Horse, Wolf,
     Cat, Dragon, Villager,
@@ -78,14 +78,23 @@ pub enum EntityKind {
     Breath,
     /// A ball of light from a gloombell.
     LightBall,
+    // The animals and a monster of the Underglow.
+    Moonray, LampSnail, Fanhorn, Gulpjaw,
+    /// A ring of light on the ground around the Tide Warden. The coat has the center, and the position is the east side of the ring.
+    Shockwave,
+    /// The end of the beam of the Tide Warden. The detail is 1 when the beam hurts.
+    TideBeam,
+    /// The effect at the end of a great breath. The detail has the power, bit 8 for full strength, the look from bit 9, and the age in steps of 0.05 seconds from bit 16.
+    Wonder,
 }
 
 use EntityKind as E;
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 27] = [
+    pub const ALL: [EntityKind; 34] = [
         E::Drop, E::Gloomcap, E::Rattlekin, E::Duskwing, E::Spore, E::Woolback, E::PuddleHen, E::ShellTortoise, E::FishingFloat, E::Tideling, E::TideWarden, E::TideRock,
         E::Sheep, E::Cow, E::Pig, E::Bird, E::Horse, E::Wolf, E::Cat, E::Dragon, E::Villager, E::Murkstalker, E::Gloombell, E::Thornback, E::Umbrox, E::Breath, E::LightBall,
+        E::Moonray, E::LampSnail, E::Fanhorn, E::Gulpjaw, E::Shockwave, E::TideBeam, E::Wonder,
     ];
 
     pub fn animal(self) -> Option<AnimalKind> { AnimalKind::ALL.iter().copied().find(|k| EntityKind::from(*k) == self) }
@@ -98,6 +107,7 @@ impl From<AnimalKind> for EntityKind {
         match kind {
             A::Woolback => E::Woolback, A::PuddleHen => E::PuddleHen, A::ShellTortoise => E::ShellTortoise, A::Sheep => E::Sheep, A::Cow => E::Cow, A::Pig => E::Pig,
             A::Bird => E::Bird, A::Horse => E::Horse, A::Wolf => E::Wolf, A::Cat => E::Cat, A::Dragon => E::Dragon, A::Villager => E::Villager,
+            A::Moonray => E::Moonray, A::LampSnail => E::LampSnail, A::Fanhorn => E::Fanhorn,
         }
     }
 }
@@ -107,7 +117,7 @@ impl From<CreatureKind> for EntityKind {
         use CreatureKind as C;
         match kind {
             C::Gloomcap => E::Gloomcap, C::Rattlekin => E::Rattlekin, C::Duskwing => E::Duskwing, C::Tideling => E::Tideling, C::TideWarden => E::TideWarden,
-            C::Murkstalker => E::Murkstalker, C::Gloombell => E::Gloombell, C::Thornback => E::Thornback, C::Umbrox => E::Umbrox,
+            C::Murkstalker => E::Murkstalker, C::Gloombell => E::Gloombell, C::Thornback => E::Thornback, C::Umbrox => E::Umbrox, C::Gulpjaw => E::Gulpjaw,
         }
     }
 }
@@ -118,17 +128,17 @@ pub struct EntityState {
     pub id: u32,
     pub kind: EntityKind,
     /// The item number for a drop. Other objects use this value for their action.
-    pub detail: u16,
+    pub detail: u32,
     /// The health and the condition of a living object.
     pub condition: u16,
     /// The coat and the armor of an animal.
-    pub coat: u32,
+    pub coat: u64,
     pub position: DVec3,
     pub yaw: f32,
 }
 
 impl EntityState {
-    pub fn simple(id: u32, kind: EntityKind, detail: u16, position: DVec3, yaw: f32) -> Self { Self { id, kind, detail, condition: 0, coat: 0, position, yaw } }
+    pub fn simple(id: u32, kind: EntityKind, detail: u32, position: DVec3, yaw: f32) -> Self { Self { id, kind, detail, condition: 0, coat: 0, position, yaw } }
 }
 
 /// One leash. A player holds its other end, or it is on a fence.
@@ -189,7 +199,7 @@ macro_rules! plain { ($($t:ty),*) => { $(impl Wire for $t {
     fn put(&self, w: &mut ByteWriter) { w.write(*self); }
     fn get(r: &mut ByteReader) -> Result<Self, DataError> { r.read() }
 })* } }
-plain!(u8, u16, u32, i32, f32, f64, bool);
+plain!(u8, u16, u32, u64, i32, f32, f64, bool);
 
 macro_rules! group { ($($t:ident { $($field:ident),* })*) => { $(impl Wire for $t {
     fn put(&self, w: &mut ByteWriter) { $(self.$field.put(w);)* }
@@ -390,7 +400,7 @@ messages! { ClientMessage {
     29 AskOffers(villager: u32),
     /// Writes a name on a tag at a workbench.
     30 WriteName(slot: u8, text: String),
-    /// Gives a pet a name in a creative world.
+    /// Gives a pet a name in a creative world. In all worlds, it gives the first name to a dragon from an egg.
     31 NamePet(id: u32, text: String),
     /// Adds a waypoint, or changes it.
     32 SetWaypoint(waypoint: Waypoint),
@@ -447,4 +457,6 @@ messages! { HostMessage {
     30 Members(me: u8, members: Vec<Member>),
     /// The waypoints that the player can see.
     31 Waypoints(waypoints: Vec<Waypoint>),
+    /// A new dragon came out of the egg of this player, and it needs a name.
+    32 AskName(id: u32),
 }}

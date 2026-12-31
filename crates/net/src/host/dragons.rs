@@ -98,6 +98,8 @@ impl GameHost {
         let Some(dragon) = player.horse.and_then(|h| self.animals.get(&h)).filter(|a| a.kind == AnimalKind::Dragon) else { return };
         let Some(power) = dragon.power else { return };
         if !player.vitals.is_alive() || self.step_number - player.last_breath < 50 { return; }
+        if power.is_great() && self.step_number - player.last_breath < if dragon.coat.is_colossal { 200 } else { 100 } { return; }
+        if dragon.coat.is_hungry { return self.tell(number, "Your dragon is too hungry for its breath. Land, and give it food."); }
         let (pose, step) = (player.pose, self.step_number);
         let (scale, heads) = (dragon.coat.dragon_scale(dragon.breed), AnimalKind::dragon_heads(dragon.breed));
         let look = (dragon.breed, dragon.coat);
@@ -110,7 +112,10 @@ impl GameHost {
             let mut far = 0.0;
             while far < 3.2 * scale && self.is_open(BlockPosition::at(chest + view * (far + 0.4))) { far += 0.4; }
             let id = self.new_id();
-            self.breaths.insert(id, Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, look, by: number, strength: [1.0, 0.7, 0.5][heads - 1], age: 0.0, hits: HashSet::new() });
+            let breath = Breath { position: chest + view * far, velocity: view * 20.0, yaw: pose.yaw + *angle as f32, power, look, by: number, strength: [1.0, 0.7, 0.5][heads - 1], age: 0.0, hits: HashSet::new() };
+            // The neck of a very large dragon is long, so a monster can stand between the body and the mouth.
+            let near = self.creatures.values().map(|c| c.body.position + v(0.0, 0.9, 0.0)).find(|p| power.is_great() && depths::distance_to_line(*p, chest, chest + view * far) < 1.6 + scale * 0.5);
+            if let Some(place) = near { self.open_wonder(&Breath { position: place, ..breath }); } else { self.breaths.insert(id, breath); }
         }
     }
 
@@ -118,14 +123,16 @@ impl GameHost {
         for (id, mut breath) in std::mem::take(&mut self.breaths) {
             breath.age += time;
             // Two small steps do not jump over a wall.
-            let mut is_active = breath.age < 1.1;
+            let mut is_active = breath.age < if breath.look.1.is_colossal { 1.8 } else { 1.1 };
             for _ in 0..2 {
                 if !is_active { break; }
                 breath.position += breath.velocity * time / 2.0;
                 is_active = self.touch_blocks(&breath);
             }
             self.touch_others(&mut breath);
-            if is_active { self.breaths.insert(id, breath); }
+            // A great breath ends at the first monster, and its effect starts there.
+            if breath.power.is_great() && !breath.hits.is_empty() { is_active = false; }
+            if is_active { self.breaths.insert(id, breath); } else if breath.power.is_great() { self.open_wonder(&breath); }
         }
     }
 
@@ -133,6 +140,8 @@ impl GameHost {
     fn touch_blocks(&mut self, breath: &Breath) -> bool {
         let center = BlockPosition::at(breath.position);
         let Some(middle) = self.block(center) else { return false };
+        // Ghosts go through walls.
+        if breath.power == P::Phantom { return true; }
         if middle.definition().shape == BlockShape::Fluid {
             if breath.power == P::Frost { self.freeze_water(center); }
             return false;
@@ -175,7 +184,7 @@ impl GameHost {
     }
 
     /// The forest breath makes trees grow, and it puts new plants on free turf.
-    fn plant(&mut self, place: BlockPosition) {
+    pub(super) fn plant(&mut self, place: BlockPosition) {
         use BlockKind as K;
         let Some(space) = self.block(place).filter(|_| !self.is_guarded(place)) else { return };
         if farming::is_growing(space) { return self.help_plant(place); }
@@ -183,7 +192,7 @@ impl GameHost {
         self.set_block(chance::pick(&[K::Fern, K::Fern, K::Starflower, K::Rosepetal, K::TallGrass]).unwrap().into(), place);
     }
 
-    fn help_plant(&mut self, place: BlockPosition) {
+    pub(super) fn help_plant(&mut self, place: BlockPosition) {
         let Some(plant) = self.block(place).filter(|b| farming::is_growing(*b) && !self.is_guarded(place)) else { return };
         match plant.kind() {
             kind if kind.is_crop() => self.set_block(Block::with(kind, plant.state() + 1), place),
@@ -199,6 +208,12 @@ impl GameHost {
         if breath.power == P::Healing {
             for player in self.players.values_mut().filter(|p| p.vitals.is_alive() && (p.pose.position + DVec3::Y).distance(center) < 3.0) { player.vitals.heal(0.8); }
             for pet in self.animals.values_mut().filter(|a| a.owner.is_some() && !a.is_fallen && a.body.position.distance(center) < 3.0) { pet.health = (pet.health + 1.0).min(pet.kind.health()); }
+            return;
+        }
+        if breath.power.is_great() {
+            // The effect at the end does the work, so the breath only looks for a monster.
+            let reach = 1.6 + breath.look.1.dragon_scale(breath.look.0) * 0.5;
+            breath.hits.extend(self.creatures.iter().filter(|(_, c)| (c.body.position + v(0.0, 0.9, 0.0)).distance(center) < reach + if c.kind == CreatureKind::TideWarden { 2.0 } else { 0.0 }).map(|(id, _)| *id));
             return;
         }
         let back = center - breath.velocity * 0.1;
@@ -224,15 +239,17 @@ impl GameHost {
 /// The dragon flies when its owner is far away or high above it. Returns false when the dragon is on the ground.
 pub(super) fn fly_after(owner: &Owner, dragon: &mut Animal, lead: f64, turn: f64) -> bool {
     let position = dragon.body.position;
+    // A larger dragon flies at a larger distance.
+    let far = 7.0 + (dragon.scale() - 1.5).max(0.0) * 4.2;
     let is_owner_high = owner.pose.is_flying || owner.pose.position.y - position.y > 2.5;
     if !dragon.body.is_flying {
-        if lead <= 14.0 && !(is_owner_high && lead > 4.0) { return false; }
+        if lead <= 7.0 + far && !(is_owner_high && lead > far * 0.57) { return false; }
         dragon.body.is_flying = true;
     }
     let yaw = owner.pose.yaw as f64 + turn;
-    let goal = owner.pose.position + v(yaw.cos() * 7.0, if is_owner_high { 1.0 } else { 0.0 }, yaw.sin() * 7.0);
-    dragon.run(goal, 2.0, lead > 12.0);
-    let (rise, is_landing) = (goal.y - position.y, !is_owner_high && lead < 10.0);
+    let goal = owner.pose.position + v(yaw.cos() * far, if is_owner_high { 1.0 } else { 0.0 }, yaw.sin() * far);
+    dragon.run(goal, 2.0, lead > 5.0 + far);
+    let (rise, is_landing) = (goal.y - position.y, !is_owner_high && lead < 3.0 + far);
     dragon.input.jump = !is_landing && rise > 0.4;
     dragon.input.sneak = is_landing || rise < -0.6;
     true

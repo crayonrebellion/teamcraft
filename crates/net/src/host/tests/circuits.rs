@@ -128,5 +128,5 @@ fn both_parts_break_together() {
     game.c[MIA].break_block(upper);
     game.step(6);
     assert_eq!([game.kind(door), game.kind(upper)], [K::Air, K::Air]);
-    assert_eq!(game.c[MIA].entities.values().filter(|e| e.state.kind == EntityKind::Drop && e.state.detail == Item::from(K::IronDoor).raw()).count(), 1);
+    assert_eq!(game.c[MIA].entities.values().filter(|e| e.state.kind == EntityKind::Drop && e.state.detail == Item::from(K::IronDoor).raw() as u32).count(), 1);
 }

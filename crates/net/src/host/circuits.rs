@@ -121,6 +121,13 @@ impl GameHost {
                 (false, true) => self.pull(block, position),
                 _ => {}
             },
+            kind if kind.is_gate() => {
+                let is_powered = self.has_power(position);
+                // The gate reacts only to a change, the same as a door.
+                if is_powered == (block.state() & door_state::POWERED != 0) { return; }
+                let bits = door_state::POWERED | door_state::OPEN;
+                self.set_block(Block::with(kind, if is_powered { block.state() | bits } else { block.state() & !bits }), position);
+            }
             kind if kind.is_door() => {
                 let other = if block.state() & door_state::UPPER == 0 { position + IVec3::Y } else { position - IVec3::Y };
                 let is_powered = self.has_power(position) || self.has_power(other);

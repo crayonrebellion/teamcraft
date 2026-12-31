@@ -124,7 +124,7 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 | Arguments | Work |
 | --- | --- |
 | `--demo-look <folder>` | Makes pictures of all panels. Add `--size 900x560` for a different window size. |
-| `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
+| `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon. It also hatches a dragon egg. |
 | `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--exit-button` uses the button **Exit** of the first screen, `--old-way` ends the game immediately, for a comparison) |
 | `--demo-speed <folder>` | Measures the time of each picture |
 | `--demo-styles <folder>` | Selects each look of the world, measures the time of the change, and makes a picture of each look |

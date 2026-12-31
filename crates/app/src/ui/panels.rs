@@ -191,7 +191,9 @@ pub fn pet_name(ctx: &Context, session: &mut Session, panels: &mut Panels) {
     let (mut closes, mut gives) = (false, false);
     panel(ctx, "pet name", |ui| {
         ui.set_width(360.0);
-        strong(ui, "Name of your pet", 23.0, MIST);
+        let is_new = session.names_a_new_dragon();
+        strong(ui, if is_new { "Your dragon is here!" } else { "Name of your pet" }, 23.0, MIST);
+        if is_new { text(ui, "A baby dragon came out of the egg. Give it a name. It needs food to grow.", 14.0); }
         gives = field(ui, &mut panels.text, "Name", 360.0, ItemStack::LABEL_LIMIT, &mut panels.wants_focus);
         let is_ready = ItemStack::name_tag(&panels.text, 1).is_some();
         right_row(ui, |ui| {

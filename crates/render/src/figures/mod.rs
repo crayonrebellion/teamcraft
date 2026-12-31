@@ -1,8 +1,10 @@
 //! The figures of the players, the animals, and the creatures. All of them are groups of boxes, so they agree with the block world.
 
 pub mod animals;
+pub mod colossal;
 pub mod condition;
 pub mod creatures;
+pub mod deep;
 pub mod dragon;
 pub mod explorer;
 pub mod friends;
@@ -10,7 +12,9 @@ mod motion;
 pub mod night;
 mod paint;
 pub mod reef;
+pub mod warden;
 pub mod wild;
+pub mod wonders;
 
 pub use crate::held::{HeldBox, held_boxes};
 use dragon::{dragon, dragon_neck, size};
@@ -126,9 +130,10 @@ impl Default for AnimalScene {
 }
 
 /// The height of the seat on a horse or a dragon. The feet of the rider figure are at this height.
-pub fn seat_height(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f64 { if kind == AnimalKind::Dragon { 2.35 * coat.dragon_scale(breed) - 0.15 } else { 0.86 } }
+pub fn seat_height(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f64 { if kind == AnimalKind::Dragon { 2.35 * coat.dragon_scale(breed) - 0.15 + dragon::saddle_rise(coat) as f64 } else { 0.86 } }
 
 pub fn animal(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, condition: Condition, scene: &AnimalScene) -> Vec<Shape> {
+    if coat.is_egg { return colossal::egg(look, coat, scene.position, scene.yaw, scene.seconds, scene.light); }
     let (mut look, mut scene) = (look, *scene);
     if look.is_fallen {
         (look.is_sitting, look.is_flying, look.is_fighting, look.is_happy) = (false, false, false, false);
@@ -159,7 +164,7 @@ pub fn animal(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, condition: C
 /// The height of the neck, where a leash starts.
 pub fn neck_height(kind: AnimalKind, breed: u8, coat: AnimalCoat, is_young: bool) -> f64 {
     use AnimalKind as A;
-    let height = match kind { A::Horse => 1.15, A::Dragon => 2.0 * coat.dragon_scale(breed), A::Cow => 0.95, A::Bird => 0.25, A::Cat => 0.4, _ => 0.6 };
+    let height = match kind { A::Horse => 1.15, A::Dragon => 2.0 * coat.dragon_scale(breed), A::Fanhorn => 1.2, A::Cow => 0.95, A::Bird => 0.25, A::Cat => 0.4, _ => 0.6 };
     if is_young { height * 0.6 } else { height }
 }
 
@@ -169,6 +174,7 @@ pub fn height(kind: AnimalKind, breed: u8, coat: AnimalCoat) -> f32 {
     match kind {
         A::Bird => 0.4, A::PuddleHen | A::Cat => 0.6, A::ShellTortoise | A::Pig => 0.85, A::Sheep | A::Woolback | A::Wolf => 1.05,
         A::Villager => 1.8, A::Dragon => 1.8 * size(kind, breed, coat), A::Cow => 1.4, A::Horse => 1.7,
+        A::Moonray => 0.8, A::LampSnail => 1.0, A::Fanhorn => 2.0,
     }
 }
 
@@ -190,7 +196,11 @@ fn body(kind: AnimalKind, look: AnimalLook, coat: AnimalCoat, motion: DragonMoti
         A::Horse => horse(figure, look, coat, seconds, speed),
         A::Cat => cat(figure, look, coat, seconds, speed),
         A::Dragon => dragon(figure, look, coat, motion, is_ridden, seconds, speed),
+        A::Villager if Job::from_raw(look.breed).is_some_and(|j| j.is_deep()) => deep::glimfolk(figure, look, coat, seconds, speed),
         A::Villager => villager(figure, look, coat, seconds, speed),
+        A::Moonray => deep::moonray(figure, look, coat, seconds),
+        A::LampSnail => deep::lamp_snail(figure, look, coat, seconds, speed),
+        A::Fanhorn => deep::fanhorn(figure, look, coat, seconds, speed),
         _ => wolf(figure, look, coat, seconds, speed),
     };
     if look.is_happy { add_happy_sparks(figure, height, seconds); }
@@ -253,6 +263,6 @@ fn armor_tier(worn: &[Option<Item>], part: ArmorPart) -> Option<u8> { worn.get(p
 
 fn body_of(breed: u8) -> dragon::DragonBody {
     use dragon::DragonBody::*;
-    const ALL: [dragon::DragonBody; 14] = [Ember, Cinder, Rime, Gale, Bloom, Crag, Moss, Tide, Sol, Prism, Glacier, Dusk, Glow, Dune];
+    const ALL: [dragon::DragonBody; 22] = [Ember, Cinder, Rime, Gale, Bloom, Crag, Moss, Tide, Sol, Prism, Glacier, Dusk, Glow, Dune, Aurora, Abyss, Clockwork, Nebula, Plume, Lantern, Phantom, Hive];
     ALL[breed as usize % ALL.len()]
 }

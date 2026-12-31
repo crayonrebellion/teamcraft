@@ -48,6 +48,14 @@ BlockKind: u16 {
     // The new areas of version 0.8.
     PalmLog, PalmLeaves, PalmPlanks, PalmSeedling, PalmChair, PalmTable, SunLog, SunLeaves, SunPlanks, SunSeedling, SunChair, SunTable,
     GoldTurf, GoldGrass, VioletTurf, Lavender, CrystalRock, VioletCrystal, TealCrystal, CrystalSprout, BlueIce,
+    /// A gate is a part of a fence that opens. The two low bits hold the direction, and the next bit shows an open gate.
+    AmberGate, SilverGate, NeedleGate,
+    // The homes and the ground of the people in the Underglow.
+    Nacre, KelpWeave, BubbleGlass, JellyLamp,
+    /// The state is 0 for a clam with a pearl, and 1 for an empty clam.
+    PearlClam,
+    /// A geyser throws a player up. The state is the height in steps of 4 blocks, and 0 is the usual height.
+    Geyser,
 }}
 
 use BlockKind as K;
@@ -203,6 +211,9 @@ fn define(kind: BlockKind) -> BlockDefinition {
             K::AmberFence => d("Amberwood Fence").part().hard(2.0).tool(ToolKind::Axe),
             K::SilverFence => d("Silverwood Fence").part().hard(2.0).tool(ToolKind::Axe),
             K::NeedleFence => d("Needlewood Fence").part().hard(2.0).tool(ToolKind::Axe),
+            K::AmberGate => d("Amberwood Gate").part().hard(2.0).tool(ToolKind::Axe),
+            K::SilverGate => d("Silverwood Gate").part().hard(2.0).tool(ToolKind::Axe),
+            K::NeedleGate => d("Needlewood Gate").part().hard(2.0).tool(ToolKind::Axe),
             K::Ladder => d("Ladder").part().open().hard(0.6).tool(ToolKind::Axe),
             K::SparkWire => d("Spark Wire").part().open().hard(0.1),
             K::SparkSwitch => d("Switch").part().open().hard(0.5),
@@ -328,6 +339,12 @@ fn define(kind: BlockKind) -> BlockDefinition {
             K::Stool => d("Stool").part().hard(0.8).tool(ToolKind::Axe),
             K::Piano => d("Piano").part().hard(2.0).tool(ToolKind::Axe),
             K::WallShelf => d("Wall Shelf").part().open().hard(0.4),
+            K::Nacre => d("Nacre").hard(4.0).tool(ToolKind::Pick).tier(1),
+            K::KelpWeave => d("Kelp Weave").hard(1.5).tool(ToolKind::Axe),
+            K::BubbleGlass => d("Bubble Glass").opacity(0).light(1, 3, 3).hard(0.5),
+            K::JellyLamp => d("Jelly Lamp").light(14, 8, 15).hard(0.8),
+            K::PearlClam => d("Pearl Clam").part().light(4, 5, 6).hard(1.5).tool(ToolKind::Pick),
+            K::Geyser => d("Geyser").light(3, 9, 10).hard(5.0).tool(ToolKind::Pick).tier(1),
             _ => {
                 // A slab, a stair, or a slope has the properties of its material.
                 let (form, material) = kind.form().expect("The block has no definition.");

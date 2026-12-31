@@ -23,6 +23,7 @@ TextureID: u16 {
     Porcelain, Steel, Enamel, Linen, BathWater, Mirror, HotPlate, Counter, PianoKeys, ScreenOff, Screen0, Screen1, Screen2, Screen3, Screen4, Screen5, Screen6, Screen7,
     PalmLog, PalmRings, PalmLeaves, PalmPlanks, PalmSeedling, SunLog, SunRings, SunLeaves, SunPlanks, SunSeedling, GoldTurfTop, GoldTurfSide, GoldGrass,
     VioletTurfTop, VioletTurfSide, Lavender, CrystalRock, VioletCrystal, TealCrystal, CrystalSprout, BlueIce,
+    Nacre, KelpWeave, BubbleGlass, JellyLamp, ClamShell, GeyserTop, GeyserSide,
 }}
 
 /// The pictures for the top, the sides, and the bottom.
@@ -130,9 +131,9 @@ impl TextureID {
             K::SilverSeedling => all(T::SilverSeedling),
             K::NeedleSeedling => all(T::NeedleSeedling),
             K::Bedroll => all(T::Bedroll),
-            K::AmberFence | K::Ladder => all(T::AmberPlanks),
-            K::SilverFence => all(T::SilverPlanks),
-            K::NeedleFence => all(T::NeedlePlanks),
+            K::AmberFence | K::AmberGate | K::Ladder => all(T::AmberPlanks),
+            K::SilverFence | K::SilverGate => all(T::SilverPlanks),
+            K::NeedleFence | K::NeedleGate => all(T::NeedlePlanks),
             K::SparkLamp => all(T::LampDark),
             K::SparkLampLit => all(T::LampLit),
             K::SparkSwitch | K::StepPlate => all(T::StoneBrick),
@@ -157,6 +158,12 @@ impl TextureID {
             K::GlowWell => (T::WellGlow, T::MossBrick, T::MossBrick),
             K::TideBell => (T::BellTop, T::Bell, T::BellTop),
             K::GloomNest => all(T::GloomNest),
+            K::Nacre => all(T::Nacre),
+            K::KelpWeave => all(T::KelpWeave),
+            K::BubbleGlass => all(T::BubbleGlass),
+            K::JellyLamp => all(T::JellyLamp),
+            K::PearlClam => all(T::ClamShell),
+            K::Geyser => (T::GeyserTop, T::GeyserSide, T::ReefStone),
             K::PearlLamp => all(T::PearlLamp),
             K::RuneTable => (T::RuneTop, T::RuneSide, T::StoneBrick),
             K::Kettle => (T::KettleTop, T::KettleSide, T::KettleSide),

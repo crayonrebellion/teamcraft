@@ -5,6 +5,7 @@ use crate::terrain::TerrainGenerator;
 use crate::vitals::Weather;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -56,6 +57,9 @@ pub struct WorldSettings {
     /// The centers of the areas in which only the host can build.
     #[serde(default)]
     pub guarded_areas: Vec<BlockPosition>,
+    /// The players who placed their dragon egg, and the type of each dragon. Each player can do this one time in a world.
+    #[serde(default)]
+    pub dragon_eggs: BTreeMap<String, u8>,
 }
 
 fn first_version() -> i64 { 1 }
@@ -77,7 +81,7 @@ impl WorldSettings {
     pub fn new(name: &str, seed: u32, mode: Mode) -> Self {
         Self {
             name: name.into(), seed, mode, terrain_version: TerrainGenerator::VERSION, is_peaceful: false, keeps_items: true, time_of_day: morning(), day: 0,
-            is_light_back: false, weather: Weather::Clear, weather_left: first_weather(), hurts_players: false, guarded_areas: vec![],
+            is_light_back: false, weather: Weather::Clear, weather_left: first_weather(), hurts_players: false, guarded_areas: vec![], dragon_eggs: BTreeMap::new(),
         }
     }
 }
