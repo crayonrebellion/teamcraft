@@ -135,6 +135,8 @@ pub fn villager(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, second
     let hair = rgb([0x3A2A22, 0x9A5B34, 0xD9B36A, 0x8E8A8C, 0x1F1B1E][mix.pattern as usize % 5]).skin(Skin::Fur);
     let (coat, trim) = match job {
         Job::Farmer => (0x7E9A4E, 0xE8D3A0), Job::Smith => (0x7A4A3A, 0x3A3436), Job::Fisher => (0xE8B93E, 0x2F6F8F), Job::Keeper => (0xA8624A, 0xEFE3CF), Job::Scholar => (0x4A5AA8, 0xE9D27A),
+        // The people of the Underglow have their own figure.
+        _ => (0x24708F, 0xF4F0FF),
     };
     let (coat, trim) = (rgb(coat).skin(Cloth), rgb(trim).skin(Cloth));
     let (belt, boot, gold, iron) = (rgb(0x5A3B28).skin(Leather), rgb(0x4A342B).skin(Leather), rgb(0xE8C25A), rgb(0xB9BEC4).skin(Metal));
@@ -259,6 +261,7 @@ pub fn villager(figure: &ShapeBuilder, look: AnimalLook, mix: AnimalCoat, second
             figure.add(v(-0.235, 0.78, -0.105), v(0.038, 0.102, 0.092), rgb(0xF4ECD8).skin(Skin::Plates));
             figure.add(v(-0.291, 0.79, -0.10), v(0.004, 0.035, 0.030), gold);
         }
+        _ => {}
     }
     1.9
 }

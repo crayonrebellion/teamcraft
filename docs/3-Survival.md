@@ -112,6 +112,7 @@ You can also plant six other foods: carrots, potatoes, tomatoes, corn, strawberr
 - All plants grow faster when water is within four blocks, or when it rains.
 - Right-click soil with berries to plant a bush. Your energy must be full, because you eat the berries if it is not.
 - Leaves sometimes give a seedling. Put it on soil to get a new tree.
+- Make a pen for your animals from fences and a **gate**. Right-click the gate to open it or to close it.
 
 ## Furniture
 
@@ -218,6 +219,7 @@ These creatures stay in dark caves.
 | Rattlekin | Comes in groups of three | Bones, sticks, or fiber |
 | Duskwing | Puts out lanterns, but does not hurt you | Dusk dust |
 | Tideling | Lives in the Underglow | Tide scales |
+| Gulpjaw | Lives in the Underglow, and bites with a very large mouth | Glimmerfin and tide scales |
 
 - Right-click a dark lantern to light it again.
 - Rooms deep in the ground have chests and a Gloom Nest. The nest makes creatures until you break it.

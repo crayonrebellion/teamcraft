@@ -31,10 +31,12 @@ impl GameHost {
         }
     }
 
-    /// In a creative world, the player writes the name directly on the pet.
+    /// In a creative world, the player writes the name directly on the pet. A dragon from an egg gets its first name in the same way.
     pub(super) fn name_pet(&mut self, id: u32, text: &str, number: u16) {
         let Some(animal) = self.animals.get(&id) else { return };
-        if self.settings.mode != Mode::Creative || !self.players[&number].holds(Thing::NameTag) || self.distance_to(id, number) >= animal.kind.reach() + 1.0 { return; }
+        let player = &self.players[&number];
+        let has_tag = self.settings.mode == Mode::Creative && player.holds(Thing::NameTag) && self.distance_to(id, number) < animal.reach() + 1.0;
+        if !has_tag && !animal.can_get_first_name(&player.profile.id) { return; }
         if let Some(label) = ItemStack::name_tag(text, 1).and_then(|s| s.label().map(String::from)) { self.name(id, &label, number); }
     }
 
@@ -67,7 +69,7 @@ impl GameHost {
         let holds_leash = item == Some(Thing::Leash.into());
         if let Some(leash) = animal.leash {
             // Food, armor, and tools for the animal keep their usual results.
-            if item.is_some() && !holds_leash && (item == kind.food() || item == kind.breeding_food() || item == kind.gift_tool() || item.unwrap().pet_armor().is_some()) { return false; }
+            if item.is_some() && !holds_leash && (item == kind.food() || kind.breeds_with(item.unwrap()) || item == kind.gift_tool() || item.unwrap().pet_armor().is_some()) { return false; }
             match leash {
                 Leash::Player(holder) if holder != number => {
                     self.tell(number, format!("{} holds this leash.", self.players.get(&holder).map_or("A different player", |p| &p.name)));
@@ -84,6 +86,8 @@ impl GameHost {
         if !holds_leash { return false; }
         if animal.owner.as_ref().is_some_and(|o| *o != player.profile.id) {
             self.tell(number, format!("This {word} is the friend of a different player."));
+        } else if animal.coat.is_colossal {
+            self.tell(number, "This dragon is too strong for a leash. Hit it to make it stay.");
         } else if kind == AnimalKind::Dragon && animal.owner.is_none() {
             self.tell(number, "A wild dragon is too strong for a leash. Give it a fish first.");
         } else if !self.players.values().any(|p| p.horse == Some(id) || p.head_cat == Some(id)) {

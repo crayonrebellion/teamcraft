@@ -34,7 +34,7 @@ Run these commands on a Mac with Apple silicon. They write the files to the fold
 
 The option `--notarize` uses the saved sign-in for `notarytool` with the name `crayonrebellion`. The Mac must stay unlocked during the check.
 
-The tests for Linux and Windows run in a container, and Wine runs the Windows programs there. These tests use only ARM programs, because the processor of the Mac is ARM too. The Intel files have the same code, but no test runs them. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. Install a new version one time on a Windows computer with an Intel or AMD processor before you share it, and join a game from there.
+The tests for Linux and Windows run in a container, and Wine runs the Windows programs there. These tests use only ARM programs, because the processor of the Mac is ARM too. The Intel files have the same code, but no test runs them. The build for Windows stops if a program has the wrong marks for a new address, because Windows cannot start such a program. Wine is not the real Windows. It does not test the graphics, the sound output, or the search for games in the local network. Install a new version one time on a Windows computer with an Intel or AMD processor before you share it, and join a game from there.
 
 ## Release on GitHub
 
@@ -124,7 +124,7 @@ The app has self-tests that use a temporary folder. Each test writes a report an
 | Arguments | Work |
 | --- | --- |
 | `--demo-look <folder>` | Makes pictures of all panels. Add `--size 900x560` for a different window size. |
-| `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon |
+| `--demo-tour <folder>` | Visits a village, a storm, and the Underglow, and flies on a dragon. It also hatches a dragon egg. |
 | `--demo-exit <folder>` | Ends the game with Command-Q in full screen on macOS (`--buttons` uses the green and the red button, `--exit-button` uses the button **Exit** of the first screen, `--old-way` ends the game immediately, for a comparison) |
 | `--demo-speed <folder>` | Measures the time of each picture |
 | `--demo-styles <folder>` | Selects each look of the world, measures the time of the change, and makes a picture of each look |

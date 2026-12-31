@@ -2,6 +2,7 @@
 
 use super::*;
 use teamcraft_rules::placement;
+use teamcraft_rules::creature::tide_warden;
 
 /// Everything that a player can hit, except for other players.
 fn is_living(kind: EntityKind) -> bool { kind.animal().is_some() || kind.creature().is_some() }
@@ -9,12 +10,16 @@ fn is_living(kind: EntityKind) -> bool { kind.animal().is_some() || kind.creatur
 /// The width of the body, and the lowest and the highest place that a hit can touch.
 fn size(kind: EntityKind) -> (f64, f64, f64) {
     match kind {
-        EntityKind::TideWarden => (1.7, 0.6, 3.6),
+        EntityKind::TideWarden => (tide_warden::WIDTH, 0.5, tide_warden::HEIGHT - 1.0),
         EntityKind::Umbrox => (1.0, 0.6, 2.4),
         EntityKind::Dragon => (0.85, 0.8, 2.9),
         EntityKind::Thornback => (0.8, 0.5, 0.9),
         EntityKind::Villager => (0.45, 0.4, 1.6),
         EntityKind::Cat => (0.45, 0.25, 0.35),
+        EntityKind::Fanhorn => (0.7, 0.5, 1.5),
+        EntityKind::Moonray => (0.9, 0.2, 0.7),
+        EntityKind::LampSnail => (0.7, 0.3, 0.8),
+        EntityKind::Gulpjaw => (1.1, 0.6, 1.8),
         _ => (0.65, 0.65, 0.65),
     }
 }
@@ -116,7 +121,10 @@ impl Session {
         for (id, entity) in &self.client.entities {
             if !is_wanted(entity.state.kind) || Some(*id) == self.client.horse() || self.is_on_head(*id) { continue; }
             let is_large = matches!(entity.state.kind, EntityKind::TideWarden | EntityKind::Dragon);
-            let reach = if is_large { 6.5 } else { 4.5 };
+            let is_warden = entity.state.kind == EntityKind::TideWarden;
+            let reach = if is_warden { tide_warden::REACH } else if is_large { 6.5 } else { 4.5 };
+            // A player can touch a very large dragon from a larger distance.
+            let reach = if entity.state.kind == EntityKind::Dragon { reach + (AnimalCoat::from_value(entity.state.coat).dragon_scale(AnimalLook::from_detail(entity.state.detail).breed) - 1.5).max(0.0) * 5.0 } else { reach };
             let ((width, low, high), pose) = (size(entity.state.kind), entity.pose(self.now));
             let front = DVec3::new(pose.yaw.sin() as f64, 0.0, -pose.yaw.cos() as f64);
             // The body of a dragon is long and narrow, so the line can hit its front, its middle, or its back.
@@ -129,7 +137,7 @@ impl Session {
                 let height = if flat_length(line) > 0.05 { flat_length(offset) * line.y / flat_length(line) } else { 0.0 };
                 offset.y += (height - offset.y).max(low * scale).min(high * scale);
                 let along = offset.dot(line);
-                let edge = if is_large { 1.7 * scale.max(1.0) } else { 0.5 };
+                let edge = if is_warden { tide_warden::WIDTH + 1.0 } else if is_large { 1.7 * scale.max(1.0) } else { 0.5 };
                 if along <= 0.0 || along >= (limit + edge).min(reach) || best.is_some_and(|b| along >= b.1) { continue; }
                 if (offset - line * along).length_squared() < width * width * scale * scale { best = Some((*id, along)); }
             }
@@ -214,11 +222,11 @@ impl Session {
                 return true;
             }
         }
-        if matches!(kind, K::DimLantern | K::HangingApple) || (kind == K::BeeHive && !is_sneaking) {
+        if matches!(kind, K::DimLantern | K::HangingApple | K::PearlClam) || (kind == K::BeeHive && !is_sneaking) {
             self.client.use_block(place);
             return true;
         }
-        let is_switch = matches!(kind, K::DryWell | K::GlowWell | K::TideBell | K::AmberDoor | K::SilverDoor | K::NeedleDoor | K::SparkSwitch | K::Timer);
+        let is_switch = kind.is_gate() || matches!(kind, K::DryWell | K::GlowWell | K::TideBell | K::AmberDoor | K::SilverDoor | K::NeedleDoor | K::SparkSwitch | K::Timer);
         if kind.is_bed() || (is_switch && !is_sneaking) {
             self.use_block(place);
             return true;
@@ -242,9 +250,12 @@ impl Session {
             return true;
         }
         let is_seed = farming::crop(item).is_some() && kind == K::TilledSoil;
+        // An egg needs the top of a solid block.
+        let is_egg = matches!(item.and_then(|i| i.as_thing()), Some(Thing::Egg) | Some(Thing::DragonEgg)) && hit.normal.y == 1 && block.definition().is_solid;
         let is_dig_tool = item.and_then(|i| i.tool()).is_some_and(|t| t.kind == ToolKind::Shovel) && kind.can_be_tilled();
         let is_berry = item.and_then(|i| i.as_thing()) == Some(Thing::Berries) && self.client.vitals.energy >= Vitals::LIMIT;
-        if is_seed || is_dig_tool || is_berry {
+        if is_seed || is_dig_tool || is_berry || is_egg {
+            if is_egg { self.buttons = [false; 3]; }
             self.client.use_block(place);
             return true;
         }
@@ -322,8 +333,16 @@ impl Session {
         if kind == AnimalKind::Villager {
             return Some(Target { name: Job_::from_raw(look.breed).map_or("Villager", |j| j.name()).into(), detail: Some("Right-click to trade.".into()), health: None });
         }
+        let coat = AnimalCoat::from_value(state.coat);
+        if coat.is_egg { return target("Dragon egg".into(), Some("Hit it with a stick to see the time.".into()), 1.0); }
         let mut word = if kind == AnimalKind::Dragon { format!("{} dragon", AnimalCoat::from_value(state.coat).dragon_name(look.breed)) } else { kind.word() };
         if look.is_young { word = format!("young {word}"); }
+        if coat.is_colossal && !look.is_fallen {
+            let name = self.client.pet_names.get(&id).cloned().unwrap_or(capital(&word));
+            let growth = coat.growth as u32 * 100 / AnimalCoat::FULL_GROWTH as u32;
+            let detail = if coat.is_hungry { "It is hungry. Give it berries, fruit, fish, or meat.".into() } else if growth < 100 { format!("{growth} % grown. Food makes it larger.") } else { condition.power.map_or(String::new(), |p| format!("{}. It is an adult.", p.breath_name())) };
+            return target(name, Some(detail), condition.health);
+        }
         if !look.is_tame {
             let growls = AnimalCoat::from_value(state.coat).is_growling;
             return target(capital(&word), growls.then(|| "It growls. Put your blade away!".into()), condition.health);

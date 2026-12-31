@@ -1,12 +1,13 @@
 //! The figures in the world, the hand of the player, and the name tags.
 
 use super::*;
-use teamcraft_render::figures::{self, AnimalScene, DragonGoal, Shape, animals, condition, creatures, explorer, night, reef};
+use teamcraft_render::figures::{self, AnimalScene, DragonGoal, Shape, animals, condition, creatures, explorer, night, reef, warden, wonders};
 use teamcraft_render::{held, rain};
+use teamcraft_rules::creature::tide_warden;
 
 fn night_kind(kind: EntityKind) -> Option<night::EntityKindNumber> {
     use night::EntityKindNumber as N;
-    Some(match kind { EntityKind::Murkstalker => N::Murkstalker, EntityKind::Gloombell => N::Gloombell, EntityKind::Thornback => N::Thornback, EntityKind::Umbrox => N::Umbrox, _ => return None })
+    Some(match kind { EntityKind::Murkstalker => N::Murkstalker, EntityKind::Gloombell => N::Gloombell, EntityKind::Thornback => N::Thornback, EntityKind::Umbrox => N::Umbrox, EntityKind::Gulpjaw => N::Gulpjaw, _ => return None })
 }
 
 fn up(height: f64) -> DVec3 { DVec3::Y * height }
@@ -87,13 +88,24 @@ impl Session {
         let (phase, is_hurt) = (seconds + (id % 17) as f32 * 0.37, pose.detail & 1 != 0);
         use EntityKind as E;
         match pose.kind {
-            E::Drop => if let Some(item) = Item::from_raw(pose.detail) { shapes.extend(held::drop(item, p, phase, light)); },
+            E::Drop => if let Some(item) = Item::from_raw(pose.detail as u16) { shapes.extend(held::drop(item, p, phase, light)); },
             E::Gloomcap => shapes.extend(creatures::gloomcap(p, yaw, phase, is_hurt, light)),
             E::Rattlekin => shapes.extend(creatures::rattlekin(p, yaw, phase, is_hurt, light)),
             E::Duskwing => shapes.extend(creatures::duskwing(p, yaw, phase, is_hurt, light)),
             E::Tideling => shapes.extend(reef::tideling(p, yaw, phase, is_hurt, light)),
             E::FishingFloat => shapes.extend(animals::fishing_float(p, seconds, is_hurt, light)),
-            E::TideWarden => shapes.extend(reef::warden(p, yaw, seconds, entity.speed, (pose.detail >> 1 & 3) as i32, is_hurt, self.light(p + up(2.5)))),
+            E::TideWarden => {
+                let state = warden::WardenPose { action: pose.detail >> 1 & 15, is_furious: pose.detail >> 5 & 1 != 0, is_hurt };
+                shapes.extend(warden::warden(p, yaw, seconds, entity.speed, state, self.light(p + up(3.5))));
+            }
+            E::Shockwave => {
+                // The object is at the east side of the ring, so its distance from the center is the radius.
+                let center = DVec3::new((pose.coat as u32 as i32) as f64 / 16.0, p.y, p.z);
+                shapes.extend(warden::shockwave(center, (p.x - center.x) as f32, seconds, self.light(center + up(0.5))));
+            }
+            E::TideBeam => if let Some(giant) = self.client.entities.values().find(|e| e.state.kind == E::TideWarden).map(|e| e.pose(self.now)) {
+                shapes.extend(warden::beam(tide_warden::mouth(giant.position, giant.yaw), p, pose.detail == 1, giant.detail >> 5 & 1 != 0, seconds, light));
+            },
             E::TideRock => shapes.extend(reef::rock(p, phase, light)),
             E::Spore => shapes.extend(creatures::spore(p, phase, light)),
             E::LightBall => shapes.extend(night::light_ball(p, phase, light)),
@@ -102,7 +114,11 @@ impl Session {
                 let look = AnimalLook { breed: (pose.detail >> 8) as u8, ..Default::default() };
                 shapes.extend(night::breath(power, look, AnimalCoat::from_value(pose.coat), p, yaw, phase, light));
             },
-            E::Murkstalker | E::Gloombell | E::Thornback | E::Umbrox => if let Some(kind) = night_kind(pose.kind) {
+            E::Wonder => if let Some(power) = WolfPower::from_raw(pose.detail as u8) {
+                let look = AnimalLook { breed: (pose.detail >> 9 & 127) as u8, ..Default::default() };
+                shapes.extend(wonders::wonder(power, pose.detail >> 8 & 1 != 0, look, AnimalCoat::from_value(pose.coat), p, (pose.detail >> 16) as f32 * 0.05, seconds, light));
+            },
+            E::Murkstalker | E::Gloombell | E::Thornback | E::Umbrox | E::Gulpjaw => if let Some(kind) = night_kind(pose.kind) {
                 shapes.extend(night::shapes(kind, p, yaw, phase, entity.speed, is_hurt, pose.detail & 2 != 0, light));
                 shapes.extend(condition::effects(Condition::from_value(pose.condition), p, night::height(kind), phase, light));
             },

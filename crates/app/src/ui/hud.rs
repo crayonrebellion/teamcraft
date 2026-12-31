@@ -34,7 +34,7 @@ pub fn show(ctx: &Context, session: &mut Session, panels: &mut Panels, pictures:
     let below = status(&painter, screen, session);
     wish(&painter, screen, below, session, pictures);
     let strength = session.warden_strength();
-    if let Some(strength) = strength { warden(&painter, pos2(screen.center().x, 20.0), strength); }
+    if let Some(strength) = strength { warden(&painter, pos2(screen.center().x, 20.0), strength.0, strength.1); }
     waypoints::direction(&painter, pos2(screen.center().x, if strength.is_some() { 74.0 } else { 20.0 }), session);
     let top = bar(&painter, screen, session, pictures);
     chat(ctx, session, panels, screen.max.y - top + 8.0);
@@ -128,10 +128,10 @@ pub fn diamond(painter: &Painter, center: Pos2, radius: f32, color: Color32, str
     painter.add(egui::Shape::convex_polygon(points, color, stroke));
 }
 
-fn warden(painter: &Painter, top: Pos2, strength: f32) {
-    for (offset, color) in [(1.5, Color32::BLACK), (0.0, Color32::WHITE)] { painter.text(top + Vec2::splat(offset), Align2::CENTER_TOP, "Tide Warden", bold(17.0), color); }
+fn warden(painter: &Painter, top: Pos2, strength: f32, is_furious: bool) {
+    for (offset, color) in [(1.5, Color32::BLACK), (0.0, Color32::WHITE)] { painter.text(top + Vec2::splat(offset), Align2::CENTER_TOP, if is_furious { "The angry Tide Warden" } else { "Tide Warden" }, bold(17.0), color); }
     let rect = Rect::from_min_size(top + vec2(-200.0, 26.0), vec2(400.0, 12.0));
-    meter(painter, rect, strength, hex(0x3FC9C4));
+    meter(painter, rect, strength, hex(if is_furious { 0xE0452E } else { 0x3FC9C4 }));
     outline(painter, rect, 1.5, MIST.gamma_multiply(0.5));
 }
 

@@ -6,13 +6,28 @@ use std::sync::LazyLock;
 
 numbered! {
 /// The job of a villager. The network and the saved worlds use these numbers. Add new cases only at the end.
-Job: u8 { Farmer, Smith, Fisher, Keeper, Scholar }}
+Job: u8 {
+    Farmer, Smith, Fisher, Keeper, Scholar,
+    // The jobs of the Glimfolk, the people of the Underglow.
+    PearlDiver, KelpGrower, ShellSmith, StarTeller,
+}}
 
 use Job as J;
 
 impl Job {
+    /// The jobs in the villages of the surface.
+    pub const SURFACE: [Job; 5] = [J::Farmer, J::Smith, J::Fisher, J::Keeper, J::Scholar];
+    /// The jobs in the villages of the Underglow.
+    pub const DEEP: [Job; 4] = [J::PearlDiver, J::KelpGrower, J::ShellSmith, J::StarTeller];
+
+    /// True for a person of the Glimfolk.
+    pub fn is_deep(self) -> bool { Self::DEEP.contains(&self) }
+
     pub fn name(self) -> &'static str {
-        match self { J::Farmer => "Farmer", J::Smith => "Smith", J::Fisher => "Fisher", J::Keeper => "Animal Keeper", J::Scholar => "Scholar" }
+        match self {
+            J::Farmer => "Farmer", J::Smith => "Smith", J::Fisher => "Fisher", J::Keeper => "Animal Keeper", J::Scholar => "Scholar",
+            J::PearlDiver => "Pearl Diver", J::KelpGrower => "Kelp Grower", J::ShellSmith => "Shell Smith", J::StarTeller => "Star Teller",
+        }
     }
 
     pub fn greeting(self) -> &'static str {
@@ -22,6 +37,10 @@ impl Job {
             J::Fisher => "Hello! The fish are good today.",
             J::Keeper => "Welcome! I take care of all animals here.",
             J::Scholar => "Hello! I collect dust and glass for my drinks.",
+            J::PearlDiver => "Blub! You walk without fins? Clams with a pearl shine in the sand.",
+            J::KelpGrower => "Glim to you! Food from above is a wonder here.",
+            J::ShellSmith => "Tik, tik! I make armor that the Tide Warden cannot break quickly.",
+            J::StarTeller => "I saw you in the lights. The Warden sleeps on something that is alive.",
         }
     }
 }
@@ -151,6 +170,31 @@ static ALL: LazyLock<Vec<Trade>> = LazyLock::new(|| {
         (J::Keeper, vec![t(T::Wool, 4)], b(K::Rug, 3)),
         (J::Smith, vec![t(T::Coal, 6)], b(K::FairyLights, 4)),
         (J::Scholar, vec![t(T::Fiber, 12)], b(K::Bookshelf, 1)),
+        // The offers of the Glimfolk.
+        (J::PearlDiver, vec![t(T::TideScale, 4)], t(T::TidePearl, 1)),
+        (J::PearlDiver, vec![b(K::GlowKelp, 10)], t(T::TidePearl, 1)),
+        (J::PearlDiver, vec![t(T::TidePearl, 1)], t(T::TideDraught, 2)),
+        (J::PearlDiver, vec![b(K::Glass, 6)], b(K::BubbleGlass, 6)),
+        (J::PearlDiver, vec![t(T::Loaf, 2)], b(K::Nacre, 10)),
+        (J::PearlDiver, vec![t(T::Glimmerfin, 4)], t(T::TideScale, 2)),
+        (J::KelpGrower, vec![t(T::Apple, 4)], b(K::GlowKelp, 10)),
+        (J::KelpGrower, vec![b(K::SeaFan, 8)], t(T::LeapDraught, 1)),
+        (J::KelpGrower, vec![t(T::Berries, 8)], b(K::SeaFan, 8)),
+        (J::KelpGrower, vec![t(T::TidePearl, 1)], t(T::FruitSalad, 3)),
+        (J::KelpGrower, vec![t(T::Pumpkin, 2)], t(T::SwiftDraught, 1)),
+        (J::KelpGrower, vec![t(T::Strawberry, 6)], b(K::KelpWeave, 12)),
+        (J::ShellSmith, vec![t(T::TideScale, 5)], t(T::ShellDraught, 2)),
+        (J::ShellSmith, vec![t(T::TidePearl, 3), t(T::TideScale, 4)], t(T::StarglassHelmet, 1)),
+        (J::ShellSmith, vec![t(T::TidePearl, 4), t(T::TideScale, 6)], t(T::StarglassVest, 1)),
+        (J::ShellSmith, vec![t(T::TidePearl, 3), t(T::Starglass, 2)], t(T::StarglassBlade, 1)),
+        (J::ShellSmith, vec![t(T::IronBar, 4)], b(K::Geyser, 1)),
+        (J::ShellSmith, vec![t(T::Coal, 10)], b(K::Nacre, 12)),
+        (J::StarTeller, vec![t(T::TidePearl, 2)], t(T::Starglass, 3)),
+        (J::StarTeller, vec![t(T::TidePearl, 1)], b(K::JellyLamp, 6)),
+        (J::StarTeller, vec![t(T::DuskDust, 3)], t(T::NightDraught, 2)),
+        (J::StarTeller, vec![t(T::SparkDust, 8)], t(T::TidePearl, 1)),
+        (J::StarTeller, vec![t(T::TideScale, 3)], t(T::MendingDraught, 2)),
+        (J::StarTeller, vec![t(T::Honeycomb, 3)], t(T::TidePearl, 1)),
     ];
     rows.into_iter().enumerate().map(|(index, (job, price, (item, count)))| {
         let ingredients = price.into_iter().map(|(item, count)| Ingredient { options: vec![item], count, name: item.name() }).collect();

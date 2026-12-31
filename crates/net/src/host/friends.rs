@@ -17,7 +17,7 @@ impl GameHost {
         animal.is_kept = true;
         let name = animal.kind.word();
         if animal.trust < 3 && chance::whole(0..=2) != 0 {
-            let food = match animal.kind { A::Wolf => "bone", A::Bird => "seeds", A::Cat | A::Dragon => "fish", _ => "apple" };
+            let food = match animal.kind { A::Wolf => "bone", A::Bird => "seeds", A::Cat | A::Dragon => "fish", A::Fanhorn => "kelp", _ => "apple" };
             return self.tell(number, format!("The {name} likes the {food}. Give it more."));
         }
         let profile = &self.players[&number].profile;
@@ -38,6 +38,7 @@ impl GameHost {
                 if animal.kind == A::Cat { self.tell(number, "Hit the cat to put it on your head. Right-click it to make it stay."); }
             }
             A::Horse => self.tell(number, "The horse is tame now. Right-click it to ride. Hit it to make it stay."),
+            A::Fanhorn => self.tell(number, "The fanhorn is tame now. Right-click it to ride. It jumps very high. Hit it to make it stay."),
             _ => self.tell(number, format!("The {name} is tame now, and it follows you. Hit it to make it stay.")),
         }
     }
@@ -46,9 +47,11 @@ impl GameHost {
     pub(super) fn change_breed(&mut self, id: u32, number: u16) {
         let (distance, player) = (self.distance_to(id, number), &self.players[&number]);
         let Some(animal) = self.animals.get_mut(&id) else { return };
-        if !player.vitals.is_alive() || !player.holds(Thing::Stick) || !animal.kind.can_be_tame() || animal.owner.is_none() || distance >= animal.kind.reach() + 1.0 { return; }
+        if !player.vitals.is_alive() || !player.holds(Thing::Stick) || !animal.kind.can_be_tame() || animal.owner.is_none() || distance >= animal.reach() + 1.0 { return; }
+        if animal.coat.is_colossal { return self.tell_growth(id, number); }
         if animal.owner.as_ref() != Some(&player.profile.id) { return self.tell_owner(id, number); }
-        animal.breed = (animal.breed + 1) % animal.kind.breed_count();
+        if animal.kind == A::Dragon && animal.coat.ancestors(animal.breed).iter().any(|a| *a >= A::FIRST_GREAT) { return self.tell(number, "This dragon has rare blood, so its look always stays."); }
+        animal.breed = (animal.breed + 1) % if animal.kind == A::Dragon { A::FIRST_GREAT } else { animal.kind.breed_count() };
         // The stick gives the animal one usual coat.
         animal.coat = AnimalCoat { family: [animal.breed; 4], armor: animal.coat.armor, ..Default::default() };
     }
@@ -92,7 +95,8 @@ impl GameHost {
     pub(super) fn hit_animal(&mut self, id: u32, number: u16) {
         let Some(animal) = self.animals.get(&id) else { return };
         let (player, kind, is_tame, position) = (&self.players[&number], animal.kind, animal.owner.is_some(), animal.body.position);
-        if !player.vitals.is_alive() || self.step_number - player.last_attack < 18 || self.distance_to(id, number) >= kind.reach() || self.players.values().any(|p| p.horse == Some(id)) { return; }
+        if !player.vitals.is_alive() || self.step_number - player.last_attack < 18 || self.distance_to(id, number) >= animal.reach() || self.players.values().any(|p| p.horse == Some(id)) { return; }
+        if animal.coat.is_egg { return self.tell_growth(id, number); }
         let (tool, from, step) = (player.held_tool(), player.pose.position, self.step_number);
         self.player_mut(number).last_attack = step;
         if kind == A::Villager { return self.tell(number, "This is a friendly villager. Right-click to trade."); }
@@ -110,7 +114,7 @@ impl GameHost {
         animal.foe = number;
         animal.happy_time = 0.0;
         animal.body.velocity += push_away(animal.body.position - from, push);
-        if animal.kind == A::Bird { (animal.body.is_flying, animal.flight_time) = (true, 6.0); }
+        if matches!(animal.kind, A::Bird | A::Moonray) { (animal.body.is_flying, animal.flight_time) = (true, 6.0); }
         if animal.health > 0.0 {
             self.animals.insert(id, animal);
             return;
@@ -132,7 +136,7 @@ impl GameHost {
         animal.is_fighting = false;
         animal.attack_delay = (animal.attack_delay - time).max(0.0);
         if animal.ailments.is_held() { return animal.input = MoveInput::default(); }
-        if animal.kind == A::Bird { return; }
+        if matches!(animal.kind, A::Bird | A::Moonray) { return; }
         let Some(foe) = self.players.get(&animal.foe).filter(|p| p.vitals.is_alive()) else { return };
         let (place, number) = (foe.pose.position, foe.number);
         let offset = place - animal.body.position;
@@ -176,11 +180,11 @@ impl GameHost {
             animal.input.sneak = animal.body.is_flying;
             return;
         };
-        animal.body.speed_factor = if animal.kind == A::Horse { 1.4 } else { 1.25 };
+        animal.body.speed_factor = if matches!(animal.kind, A::Horse | A::Fanhorn) { 1.4 } else { 1.25 };
         let lead = owner.pose.position.distance(animal.body.position);
         let turn = self.pet_places.get(&id).map_or(0.0, |p| p.turn);
-        if animal.kind == A::Dragon && animal.youth == 0.0 && self.rescue(&owner, animal, id, time) { return; }
-        if lead > LARGEST_LEAD {
+        if animal.kind == A::Dragon && animal.youth == 0.0 && animal.is_strong() && self.rescue(&owner, animal, id, time) { return; }
+        if lead > LARGEST_LEAD.max(animal.scale() * 14.0) {
             if let Some(place) = self.place_for_pet(owner.pose.position) { animal.body.place(place); }
             return;
         }
@@ -188,8 +192,8 @@ impl GameHost {
             if owner.has_soft_fall && animal.youth == 0.0 { places::hold_owner(&owner, animal, turn, time); } else { fly_with(&owner, animal, turn, time, self.step_number); }
         } else if animal.kind.is_fighter() && animal.youth == 0.0 {
             self.help(&owner, animal, time);
-            if let Some((foe, goal, reach)) = self.foe(&owner, animal.kind) { self.fight(animal, foe, goal, reach, &owner); }
-            else if animal.kind != A::Dragon || !dragons::fly_after(&owner, animal, lead, turn) { self.follow(&owner, animal, id, lead, time); }
+            if let Some((foe, goal, reach)) = self.foe(&owner, animal.kind, animal.scale()) { self.fight(animal, foe, goal, reach, &owner); }
+            else if animal.kind != A::Dragon || animal.coat.is_hungry || !dragons::fly_after(&owner, animal, lead, turn) { self.follow(&owner, animal, id, lead, time); }
         } else {
             self.go_to_place(animal, id, &owner, lead > 7.0);
         }
@@ -253,7 +257,7 @@ impl GameHost {
         if goal.distance(animal.body.position) >= reach || animal.attack_delay > 0.0 { return; }
         animal.attack_delay = 0.8;
         let position = animal.body.position;
-        let damage = if animal.power == Some(WolfPower::Shadow) { 6.0 } else if animal.kind == A::Dragon { 7.0 } else { 4.0 } * pet_armor::strength(animal.coat.armor);
+        let damage = if animal.power == Some(WolfPower::Shadow) { 6.0 } else if animal.coat.is_colossal { 7.0 + animal.coat.growth as f32 / 9.0 } else if animal.kind == A::Dragon { 7.0 } else { 4.0 } * pet_armor::strength(animal.coat.armor);
         let (push, is_lucky) = (if animal.power == Some(WolfPower::Stone) { 13.0 } else { 4.0 }, animal.power == Some(WolfPower::Luck));
         match foe {
             Foe::Creature(id) => {
@@ -294,7 +298,8 @@ impl GameHost {
     }
 
     pub(super) fn hurt_pet(&self, animal: &mut Animal, damage: f32, number: u16) {
-        animal.health -= damage * pet_armor::damage_part(animal.coat.armor);
+        // A very large dragon feels a hit less.
+        animal.health -= damage * pet_armor::damage_part(animal.coat.armor) / animal.scale().max(1.0) as f32;
         if animal.health > 0.0 { return; }
         animal.health = 0.0;
         animal.is_fallen = true;
@@ -303,10 +308,10 @@ impl GameHost {
     }
 
     /// The foe that a pet must attack, its position, and the distance for a bite.
-    fn foe(&self, owner: &Owner, kind: AnimalKind) -> Option<(Foe, DVec3, f64)> {
+    fn foe(&self, owner: &Owner, kind: AnimalKind, scale: f64) -> Option<(Foe, DVec3, f64)> {
         use CreatureKind as C;
         let center = owner.pose.position;
-        let bite: f64 = if kind == A::Dragon { 4.4 } else { 1.8 };
+        let bite: f64 = if kind == A::Dragon { 4.4 * scale.max(1.0) } else { 1.8 };
         if let Some((foe, _)) = owner.last_hit.filter(|h| self.step_number - h.1 < 12 * Self::STEPS_PER_SECOND) {
             let found = match foe {
                 Foe::Creature(id) => self.creatures.get(&id).map(|c| (c.body.position, if matches!(c.kind, C::TideWarden | C::Umbrox) { bite.max(3.0) } else { bite })),
@@ -340,7 +345,7 @@ impl GameHost {
 
     pub(super) fn step_bird(&mut self, animal: &mut Animal, time: f64) {
         let position = animal.body.position;
-        let is_dragon = animal.kind == A::Dragon;
+        let (is_dragon, is_ray) = (animal.kind == A::Dragon, animal.kind == A::Moonray);
         let below = |depth: f64| self.block(BlockPosition::at(position - v(0.0, depth, 0.0)));
         animal.flight_time -= time;
         if is_dragon && animal.youth > 0.0 { return animal.body.is_flying = false; }
@@ -350,6 +355,11 @@ impl GameHost {
                 if animal.think_delay <= 0.0 { (animal.think_delay, animal.wish.x) = (chance::between(4.0, 8.0), chance::between(0.22, 0.45) * if chance::coin() { 1.0 } else { -1.0 }); }
                 animal.yaw += (animal.wish.x * time) as f32;
                 animal.input.forward = 0.8;
+            } else if is_ray {
+                // A ray glides slowly in wide curves.
+                if animal.think_delay <= 0.0 { (animal.think_delay, animal.wish.x) = (chance::between(3.0, 7.0), chance::between(-0.35, 0.35)); }
+                animal.yaw += (animal.wish.x * time) as f32;
+                animal.input.forward = 0.3;
             } else {
                 if animal.think_delay <= 0.0 {
                     animal.think_delay = chance::between(0.7, 1.6);
@@ -357,18 +367,18 @@ impl GameHost {
                 }
                 animal.input.forward = 0.45;
             }
-            let is_low = (1..=if is_dragon { 11 } else { 5 }).any(|d| below(d as f64).is_some_and(|b| !b.is_air()));
+            let is_low = (1..=if is_dragon { 11 } else if is_ray { 7 } else { 5 }).any(|d| below(d as f64).is_some_and(|b| !b.is_air()));
             let is_landing = animal.flight_time < 0.0;
             animal.input.jump = is_low && !is_landing || below(1.0).is_some_and(|b| b.kind() == BlockKind::Water);
             animal.input.sneak = is_landing && !animal.input.jump;
             return;
         }
         animal.input.sneak = false;
-        // A dragon does not fly away from a player.
-        let near = if is_dragon { None } else { self.players.values().find(|p| p.pose.position.distance(position) < 4.0 && p.held_item() != animal.kind.food()).map(|p| p.pose.position) };
+        // A dragon and a ray do not fly away from a player.
+        let near = if is_dragon || is_ray { None } else { self.players.values().find(|p| p.pose.position.distance(position) < 4.0 && p.held_item() != animal.kind.food()).map(|p| p.pose.position) };
         if near.is_some() || animal.body.is_in_water || (animal.flight_time < -9.0 && chance::unit() < time / if is_dragon { 40.0 } else { 6.0 }) {
             animal.body.is_flying = true;
-            animal.flight_time = if is_dragon { chance::between(11.0, 18.0) } else { chance::between(4.0, 9.0) };
+            animal.flight_time = if is_dragon { chance::between(11.0, 18.0) } else if is_ray { chance::between(25.0, 60.0) } else { chance::between(4.0, 9.0) };
             if let Some(near) = near { animal.yaw = yaw_to(position - near); }
         }
     }
@@ -400,7 +410,7 @@ impl GameHost {
     /// Puts the player on the ground next to the horse.
     pub fn dismount(&mut self, number: u16) {
         let Some((horse, pose)) = self.players.get(&number).and_then(|p| Some((p.horse?, p.pose))) else { return };
-        let (yaw, far) = (pose.yaw as f64, if self.animals.get(&horse).is_some_and(|a| a.kind == A::Dragon) { 2.3 } else { 1.3 });
+        let (yaw, far) = (pose.yaw as f64, self.animals.get(&horse).filter(|a| a.kind == A::Dragon).map_or(1.3, |a| 2.3 * a.scale().max(1.0)));
         let place = [far, -far].map(|side| pose.position + v(yaw.cos() * side, 0.1, yaw.sin() * side)).into_iter()
             .find(|place| [0.2, 1.2].iter().all(|height| self.is_open(BlockPosition::at(*place + v(0.0, *height, 0.0)))));
         if let Some(place) = place { self.move_player(number, place); }
@@ -416,7 +426,9 @@ impl Ailments {
             Some(WolfPower::Frost) => self.freeze = 4.0,
             Some(WolfPower::Storm) => self.stun = 0.6,
             Some(WolfPower::Stone) => self.stun = 1.2,
-            Some(WolfPower::Forest) => self.root = 3.5,
+            Some(WolfPower::Forest | WolfPower::Honey) => self.root = 3.5,
+            Some(WolfPower::Whirlpool) => self.freeze = 4.0,
+            Some(WolfPower::Aurora | WolfPower::Clock | WolfPower::Starfall | WolfPower::Sparkler) => self.stun = 1.0,
             _ => {}
         }
     }

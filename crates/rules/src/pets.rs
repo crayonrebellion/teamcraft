@@ -5,6 +5,8 @@ WolfPower: u8 {
     Fire = 1, Frost, Storm, Healing, Stone, Shadow, Luck, Shield,
     /// Only dragons of the giant woods have this power.
     Forest,
+    // Only the dragons from the eggs of the Tide Warden and their babies have the powers below.
+    Aurora, Whirlpool, Clock, Starfall, Feathers, Sparkler, Phantom, Honey,
 }}
 
 use WolfPower as P;
@@ -14,6 +16,7 @@ impl WolfPower {
         match self {
             P::Fire => "Fire Bite", P::Frost => "Frost Bite", P::Storm => "Storm Bite", P::Healing => "Kind Heart", P::Stone => "Stone Paws",
             P::Shadow => "Shadow Jump", P::Luck => "Lucky Nose", P::Shield => "Light Shield", P::Forest => "Forest Bite",
+            _ => self.breath_name(),
         }
     }
 
@@ -28,6 +31,7 @@ impl WolfPower {
             P::Luck => "It finds items, and its targets leave two times more.",
             P::Shield => "You get only half of the damage when it is near you.",
             P::Forest => "Roots hold the target at its place.",
+            _ => self.breath_about(),
         }
     }
 
@@ -35,7 +39,10 @@ impl WolfPower {
     pub fn breath_name(self) -> &'static str {
         match self {
             P::Fire => "Fire Breath", P::Frost => "Ice Breath", P::Storm => "Lightning Breath", P::Healing => "Healing Breath",
-            P::Stone => "Stone Breath", P::Forest => "Forest Breath", _ => self.name(),
+            P::Stone => "Stone Breath", P::Forest => "Forest Breath",
+            P::Aurora => "Aurora Breath", P::Whirlpool => "Whirlpool Breath", P::Clock => "Time Breath", P::Starfall => "Star Breath",
+            P::Feathers => "Feather Breath", P::Sparkler => "Firework Breath", P::Phantom => "Ghost Breath", P::Honey => "Honey Breath",
+            P::Shadow | P::Luck | P::Shield => self.name(),
         }
     }
 
@@ -47,10 +54,38 @@ impl WolfPower {
             P::Healing => "It heals players and pets, and it makes plants grow.",
             P::Stone => "It throws monsters far away.",
             P::Forest => "Roots hold monsters at their place, and plants and trees grow in its path.",
-            _ => self.about(),
+            P::Aurora => "Curtains of light lift monsters high into the air, and then they fall.",
+            P::Whirlpool => "A whirlpool pulls all monsters to its center.",
+            P::Clock => "It stops the time for monsters, and plants grow faster.",
+            P::Starfall => "Stars fall from the sky on the monsters.",
+            P::Feathers => "A storm of feathers changes small monsters into birds, and flowers grow.",
+            P::Sparkler => "It ends in a large firework that hits all monsters near it.",
+            P::Phantom => "Ghosts fly through walls, and monsters run away from them.",
+            P::Honey => "Honey heals players and pets, and monsters stick to it.",
+            P::Shadow | P::Luck | P::Shield => self.about(),
         }
     }
+
+    /// True for the powers of the dragons from the Tide Warden.
+    pub fn is_great(self) -> bool { self as u8 > P::Forest as u8 }
+
+    /// A great breath ends in an effect at one place. This is its size in blocks and its length in seconds.
+    pub fn wonder(self, is_full: bool) -> (f64, f64) {
+        let (reach, seconds) = match self {
+            P::Aurora => (9.0, 4.0), P::Whirlpool => (12.0, 4.5), P::Clock => (12.0, 6.0), P::Starfall => (10.0, 3.5), P::Feathers => (10.0, 2.5), P::Sparkler => (9.0, 2.4), P::Phantom => (14.0, 5.0), _ => (8.0, 7.0),
+        };
+        if is_full { (reach, seconds) } else { (reach * 0.5, seconds * 0.6) }
+    }
 }
+
+/// The place where a star falls, as a part of the size of the effect. The host and the picture use the same places.
+pub fn star_place(index: u32) -> (f32, f32) {
+    let (angle, far) = (index as f32 * 2.4, ((index * 7 % 10) as f32 / 10.0 + 0.05).sqrt());
+    (angle.cos() * far, angle.sin() * far)
+}
+/// The seconds between two stars or two rockets.
+pub const STAR_DELAY: f64 = 0.25;
+
 
 numbered! {
 /// The way in which a wolf, a cat, or a dragon follows its owner.
@@ -74,7 +109,7 @@ impl WolfCharacter {
     }
 }
 
-/// The visible condition of an animal or a creature. It fits in 16 bits.
+/// The visible condition of an animal or a creature. It fits in 16 bits. The highest bit is the fifth bit of the power.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Condition {
     /// The health from 0 to 1.
@@ -96,7 +131,7 @@ impl Condition {
         let bit = |index: u16| value >> index & 1 == 1;
         Self {
             health: (value & 15) as f32 / 15.0, is_burning: bit(4), is_frozen: bit(5), is_stunned: bit(6), is_rooted: bit(14),
-            power: WolfPower::from_raw((value >> 7 & 15) as u8), character: WolfCharacter::from_raw((value >> 11 & 7) as u8).unwrap_or(WolfCharacter::Loyal),
+            power: WolfPower::from_raw((value >> 7 & 15 | (value >> 15) << 4) as u8), character: WolfCharacter::from_raw((value >> 11 & 7) as u8).unwrap_or(WolfCharacter::Loyal),
         }
     }
 
@@ -104,7 +139,7 @@ impl Condition {
         // A living object always shows a small part of its health.
         let part = (self.health.clamp(0.0, 1.0) * 15.0).ceil() as u16;
         part | (self.is_burning as u16) << 4 | (self.is_frozen as u16) << 5 | (self.is_stunned as u16) << 6 | (self.is_rooted as u16) << 14
-            | self.power.map_or(0, |p| p as u16) << 7 | (self.character as u16) << 11
+            | self.power.map_or(0, |p| (p as u16 & 15) << 7 | (p as u16 >> 4) << 15) | (self.character as u16) << 11
     }
 }
 

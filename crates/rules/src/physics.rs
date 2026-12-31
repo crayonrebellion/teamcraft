@@ -138,6 +138,8 @@ pub struct PlayerBody {
     pub flight_look: Option<DVec3>,
     /// The largest speed of a fall, or None. Tame birds make a fall slow.
     pub fall_limit: Option<f64>,
+    /// True for a player. A geyser throws only players up, so animals and people stay at their places.
+    pub rides_geysers: bool,
     /// The height that a horse or a dragon adds to its rider.
     pub extra_height: f64,
     pub is_on_ground: bool,
@@ -151,6 +153,13 @@ pub struct PlayerBody {
 const GRAVITY: f64 = 26.0;
 const JUMP_SPEED: f64 = 8.1;
 const GAP: f64 = 0.0001;
+
+/// The speed at the start of the way up. The geyser is much weaker on the surface, because a fall hurts more there.
+fn geyser_speed(state: u8, is_underglow: bool) -> f64 {
+    let height = if state == 0 { 44.0 } else { state as f64 * 4.0 };
+    let (height, gravity) = if is_underglow { (height, GRAVITY * underglow::GRAVITY) } else { (height * 0.14, GRAVITY) };
+    (2.0 * gravity * height).sqrt()
+}
 
 fn touches(a: DVec3, b: DVec3, low: DVec3, high: DVec3) -> bool { a.cmplt(high).all() && b.cmpgt(low).all() }
 
@@ -184,9 +193,12 @@ impl PlayerBody {
     pub const HEIGHT: f64 = 1.7;
     pub const EYE_HEIGHT: f64 = 1.52;
 
+    /// The body of a player. A geyser throws it up.
+    pub fn for_player(position: DVec3) -> Self { Self { rides_geysers: true, ..Self::new(position) } }
+
     pub fn new(position: DVec3) -> Self {
         Self {
-            position, velocity: DVec3::ZERO, is_flying: false, climbs_steps: true, speed_factor: 1.0, jump_factor: 1.0, flight_look: None, fall_limit: None,
+            position, velocity: DVec3::ZERO, is_flying: false, climbs_steps: true, speed_factor: 1.0, jump_factor: 1.0, flight_look: None, fall_limit: None, rides_geysers: false,
             extra_height: 0.0, is_on_ground: false, is_in_water: false, is_on_ladder: false, landing_distance: 0.0, highest_point: position.y,
         }
     }
@@ -241,6 +253,10 @@ impl PlayerBody {
             self.velocity.y = (self.velocity.y - GRAVITY * if underglow::contains_x(self.position.x) { underglow::GRAVITY } else { 1.0 } * time).max(-48.0);
             if let Some(limit) = self.fall_limit.filter(|l| self.velocity.y < -l) { self.velocity.y = (self.velocity.y + 80.0 * time).min(-limit); }
             if input.jump && self.is_on_ground { self.velocity.y = JUMP_SPEED * self.jump_factor; }
+            if self.rides_geysers && self.is_on_ground && !input.sneak
+                && let Some(geyser) = world.block(cell(self.position.x), cell(self.position.y - 0.1), cell(self.position.z)).filter(|b| b.kind() == K::Geyser) {
+                self.velocity.y = geyser_speed(geyser.state(), underglow::contains_x(self.position.x));
+            }
         }
 
         let was_on_ground = self.is_on_ground;

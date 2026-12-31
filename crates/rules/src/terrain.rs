@@ -2,6 +2,7 @@ use crate::block::{Block, BlockKind as K, BlockShape, ToolKind};
 use crate::column::{Column, Section};
 use crate::noise::{position_hash, position_unit, Noise};
 use crate::position::{world_size, BlockPosition, ColumnPosition};
+use crate::reef::ReefPlaces;
 use crate::structures::divide;
 use crate::tree::{tree_parts, SIDES};
 use crate::underglow;
@@ -68,6 +69,7 @@ pub struct TerrainGenerator {
     cave_a: Noise,
     cave_b: Noise,
     pub(crate) cavern: Noise,
+    pub(crate) reef: ReefPlaces,
 }
 
 /// The biomes for each climate. A biome that is in the list more than one time is more usual.
@@ -93,14 +95,16 @@ pub(crate) fn smooth(low: f32, high: f32, value: f32) -> f32 {
 
 impl TerrainGenerator {
     /// Increase this number when a change gives different terrain.
-    pub const VERSION: i64 = 5;
+    pub const VERSION: i64 = 6;
 
     pub fn new(seed: u32) -> Self {
         let noise = |index| Noise::new(position_hash(index, 71, 13, seed));
-        Self {
+        let mut generator = Self {
             seed, land: noise(1), hills: noise(2), peaks: noise(3), river: noise(4), warmth: noise(5), moisture: noise(6), openings: noise(7),
-            cave_a: noise(8), cave_b: noise(9), cavern: noise(10),
-        }
+            cave_a: noise(8), cave_b: noise(9), cavern: noise(10), reef: ReefPlaces::default(),
+        };
+        generator.reef = generator.find_reef_places();
+        generator
     }
 
     fn region_biome(&self, cx: i32, cz: i32, center_x: f32, center_z: f32) -> Biome {

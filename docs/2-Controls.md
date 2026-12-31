@@ -32,8 +32,8 @@ These keys always stay the same:
 | Left button on your tame animal | Tell it to stay, or to follow you again |
 | Left button on your tame cat | Put the cat on your head |
 | Left button when you ride a dragon | Use the breath of the dragon |
-| Left button with a stick on your tame animal | Change its breed |
-| Right button | Build, eat, drink, open a chest, or use a door |
+| Left button with a stick on your tame animal | Change its breed, or show the growth of a dragon from an egg |
+| Right button | Build, eat, drink, open a chest, or use a door or a gate |
 | Right button on an animal | Feed it, ride a horse or a dragon, or tell a wolf, a cat, or a bird to stay |
 | Right button with pet armor on your pet | Put the armor on the pet |
 | Right button with a named tag on your pet | Give the name to the pet |

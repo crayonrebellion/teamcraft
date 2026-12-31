@@ -58,6 +58,12 @@ pub struct Animal {
     pub leash: Option<Leash>,
     /// True after a player fed, named, or led the animal, and for the animals in a pen. The host never removes these animals.
     pub is_kept: bool,
+    /// The seconds until a dragon comes out of its egg.
+    pub egg_time: f64,
+    /// The seconds of growth, the seconds until the next hunger, and the age in seconds. Only a colossal dragon uses these values.
+    pub growth: f64,
+    pub food_time: f64,
+    pub age: f64,
 }
 
 impl Animal {
@@ -70,7 +76,7 @@ impl Animal {
             kind, body: PlayerBody::new(position), yaw: 0.0, youth: 0.0, gift_delay: 0.0, happy_time: 0.0, rest_time: 0.0, think_delay: 0.0, input: MoveInput::default(), breed, owner: None,
             owner_color: 0, trust: 0, is_sitting: false, joy_time: 0.0, attack_delay: 0.0, flight_time: 0.0, is_fighting: false, is_walking: false, is_hopping: false, health: kind.health(),
             hurt_time: 0.0, fear_time: 0.0, foe: 0, ailments: Ailments::default(), find_delay: chance::between(40.0, 90.0), wish: DVec3::ZERO, coat: AnimalCoat { family: [breed; 4], ..Default::default() }, is_fallen: false,
-            home: None, growl_time: 0.0, power, character, name: None, leash: None, is_kept: false,
+            home: None, growl_time: 0.0, power, character, name: None, leash: None, is_kept: false, egg_time: 0.0, growth: 0.0, food_time: 0.0, age: 0.0,
         }
     }
 
@@ -140,6 +146,8 @@ impl GameHost {
                 if chance::unit() < 1.0 / 240.0 { self.set_block(K::BeeHive.into(), position); }
             } else if kind == K::HangingApple {
                 if chance::unit() < 1.0 / 120.0 { self.set_block(K::HangingApple.into(), position); }
+            } else if kind == K::PearlClam {
+                if chance::unit() < 1.0 / 600.0 { self.set_block(K::PearlClam.into(), position); }
             } else if chance::unit() < 1.0 / 150.0 {
                 self.grow_tree(kind, position);
             }
@@ -179,6 +187,18 @@ impl GameHost {
         } else if item == Thing::Berries.into() && farming::can_stand(K::BerryBush, ground) && space.is_air() && is_full {
             self.set_block(K::BerryBush.into(), above);
             self.player_mut(number).use_one();
+        } else if item == Thing::Egg.into() && self.block(position).is_some_and(|b| b.definition().is_solid) {
+            // A chick comes out of the egg. The host never removes it.
+            if !self.has_space(AnimalKind::PuddleHen, above.floor_center()) {
+                self.tell(number, "This place has too many puddle hens. Take the egg to a different place.");
+                return true;
+            }
+            let chick = self.add_animal(AnimalKind::PuddleHen, above.floor_center(), true, 0);
+            let chick = self.animals.get_mut(&chick).unwrap();
+            (chick.is_kept, chick.joy_time) = (true, 3.0);
+            self.player_mut(number).use_one();
+        } else if item == Thing::DragonEgg.into() && self.block(position).is_some_and(|b| b.definition().is_solid) {
+            self.place_dragon_egg(above, number);
         } else {
             return false;
         }
@@ -202,6 +222,12 @@ impl GameHost {
         if self.block(position) != Some(K::HangingApple.into()) { return; }
         self.set_block(Block::with(K::HangingApple, 1), position);
         if self.settings.mode == Mode::Survival { self.give(ItemStack::of(Thing::Apple, 1), number); }
+    }
+
+    /// Takes the pearl. The clam stays, and it makes a new pearl.
+    pub(super) fn open_clam(&mut self, position: BlockPosition, number: u16) {
+        self.set_block(Block::with(K::PearlClam, 1), position);
+        if self.settings.mode == Mode::Survival { self.give(ItemStack::of(Thing::TidePearl, 1), number); }
     }
 
     /// Adds animals to some new columns. Returns true when the host must save the column,
@@ -263,6 +289,11 @@ impl GameHost {
             return true;
         }
         if !self.players.values().any(|p| p.pose.position.distance(position) < 80.0) && !self.follows_owner(animal) { return false; }
+        if animal.coat.is_egg {
+            animal.input = MoveInput::default();
+            for _ in 0..3 { animal.body.step(&animal.input, animal.yaw, &self.blocks, time / 3.0); }
+            return true;
+        }
         for value in [&mut animal.youth, &mut animal.gift_delay, &mut animal.happy_time, &mut animal.rest_time, &mut animal.joy_time, &mut animal.hurt_time, &mut animal.fear_time] {
             *value = (*value - time).max(0.0);
         }
@@ -289,10 +320,10 @@ impl GameHost {
         }
 
         let partner = if animal.happy_time > 0.0 {
-            self.animals.iter().find(|(other, a)| **other != id && a.kind == kind && a.happy_time > 0.0 && a.body.position.distance(position) < 12.0).map(|(other, a)| (*other, a.clone()))
+            self.animals.iter().find(|(other, a)| **other != id && a.kind == kind && a.happy_time > 0.0 && a.body.position.distance(position) < 12.0 + (a.scale() + animal.scale() - 2.0).max(0.0) * 3.0).map(|(other, a)| (*other, a.clone()))
         } else { None };
         let friend = if kind == A::Villager || kind.food().is_none() { None } else {
-            self.players.values().find(|p| p.held_item() == kind.food() && p.pose.position.distance(position) < 9.0).map(|p| p.pose.position)
+            self.players.values().find(|p| p.held_item().is_some_and(|i| Some(i) == kind.food() || (kind.is_farm_animal() && kind.breeds_with(i))) && p.pose.position.distance(position) < 9.0).map(|p| p.pose.position)
         };
         let guest = if kind == A::Villager { self.players.values().find(|p| p.pose.position.distance(position) < 4.0).map(|p| p.pose.position) } else { None };
         // An angry dragon looks only at the player with the blade.
@@ -305,8 +336,10 @@ impl GameHost {
             // An animal in the air comes to the ground first.
             (animal.body.is_flying, animal.is_fighting) = (false, false);
             let is_dragon = kind == A::Dragon;
-            animal.walk(partner.body.position, if is_dragon { 2.8 } else { 0.9 });
-            if partner.body.position.distance(position) < if is_dragon { 3.6 } else { 1.6 } && self.has_space(animal) {
+            // Large dragons touch each other from a larger distance.
+            let size = ((animal.scale() + partner.scale()) / 2.0).max(1.0);
+            animal.walk(partner.body.position, if is_dragon { 2.8 * size } else { 0.9 });
+            if partner.body.position.distance(position) < if is_dragon { 3.6 * size } else { 1.6 } && self.has_space(kind, position) {
                 (animal.happy_time, animal.rest_time, animal.is_kept) = (0.0, 200.0, true);
                 if let Some(partner) = self.animals.get_mut(&other) { (partner.happy_time, partner.rest_time, partner.is_kept) = (0.0, 200.0, true); }
                 let child = self.add_animal(kind, position, true, 0);
@@ -333,28 +366,29 @@ impl GameHost {
             animal.input.forward = if chance::whole(0..=2) == 0 { 0.22 } else { 0.0 };
             animal.input.sprint = false;
         }
-        if matches!(kind, A::Bird | A::Dragon) && animal.owner.is_none() && animal.leash.is_none() && friend.is_none() && !is_angry { self.step_bird(animal, time); }
+        if kind.is_flyer() && animal.owner.is_none() && animal.leash.is_none() && friend.is_none() && !is_angry { self.step_bird(animal, time); }
         if !animal.body.is_flying { animal.input.jump = animal.body.is_in_water || animal.is_hopping || (animal.leash.is_some() && animal.input.jump); }
         for _ in 0..3 { animal.body.step(&animal.input, animal.yaw, &self.blocks, time / 3.0); }
         true
     }
 
     /// Too many animals of one kind near one place do not get more babies.
-    fn has_space(&self, animal: &Animal) -> bool {
-        self.animals.values().filter(|a| a.kind == animal.kind && a.body.position.distance(animal.body.position) < 48.0).count() < 40
+    fn has_space(&self, kind: AnimalKind, place: DVec3) -> bool {
+        self.animals.values().filter(|a| a.kind == kind && a.body.position.distance(place) < 48.0).count() < 40
     }
 
     /// Feeds or shears an animal.
     pub(super) fn touch(&mut self, id: u32, number: u16) {
         let Some(mut animal) = self.animals.get(&id).cloned() else { return };
         let (kind, word) = (animal.kind, animal.kind.word());
-        if !self.is_alive(number) || kind == AnimalKind::Villager || self.distance_to(id, number) >= kind.reach() { return; }
+        if !self.is_alive(number) || kind == AnimalKind::Villager || self.distance_to(id, number) >= animal.reach() { return; }
+        if animal.coat.is_egg { return self.tell_growth(id, number); }
         let held = self.players[&number].held();
         let item = held.as_ref().map(|s| s.item);
         let is_tame = animal.owner.is_some();
         let is_wild = kind.can_be_tame() && !is_tame;
         let is_food = item.is_some() && item == kind.food();
-        let is_breeding_food = item.is_some() && item == kind.breeding_food();
+        let is_breeding_food = item.is_some_and(|i| kind.breeds_with(i));
         if animal.is_fallen {
             if item != Some(Thing::Honeycomb.into()) { return self.tell(number, format!("The {word} has no health. Feed it honeycomb.")); }
             (animal.is_fallen, animal.health, animal.joy_time) = (false, kind.health() * 0.7, 4.0);
@@ -369,6 +403,7 @@ impl GameHost {
             self.animals.insert(id, animal);
             return self.send_satchel(number);
         }
+        if animal.coat.is_colossal && self.touch_great(&mut animal, id, number) { return; }
         // Food heals a tame animal first.
         if is_tame && (is_food || is_breeding_food) && animal.health < kind.health() * 0.9 {
             animal.health = (animal.health + kind.health() * 0.4).min(kind.health());
@@ -395,7 +430,7 @@ impl GameHost {
         } else if is_tame {
             return if animal.youth == 0.0 { self.mount(id, number) } else { self.tell(number, format!("This {word} is too young.")) };
         } else {
-            let food = match kind { AnimalKind::Wolf => "a bone", AnimalKind::Bird => "grain seeds", AnimalKind::Horse => "an apple", AnimalKind::Cat | AnimalKind::Dragon => "a fish", _ => return };
+            let food = match kind { AnimalKind::Wolf => "a bone", AnimalKind::Bird => "grain seeds", AnimalKind::Horse => "an apple", AnimalKind::Fanhorn => "glow kelp", AnimalKind::Cat | AnimalKind::Dragon => "a fish", _ => return };
             return self.tell(number, format!("This {word} is wild. Give it {food}."));
         }
         self.animals.insert(id, animal);
@@ -435,6 +470,7 @@ impl GameHost {
         if awake > 0 { return self.tell_all(format!("{} sleeps. {awake} more must sleep to skip the night.", self.players[&number].name)); }
         // The players sleep until the next morning.
         if self.settings.time_of_day > 0.5 { self.settings.day += 1; }
+        self.warm_eggs((0.25 - self.settings.time_of_day).rem_euclid(1.0) * DAY_LENGTH);
         self.set_time(0.25);
         for player in self.players.values_mut() { player.is_resting = false; }
         self.creatures.retain(|_, c| underglow::contains_x(c.body.position.x));
@@ -454,7 +490,7 @@ impl GameHost {
         }));
         // High numbers cannot be the same as the number of a usual object.
         all.extend(self.players.values().filter_map(|p| p.line.map(|(place, bite)| {
-            EntityState::simple(u32::MAX - p.number as u32, EntityKind::FishingFloat, (self.step_number >= bite) as u16, place, 0.0)
+            EntityState::simple(u32::MAX - p.number as u32, EntityKind::FishingFloat, (self.step_number >= bite) as u32, place, 0.0)
         })));
     }
 
@@ -485,6 +521,7 @@ impl GameHost {
                     place.put(&mut w);
                 }
             }
+            for value in [animal.egg_time, animal.growth, animal.food_time, animal.age] { w.write(value); }
         }
         w.bytes
     }
@@ -495,7 +532,7 @@ pub(super) fn load_animals(store: Option<&WorldStore>, first_id: u32) -> Result<
     let (mut result, mut leashes) = (BTreeMap::new(), vec![]);
     let Some(store) = store else { return Ok((result, leashes)) };
     // Older versions saved fewer values. Their data has a different name.
-    for version in (0..=5).rev() {
+    for version in (0..=6).rev() {
         let Some(data) = store.detail(&format!("animals {version}"))? else { continue };
         let mut r = ByteReader::new(&data);
         for index in 0..r.read::<u32>()? { result.insert(first_id + index, read_animal(&mut r, version, &mut leashes)?); }
@@ -517,11 +554,15 @@ pub(super) fn read_animal(r: &mut ByteReader, version: u8, leashes: &mut Vec<DVe
         animal.character = WolfCharacter::from_raw(r.read()?).unwrap_or(WolfCharacter::Loyal);
     }
     if version >= 3 {
-        animal.coat = if version >= 5 { AnimalCoat { is_growling: false, ..AnimalCoat::from_value(r.read()?) } } else {
+        animal.coat = if version >= 5 {
+            // Version 5 had 32 bits for the coat.
+            let coat = AnimalCoat::from_value(if version == 5 { (r.read::<u32>()? & 0x7FF_FFFF) as u64 } else { r.read()? });
+            AnimalCoat { is_growling: false, family: coat.family.map(|look| look % kind.breed_count()), ..coat }
+        } else {
             // An old baby with two looks gets the new blended coat.
             let (mate, pattern, armor) = (r.read::<u8>()?, r.read::<u8>()? & 7, r.read::<u8>()?.min(3));
             let family = if mate == 255 { [animal.breed; 4] } else { [animal.breed, animal.breed, mate % kind.breed_count(), mate % kind.breed_count()] };
-            AnimalCoat { family, pattern: if mate == 255 { pattern } else { pattern * 30 + 1 }, armor, is_growling: false }
+            AnimalCoat { family, pattern: if mate == 255 { pattern } else { pattern * 30 + 1 }, armor, ..Default::default() }
         };
         animal.is_fallen = r.read()?;
         animal.health = (r.read::<f64>()? as f32).clamp(0.0, kind.health());
@@ -540,5 +581,6 @@ pub(super) fn read_animal(r: &mut ByteReader, version: u8, leashes: &mut Vec<DVe
             _ => animal.leash = Some(Leash::Fence(BlockPosition::get(r)?)),
         }
     }
+    if version >= 6 { (animal.egg_time, animal.growth, animal.food_time, animal.age) = (r.read()?, r.read()?, r.read()?, r.read()?); }
     Ok(animal)
 }

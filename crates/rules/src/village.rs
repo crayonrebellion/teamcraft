@@ -7,6 +7,7 @@ use crate::shapes::{direction, door_state};
 use crate::structures::{distance, divide, WELL_CELL};
 use crate::terrain::{Biome, TerrainGenerator};
 use crate::trade::Job;
+use crate::underglow;
 
 /// Puts one block in the column that the generator makes.
 pub type Put<'a> = &'a mut dyn FnMut(i32, i32, i32, Block);
@@ -59,7 +60,7 @@ fn wood(biome: Biome) -> Wood {
 impl Village {
     /// One person lives at each house and at each pen. Each village has all jobs.
     pub fn residents(&self) -> Vec<Resident> {
-        let (mut result, mut missing) = (vec![], Job::ALL.to_vec());
+        let (mut result, mut missing) = (vec![], Job::SURFACE.to_vec());
         for plot in &self.plots {
             let job = match plot.kind {
                 // People with different jobs live in the homes.
@@ -91,10 +92,10 @@ impl Village {
 }
 
 /// Turns the local directions of a plot into world directions. The front of a plot is at negative v.
-struct Local<'a> { place: BlockPosition, front: usize, put: Put<'a> }
+pub(crate) struct Local<'a> { pub place: BlockPosition, pub front: usize, pub put: Put<'a> }
 
 impl Local<'_> {
-    fn set(&mut self, u: i32, y: i32, v: i32, block: impl Into<Block>) {
+    pub fn set(&mut self, u: i32, y: i32, v: i32, block: impl Into<Block>) {
         let (x, z) = match self.front { 1 => (-v, u), 2 => (-u, -v), 3 => (v, -u), _ => (u, v) };
         (self.put)(self.place.x + x, self.place.y + y, self.place.z + z, block.into());
     }
@@ -103,6 +104,8 @@ impl Local<'_> {
 impl TerrainGenerator {
     /// The village in one square of the world, or None when the square has no good ground.
     fn village(&self, cell_x: i32, cell_z: i32) -> Option<Village> {
+        // The Underglow has its own villages.
+        if underglow::contains_x((cell_x + 1) as f64 * CELL as f64) { return None; }
         if position_hash(cell_x, 400, cell_z, self.seed) % 100 >= 85 { return None; }
         for attempt in 0..12 {
             let random = position_hash(cell_x, 401 + attempt, cell_z, self.seed);
@@ -171,6 +174,7 @@ impl TerrainGenerator {
 
     /// The people and the cats that start in this column.
     pub fn residents(&self, position: ColumnPosition) -> Vec<Resident> {
+        if underglow::contains_column(position) { return self.reef_residents(position); }
         self.villages_near(position).iter().flat_map(|v| v.residents()).filter(|r| ColumnPosition::new(r.x >> 5, r.z >> 5) == position).collect()
     }
 
@@ -345,6 +349,6 @@ fn place_pen(plot: &Plot, biome: Biome, mut local: Local) {
             if u.abs() == 4 && v.abs() == 4 { local.set(u, 1, v, K::Lantern); }
         }
     }
-    local.set(0, 0, -4, Block::with(wood.door, front));
-    local.set(0, 1, -4, Block::with(wood.door, front | door_state::UPPER));
+    let gate = match wood.fence { K::SilverFence => K::SilverGate, K::NeedleFence => K::NeedleGate, _ => K::AmberGate };
+    local.set(0, 0, -4, Block::with(gate, front));
 }

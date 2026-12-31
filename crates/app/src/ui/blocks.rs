@@ -6,9 +6,9 @@ use Thing as T;
 const COLUMNS: usize = 8;
 
 /// The items that are useful in a creative world. Most of them are for animals.
-const THINGS: [Thing; 27] = [
+const THINGS: [Thing; 31] = [
     T::Apple, T::Bone, T::Glimmerfin, T::Honeycomb, T::RawPoultry, T::Grain, T::GrainSeed, T::Berries, T::Stick, T::Shears, T::IronBlade,
-    T::CopperPetArmor, T::IronPetArmor, T::StarglassPetArmor, T::NameTag, T::Leash,
+    T::CopperPetArmor, T::IronPetArmor, T::StarglassPetArmor, T::NameTag, T::Leash, T::DragonEgg, T::DragonTreat, T::TideTrident, T::TidePearl,
     T::Carrot, T::Potato, T::Tomato, T::Corn, T::Strawberry, T::Pumpkin, T::BakedPotato, T::RoastedCorn, T::VegetableStew, T::PumpkinPie, T::FruitSalad,
 ];
 

@@ -510,6 +510,8 @@ fn a_creative_player_selects_a_color() {
     play.tap(KeyCode::KeyE);
     assert_eq!(play.session().panel, Panel::Blocks);
     play.run(0.1);
+    // The full list is long, so the player selects the group first.
+    play.click("Furniture");
     play.click("Rug");
     assert_eq!(play.session().panel, Panel::Blocks);
     play.click("Red Rug");

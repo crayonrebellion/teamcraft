@@ -237,7 +237,7 @@ impl GameHost {
     }
 
     pub(super) fn send_entities(&mut self) {
-        let mut all: Vec<EntityState> = self.drops.iter().map(|(id, d)| EntityState::simple(*id, EntityKind::Drop, d.stack.item.raw(), d.position, 0.0)).collect();
+        let mut all: Vec<EntityState> = self.drops.iter().map(|(id, d)| EntityState::simple(*id, EntityKind::Drop, d.stack.item.raw() as u32, d.position, 0.0)).collect();
         self.add_creature_states(&mut all);
         self.add_farm_states(&mut all);
         for player in self.players.values_mut() {
@@ -263,8 +263,10 @@ impl GameHost {
             self.player_mut(number).highest_point = pose.position.y;
             self.end_soft_fall(number);
             if pose.is_on_ground && !is_soft && !is_wet {
-                let part = if underglow::contains_x(pose.position.x) { 0.3 } else { 1.0 };
-                self.hurt(number, Vitals::fall_damage((highest - pose.position.y) * part - less), "You fell from a high place.");
+                let is_reef = underglow::contains_x(pose.position.x);
+                let damage = Vitals::fall_damage((highest - pose.position.y) * if is_reef { 0.3 } else { 1.0 } - less);
+                // A geyser throws the players very high, so a fall in the Underglow has a limit.
+                self.hurt(number, if is_reef { damage.min(6.0) } else { damage }, "You fell from a high place.");
             }
         } else {
             self.player_mut(number).highest_point = highest.max(pose.position.y);
@@ -360,10 +362,11 @@ impl GameHost {
         }
         self.changed_chests.clear();
         self.chests.retain(|p, _| self.players.values().any(|q| q.open_chest == Some(*p)));
-        store.save_detail("animals 5", Some(&self.animal_data()))?;
+        store.save_detail("animals 6", Some(&self.animal_data()))?;
         self.waypoints.save(store)?;
-        store.save_detail("settled 0", Some(&self.settled_data()))?;
-        for old in 0..=4 { store.save_detail(&format!("animals {old}"), None)?; }
+        store.save_detail("settled 1", Some(&self.settled_data()))?;
+        store.save_detail("settled 0", None)?;
+        for old in 0..=5 { store.save_detail(&format!("animals {old}"), None)?; }
         if !self.are_drops_changed { return Ok(()); }
         let mut w = ByteWriter::new();
         w.write(self.drops.len() as u32);

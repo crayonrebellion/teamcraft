@@ -2,15 +2,16 @@
 
 ## Tame animals
 
-You can tame wolves, horses, birds, cats, and dragons. Right-click the wild animal with its food one to three times.
+You can tame wolves, horses, birds, cats, dragons, and the fanhorns of the Underglow. Right-click the wild animal with its food one to three times.
 
 | Animal | Food to tame it | Food to breed it |
 |---|---|---|
 | Wolf | Bones | Raw poultry |
-| Horse | Apples | Grain |
+| Horse | Apples | Grain or grain seeds |
 | Bird | Grain seeds | Grain seeds |
 | Cat | Glimmerfin (a fish) | Glimmerfin |
 | Dragon | Glimmerfin | Honeycomb |
+| Fanhorn | Sea fans | Glow kelp |
 
 - Bones come from rattlekin, gravel, chests, and the Animal Keeper.
 - Apples come from trees and chests. Grain seeds come from tall grass.
@@ -21,7 +22,7 @@ A tame animal has a band in your color, and it follows you. No player can hurt i
 | Action | Result |
 |---|---|
 | Left-click your animal | It stays, or it follows you again |
-| Left-click your animal with a stick | It changes to its next breed |
+| Left-click your animal with a stick | It changes to its next breed. A [dragon from an egg](#dragons-from-an-egg) shows its growth. |
 | Left-click your cat | It sits on your head |
 | Right-click your horse or your dragon | You ride it |
 | Right-click your wolf, your cat, or your bird | It stays, or it follows you again |
@@ -168,6 +169,41 @@ Two dragons of different types have a young dragon of a new type.
 - It has its own name from both types. For example, a Tide and a Sol have a **Tidesol** or a **Soltide**.
 - It has the breath of one parent. The game selects which one. The breath has the color of the young dragon.
 
+### Dragons from an egg
+
+The Tide Warden guards the eggs of eight very special dragons. They do not live wild in any area. Each player can use only one of these eggs in a world, and each player gets a different dragon.
+
+1. Win against the [Tide Warden](7-Magic-and-the-Underglow.md#the-tide-warden), and collect the egg.
+2. Go back to the world above.
+3. Right-click the ground with the egg. Select a place with much space, because you cannot take the egg again.
+4. Wait one day of the game (20 minutes). Left-click the egg with a stick to see the time. When all players sleep, the time becomes shorter.
+5. Give the baby its name when the window opens.
+
+The baby has the size of a usual dragon, approximately 8 blocks. After five days with food it is an adult, and it is **32 blocks** long.
+
+| Dragon | What it looks like | Breath | What the breath does |
+|---|---|---|---|
+| Aurora | White, with ribbons of northern light | Aurora Breath | Curtains of light lift monsters into the air, and then they fall |
+| Abyss | Dark blue, with arms of the deep sea and small lamps | Whirlpool Breath | A whirlpool pulls all monsters to its center |
+| Clockwork | Brass, with wheels, steam, and a clock | Time Breath | It stops the time for monsters, and plants grow faster |
+| Nebula | Dark violet, with stars and planets | Star Breath | Stars fall from the sky on the monsters |
+| Plume | Teal, with a beak and bright feathers | Feather Breath | Feathers change small monsters into birds, and flowers grow |
+| Lantern | Red and gold, with paper lamps | Firework Breath | A large firework hits all monsters near it |
+| Phantom | Blue, with bones and ghost light | Ghost Breath | Ghosts fly through walls, and monsters run away |
+| Hive | Yellow and brown, with bees and honeycomb | Honey Breath | Honey heals players and pets, and monsters stick to it |
+
+**Take care of your dragon:**
+
+- Right-click it with berries, fruit, vegetables, fish, or meat. Cooked food keeps it full for a longer time.
+- A **dragon treat** is the best food. It also makes the dragon grow faster. Make 3 treats from 2 honeycomb, 1 roast meat, and 1 tide scale at a workbench.
+- The chat tells you when your dragon is hungry. A hungry dragon does not grow, does not carry you, and does not use its breath. It never dies from hunger.
+- Left-click it with a stick to see its size, its age, its growth, and the time until the next meal.
+- It can carry you after one day with food.
+- The dragon waits when you are not in the game. It does not become hungry at that time.
+- An adult needs a very large open place. Its wings and its tail go through trees and hills.
+
+**Babies:** An adult can have a young dragon with a different adult dragon. Give both dragons honeycomb. The young dragon has parts and colors of both parents. It can have a weak form of the special breath, and it does not become as large as its parent.
+
 To fly:
 
 1. Right-click your tame dragon.
@@ -203,15 +239,20 @@ A horse that stays lies on the ground. It follows you again after you ride it.
 ## Other animals
 
 Right-click an animal with its food. Two animals of the same type that you fed at the same time have a young animal.
+All the animals of a farm also have young animals when you feed them **grain seeds**.
 More food helps a young animal to grow faster.
+
+The wool of a sheep or a woolback grows again after approximately 3 minutes. The shears do not hurt the animal.
+
+Right-click the ground with an **egg**, and a baby puddle hen comes out of it.
 
 | Animal | Food | What it gives | How to get it |
 |---|---|---|---|
-| Sheep, woolback | Grain | Wool | Right-click with shears |
-| Cow | Grain | Milk | Right-click with a vial |
-| Pig | Berries | Cap slices | It leaves them on the ground |
+| Sheep, woolback | Grain or grain seeds | Wool | Right-click with shears |
+| Cow | Grain or grain seeds | Milk | Right-click with a vial |
+| Pig | Berries or grain seeds | Cap slices | It leaves them on the ground |
 | Puddle hen | Grain seeds | Eggs | It leaves them on the ground |
-| Shell tortoise | Berries | Fiber | It leaves it on the ground |
+| Shell tortoise | Berries or grain seeds | Fiber | It leaves it on the ground |
 | Bird | Grain seeds | Nothing | It can be your friend |
 
 You can also hunt wild animals for meat. See [Hunt](3-Survival.md#hunt).
@@ -247,7 +288,9 @@ The world has 18 areas. Each area has its own ground, plants, and animals.
 - The chat tells you when a dragon is near, and in which direction it is.
 - New animals also come slowly to areas that you know. The world does not become empty.
 
-Villages have cats, and some villages also have animals in a pen.
+Villages have cats, and some villages also have animals in a pen. The pen has a gate in its fence. Right-click the gate to open it or to close it.
+
+The Underglow has its own animals. See [Animals of the reef](7-Magic-and-the-Underglow.md#animals-of-the-reef).
 
 ## Apples
 
@@ -270,7 +313,7 @@ The chest of a home always has an apple or a bone. Each chest gets its items onl
 
 ## Villagers
 
-People live in the villages. Each villager has a job, and the clothes show the job. A village has a mix of all jobs. Right-click a villager to trade items for items.
+People live in the villages. The Underglow has its own people, the [Glimfolk](7-Magic-and-the-Underglow.md#the-glimfolk). Each villager has a job, and the clothes show the job. A village has a mix of all jobs. Right-click a villager to trade items for items.
 
 - Each villager has **four** offers, and two villagers with the same job usually have different offers.
 - The offers of each villager change every three days of the game.

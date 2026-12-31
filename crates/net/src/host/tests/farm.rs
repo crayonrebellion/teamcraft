@@ -65,6 +65,48 @@ fn hen_gives_an_egg() {
 }
 
 #[test]
+fn an_egg_on_the_ground_becomes_a_chick() {
+    let mut game = Game::empty();
+    let ground = game.block(2, -1, 0, K::Turf);
+    game.give(MIA, T::Egg, 2);
+    game.c[MIA].use_block(ground);
+    game.step(6);
+    assert_eq!(game.count(T::Egg), 1);
+    // New areas can add wild animals, but only the chick is young.
+    let chick = game.host.animals.iter().find(|(_, a)| a.youth > 200.0).map(|(id, _)| *id).unwrap();
+    assert!(game.animal(chick).kind == A::PuddleHen && game.animal(chick).is_kept);
+    game.wait(260, |g| g.host.animals[&chick].youth == 0.0);
+    assert_eq!(game.animal(chick).youth, 0.0);
+}
+
+#[test]
+fn cows_have_a_calf_after_seeds() {
+    let mut game = Game::empty();
+    let cows = [game.add(A::Cow, 2.0, 0.0, 0.0, 0), game.add(A::Cow, 2.0, 0.0, 1.5, 0)];
+    game.give(MIA, T::GrainSeed, 2);
+    game.step(6);
+    for cow in cows { game.c[MIA].touch(cow); }
+    let calves = |g: &Game| g.host.animals.values().filter(|a| a.kind == A::Cow && a.youth > 0.0).count();
+    game.wait(25, |g| calves(g) == 1);
+    assert_eq!((calves(&game), game.count(T::GrainSeed)), (1, 0));
+}
+
+#[test]
+fn everybody_can_open_a_gate_and_sparks_open_it_too() {
+    let mut game = Game::field();
+    let gate = game.block(2, 0, 2, Block::with(K::SilverGate, 1));
+    for state in [1 | door_state::OPEN, 1] {
+        game.c[MIA].use_block(gate);
+        game.step(6);
+        assert_eq!(game.state(gate), state);
+    }
+    let switch = game.block(3, 0, 2, K::SparkSwitch);
+    game.c[MIA].use_block(switch);
+    game.step(12);
+    assert!(game.state(gate) & door_state::OPEN != 0);
+}
+
+#[test]
 fn player_catches_a_fish() {
     let mut game = Game::field();
     let water = game.block(5, -1, 0, K::Water);

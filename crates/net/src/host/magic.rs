@@ -67,6 +67,20 @@ impl GameHost {
                     self.night_hit(creature, target.number, 1.2);
                 }
             }
+            C::Gulpjaw => {
+                if distance >= 20.0 { return walk_around(creature); }
+                creature.yaw = target.yaw;
+                // It comes slowly, and then it makes one long jump with an open mouth.
+                creature.input.forward = if distance > 1.2 { 0.6 } else { 0.0 };
+                creature.charge_time = (creature.charge_time - time).max(0.0);
+                if distance > 3.0 && distance < 8.0 && creature.attack_delay <= 0.0 && creature.body.is_on_ground {
+                    (creature.attack_delay, creature.charge_time) = (0.6, 1.0);
+                    creature.body.velocity = flat(target.position - position) / distance * 12.0 + v(0.0, 4.5, 0.0);
+                } else if distance < 1.9 && creature.attack_delay <= 0.0 {
+                    creature.charge_time = 0.4;
+                    self.night_hit(creature, target.number, 1.8);
+                }
+            }
             C::Gloombell => {
                 creature.body.is_flying = true;
                 if distance >= 22.0 {

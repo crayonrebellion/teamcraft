@@ -5,9 +5,11 @@ use crate::discovery::HostListener;
 use crate::link::*;
 
 mod circuits;
+mod deep;
 mod depths;
 mod farm;
 mod friends;
+mod great;
 mod home;
 mod network;
 mod plan;

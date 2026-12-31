@@ -17,14 +17,14 @@ pub struct PetPlace {
 
 /// One half of the free space that a pet needs.
 fn radius(animal: &Animal) -> f64 {
-    let size = match animal.kind { A::Dragon => 3.2 * animal.coat.dragon_scale(animal.breed), A::Horse => 1.15, A::Cat => 0.6, A::Bird => 0.4, _ => 0.85 };
-    if animal.youth > 0.0 { size * 0.6 } else { size }
+    let size = match animal.kind { A::Dragon => 3.2 * animal.coat.dragon_scale(animal.breed), A::Horse | A::Fanhorn => 1.15, A::Cat => 0.6, A::Bird => 0.4, _ => 0.85 };
+    if animal.coat.is_egg { 0.9 } else if animal.youth > 0.0 { size * 0.6 } else { size }
 }
 
 /// The pet comes near when its owner holds something for it.
 pub(super) fn wants_food(pet: &Animal, owner: &Owner) -> bool {
     let Some(item) = owner.item else { return false };
-    Some(item) == pet.kind.food() || Some(item) == pet.kind.breeding_food() || matches!(item.as_thing(), Some(Thing::Stick | Thing::Leash | Thing::NameTag)) || item.pet_armor().is_some()
+    Some(item) == pet.kind.food() || pet.kind.breeds_with(item) || matches!(item.as_thing(), Some(Thing::Stick | Thing::Leash | Thing::NameTag)) || item.pet_armor().is_some()
 }
 
 /// The place that the pet wants because of its character. The second value is false when the pet can wait at its present place.

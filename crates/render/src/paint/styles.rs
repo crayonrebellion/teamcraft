@@ -75,7 +75,7 @@ fn class(id: TextureID) -> Class {
         T::AmberPlanks | T::SilverPlanks | T::NeedlePlanks | T::BlossomPlanks | T::GiantPlanks | T::PalmPlanks | T::SunPlanks => Class::Plank,
         T::AmberLog | T::SilverLog | T::NeedleLog | T::BlossomLog | T::GiantLog | T::PalmLog | T::SunLog | T::GlowcapStem => Class::Log,
         T::AmberRings | T::SilverRings | T::NeedleRings | T::BlossomRings | T::GiantRings | T::PalmRings | T::SunRings => Class::Rings,
-        T::Stone | T::Darkstone | T::Rootstone | T::ReefStone | T::EmberRock | T::CrystalRock | T::Ice | T::BlueIce => Class::Stone,
+        T::Stone | T::Darkstone | T::Rootstone | T::ReefStone | T::EmberRock | T::CrystalRock | T::Ice | T::BlueIce | T::Nacre => Class::Stone,
         T::Rubble => Class::Pebble(4),
         T::Gravel => Class::Pebble(8),
         T::Sandstone | T::RedRock | T::OrangeRock | T::PaleRock => Class::Layers,
@@ -207,13 +207,13 @@ fn make_map(class: Class, seed: u32) -> Vec<Point> {
                 Class::Plank => {
                     let row = (v * 4.0).floor();
                     let (fy, number) = (v * 4.0 - row, hash(row as i32, 3, seed));
-                    let end = (u + 0.13 + row * 0.41).rem_euclid(1.0);
-                    let rim = (fy.min(1.0 - fy) * 64.0).min(end.min(1.0 - end) * WIDE) - 1.8;
+                    // Each board goes through the complete block. Short boards with joints look like bricks.
+                    let rim = fy.min(1.0 - fy) * 64.0 - 1.8;
                     // The lines of the wood go around a knot
                     let (kx, ky) = ((u - hash(row as i32, 5, seed)).rem_euclid(1.0) - 0.5, (fy - 0.5) * 0.25);
                     let knot = (-(kx * kx * 90.0 + ky * ky * 900.0)).exp() * if number > 0.45 { 1.0 } else { 0.0 };
                     let line = noise(u, v + knot * 0.03, 3, 40, seed + row as u32) * 0.65 + noise(u, v + knot * 0.02, 5, 96, seed + 9) * 0.35;
-                    Point { tone: (0.15 + number * 0.4 + line * 0.55 - knot * 0.5).clamp(0.0, 1.0), high: step(0.0, 6.0, rim) * 0.6 + line * 0.2, rim, number, ..EMPTY }
+                    Point { tone: (0.10 + number * 0.3 + line * 0.75 - knot * 0.5).clamp(0.0, 1.0), high: step(0.0, 6.0, rim) * 0.6 + line * 0.2, rim, number, ..EMPTY }
                 }
                 Class::Log => {
                     let bent = u + (layers(u, v, 4, 3, 2, seed) - 0.5) * 0.10;
@@ -317,7 +317,7 @@ pub fn paint_styled(id: TextureID, style: Style) -> Vec<u8> {
             // A brush moves the edges of all forms.
             let (mut px, mut py) = (x, y);
             if matches!(style, Style::Storybook | Style::Watercolor) {
-                let bend = if class == Class::Other { 5.0 } else if style == Style::Storybook { 15.0 } else { 11.0 };
+                let bend = if matches!(class, Class::Other | Class::Plank) { 5.0 } else if style == Style::Storybook { 15.0 } else { 11.0 };
                 px += ((layers(u, v, 7, 7, 2, seed + 50) - 0.5) * bend) as i32;
                 py += ((layers(u, v, 7, 7, 2, seed + 60) - 0.5) * bend) as i32;
             }
@@ -372,7 +372,7 @@ impl Ground {
         let paper = Vec3::new(1.0, 0.985, 0.95);
         let (pool, second, grain) = (layers(u, v, 2, 2, 5, seed + 120), layers(u, v, 4, 4, 4, seed + 126), layers(u, v, 64, 64, 2, seed + 131));
         let is_grass = matches!(self.class, Class::Turf | Class::TurfSide);
-        let pigment = match self.class { Class::Other => base(0.5), Class::Brick | Class::Plank | Class::Pebble(_) | Class::Leaf => base(0.2 + p.number * 0.7), Class::Layers | Class::Log | Class::Rings => colors.mean.lerp(base(p.tone), 0.55), _ => colors.mean };
+        let pigment = match self.class { Class::Other => base(0.5), Class::Brick | Class::Pebble(_) | Class::Leaf => base(0.2 + p.number * 0.7), Class::Plank => base(0.25 + p.number * 0.5).lerp(base(p.tone), 0.6), Class::Layers | Class::Log | Class::Rings => colors.mean.lerp(base(p.tone), 0.55), _ => colors.mean };
         // Two colors flow into each other on the wet paper.
         let flow = step(0.35, 0.65, noise(u, v, 2, 2, seed + 133));
         let pigment = (strong(pigment, 1.30) * Vec3::new(1.03, 1.0, 0.96).lerp(Vec3::new(0.97, 1.0, 1.04), flow)).clamp(Vec3::splat(0.03), Vec3::splat(0.97));
@@ -381,9 +381,11 @@ impl Ground {
         if is_grass { if p.number > 0.72 { wet += 0.26 * step(0.0, 1.2, p.rim); } }
         else if self.class == Class::Leaf { wet += if p.is_clear { -0.15 } else { (p.number - 0.4) * 0.80 + 0.35 * step(3.5, 0.6, p.rim) }; }
         else if self.class != Class::Other {
+            // A thin dark line is between two boards, and the lines of the wood are darker than the wood.
+            if self.class == Class::Plank { wet += 1.2 * step(1.6, -0.6, p.rim) + step(0.50, 0.22, p.tone) * 0.45; }
             // The color collects at the edge of each form, and dry paper stays between the forms.
-            wet += 0.42 * step(7.0, 2.0, p.rim) + (p.tone - 0.5) * 0.35;
-            let dry = match self.class { Class::Brick | Class::Plank | Class::Pebble(_) => 1.0, Class::Stone | Class::Log => 0.62, Class::Rings | Class::Layers => 0.35, _ => 0.0 };
+            wet += if self.class == Class::Plank { 0.12 } else { 0.42 } * step(7.0, 2.0, p.rim) + (p.tone - 0.5) * 0.35;
+            let dry = match self.class { Class::Brick | Class::Pebble(_) => 1.0, Class::Stone | Class::Log => 0.62, Class::Rings | Class::Layers => 0.35, _ => 0.0 };
             wet *= 1.0 - dry * 0.92 * step(2.4, 0.6, p.rim);
         } else { wet = wet.max(0.45) + 0.35; }
         let wet = wet.clamp(0.04, 1.7);
@@ -412,7 +414,7 @@ impl Ground {
             _ => step(1.2 + press * 2.6, 0.2 + press * 1.2, p.rim) * 0.88,
         };
         // A free line shows the edges of each block. It stops where the pen had less pressure.
-        let frame = if matches!(self.class, Class::Turf | Class::Other | Class::Rings | Class::Leaf) { 0.0 } else { step(1.0 + press * 3.2, 0.4 + press, self.border() + (noise(u, v, 6, 6, seed + 115) - 0.5) * 3.0) * step(0.20, 0.34, press) * 0.85 };
+        let frame = if matches!(self.class, Class::Turf | Class::Other | Class::Rings | Class::Leaf | Class::Plank) { 0.0 } else { step(1.0 + press * 3.2, 0.4 + press, self.border() + (noise(u, v, 6, 6, seed + 115) - 0.5) * 3.0) * step(0.20, 0.34, press) * 0.85 };
         let line = line.max(frame);
         // Short parallel lines make the dark areas.
         let is_dark = self.is_side && !matches!(self.class, Class::Other | Class::Leaf | Class::TurfSide) && noise(u, v, 5, 5, seed + 111) > 0.66;

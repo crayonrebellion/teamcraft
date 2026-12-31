@@ -159,13 +159,22 @@ impl GameHost {
     }
 }
 
-pub(super) fn load_settled(store: Option<&WorldStore>) -> Result<BTreeSet<(i32, i32)>, StoreError> {
-    let Some(data) = store.map_or(Ok(None), |s| s.detail("settled 0"))? else { return Ok(BTreeSet::new()) };
+/// The columns whose people are in the world. The second result is true for a world from before the villages of the Underglow.
+/// Older versions put people from the surface in the Underglow, so its columns get their people again.
+pub(super) fn load_settled(store: Option<&WorldStore>) -> Result<(BTreeSet<(i32, i32)>, bool), StoreError> {
+    let Some(store) = store else { return Ok((BTreeSet::new(), false)) };
+    let (data, is_old) = match store.detail("settled 1")? { Some(data) => (Some(data), false), None => (store.detail("settled 0")?, true) };
+    let Some(data) = data else { return Ok((BTreeSet::new(), false)) };
     let mut r = ByteReader::new(&data);
     let mut result = BTreeSet::new();
     for _ in 0..r.read::<u32>()? {
         let p = BlockPosition::get(&mut r)?;
-        result.insert((p.x, p.z));
+        if !is_old || !underglow::contains_column(ColumnPosition::new(p.x, p.z)) { result.insert((p.x, p.z)); }
     }
-    Ok(result)
+    Ok((result, is_old))
+}
+
+/// Removes the people of the surface from the Underglow of an old world.
+pub(super) fn remove_lost_people(animals: &mut BTreeMap<u32, Animal>) {
+    animals.retain(|_, a| !(underglow::contains_x(a.body.position.x) && (a.kind == AnimalKind::Villager || (a.kind == AnimalKind::Cat && a.owner.is_none()))));
 }

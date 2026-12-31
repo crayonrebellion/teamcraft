@@ -120,6 +120,70 @@ fn reef_and_wells_are_in_the_world() {
     assert_eq!(block(generator.nearest_well(0, 0).unwrap()).kind(), BlockKind::DryWell);
 }
 
+#[test]
+fn underglow_has_three_villages_of_its_own_people() {
+    for seed in [1, 42, 7777, 4_000_000_000] {
+        let generator = TerrainGenerator::new(seed);
+        let mut columns: HashMap<ColumnPosition, Column> = HashMap::new();
+        let mut block = |x: i32, y: i32, z: i32| {
+            let p = BlockPosition::new(x, y, z);
+            columns.entry(p.column()).or_insert_with(|| generator.make_column(p.column())).get(p.local_x(), y, p.local_z())
+        };
+        let mut jobs = std::collections::HashSet::new();
+        for village in generator.reef_villages() {
+            let (mut beds, mut chests, mut lamps) = (0, 0, 0);
+            for z in -26..=26 { for x in -26..=26 { for y in -1..20 {
+                let part = block(village.x + x, village.y + y, village.z + z);
+                match part.kind() {
+                    BlockKind::Bed => beds += 1,
+                    BlockKind::JellyLamp => lamps += 1,
+                    BlockKind::Chest => { assert!(treasure::is_new(part)); chests += 1; }
+                    _ => {}
+                }
+            } } }
+            // Four homes have a bed, and the workshop has a kiln.
+            assert!(beds == 8 && chests == 5 && lamps >= 14, "seed {seed} at {village:?}: {beds} {chests} {lamps}");
+            let center = village.column();
+            let people: Vec<Resident> = (-2..=2).flat_map(|x| (-2..=2).map(move |z| (x, z))).flat_map(|(x, z)| generator.residents(ColumnPosition::new(center.x + x, center.z + z))).collect();
+            assert_eq!(people.len(), 6, "seed {seed}");
+            for person in people {
+                let job = Job::from_raw(person.breed).unwrap();
+                assert!(person.kind == AnimalKind::Villager && job.is_deep());
+                jobs.insert(job as u8);
+                assert!(block(person.x, village.y - 1, person.z).definition().is_solid && block(person.x, village.y, person.z).is_air() && block(person.x, village.y + 1, person.z).is_air(), "{job:?}");
+            }
+        }
+        assert_eq!(jobs.len(), 4);
+        for shrine in generator.reef_shrines() {
+            assert_eq!(block(shrine.x, shrine.y, shrine.z).kind(), BlockKind::GloomNest);
+            assert!(treasure::is_new(block(shrine.x, shrine.y, shrine.z + 3)));
+        }
+        // No person of the surface lives in the Underglow.
+        let start = ColumnPosition::new(underglow::START >> 5, 0);
+        for x in (0..64).step_by(1) { for z in -13..13 { assert!(generator.residents(ColumnPosition::new(start.x + x, z)).iter().all(|r| Job::from_raw(r.breed).unwrap().is_deep())); } }
+    }
+}
+
+#[test]
+fn a_geyser_throws_a_player_to_its_island() {
+    let mut count = 0;
+    for seed in [1, 42, 7777] {
+        let generator = TerrainGenerator::new(seed);
+        for x in ((underglow::CENTER.x - 256) >> 5)..((underglow::CENTER.x + 256) >> 5) { for z in -8..8 {
+            let column = generator.make_column(ColumnPosition::new(x, z));
+            for (i, y) in (0..1024).flat_map(|i| (54..110).map(move |y| (i, y))) {
+                let block = column.get(i & 31, y, i >> 5);
+                if block.kind() != BlockKind::Geyser { continue; }
+                count += 1;
+                let speed = (2.0 * 26.0 * underglow::GRAVITY * block.state() as f64 * 4.0).sqrt();
+                assert!(block.state() >= 5 && speed < 46.0, "{}", block.state());
+                assert!((0..12).all(|h| column.get(i & 31, y + 1 + h, i >> 5).is_air()));
+            }
+        } }
+    }
+    assert!(count >= 15, "{count} geysers");
+}
+
 /// Each building must be complete, also when it is in two or more columns.
 #[test]
 fn houses_have_a_door_a_full_chest_and_a_roof() {

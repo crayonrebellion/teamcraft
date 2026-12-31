@@ -17,10 +17,11 @@ fn within(range: Range<f64>) -> f64 { chance::between(range.start, range.end) }
 pub const WILD_LIMIT: usize = 400;
 /// The number of wild animals near a player that is sufficient.
 const USUAL_COUNT: usize = 6;
+const REEF_COUNT: usize = 10;
 
 pub(super) fn can_walk_on(block: BlockKind) -> bool {
     use BlockKind as K;
-    block.is_turf() || matches!(block, K::Peat | K::Sand | K::RedSand | K::RedRock | K::OrangeRock | K::EmberRock | K::EmberVein | K::Ash | K::Stone | K::Gravel | K::Snow | K::BlueIce | K::CrystalRock)
+    block.is_turf() || matches!(block, K::Peat | K::Sand | K::RedSand | K::RedRock | K::OrangeRock | K::EmberRock | K::EmberVein | K::Ash | K::Stone | K::Gravel | K::Snow | K::BlueIce | K::CrystalRock | K::ReefSand | K::ReefStone)
 }
 
 /// The map shows the north at the top, and -z is the north.
@@ -38,7 +39,10 @@ impl GameHost {
         for number in self.numbers() {
             if !self.is_alive(number) { continue; }
             let center = self.players[&number].pose.position;
-            if underglow::contains_x(center.x) { continue; }
+            if underglow::contains_x(center.x) {
+                self.step_reef_life(number, center);
+                continue;
+            }
             let nearest = |host: &GameHost, kind| host.animals.values().filter(|a| a.kind == kind && a.owner.is_none()).map(|a| far(a.body.position, center)).fold(f64::INFINITY, f64::min);
             let (wolf, dragon) = (nearest(self, AnimalKind::Wolf), nearest(self, AnimalKind::Dragon));
             let clock = &mut self.player_mut(number).wild;
@@ -72,6 +76,27 @@ impl GameHost {
         self.remove_extra_animals();
     }
 
+    /// The animals of the Underglow come in small groups, because its columns do not start with animals.
+    fn step_reef_life(&mut self, number: u16, center: DVec3) {
+        let clock = &mut self.player_mut(number).wild;
+        // A short wait gives a new visitor some animals soon.
+        clock.group = clock.group.min(12.0) - 1.0;
+        if clock.group > 0.0 { return; }
+        clock.group = chance::between(7.0, 12.0);
+        let count = self.animals.values().filter(|a| a.is_wild() && far(a.body.position, center) < 80.0).count();
+        if count >= REEF_COUNT { return; }
+        let Some(place) = self.wild_place(number, 26.0..56.0, |_| true) else { return };
+        let kind = chance::pick(&AnimalKind::DEEP).unwrap();
+        let first = self.next_entity;
+        self.add_wild(kind, place, chance::whole(2..=3) as usize, chance::whole(0..=kind.breed_count() as i64 - 1) as u8);
+        if kind != AnimalKind::Moonray { return; }
+        for (_, ray) in self.animals.range_mut(first..) {
+            let height = v(0.0, chance::between(4.0, 8.0), 0.0);
+            ray.body.place(ray.body.position + height);
+            (ray.body.is_flying, ray.flight_time) = (true, chance::between(25.0, 60.0));
+        }
+    }
+
     /// Players who are together get one group of wolves or one dragon, not one for each player.
     fn restart(&mut self, place: DVec3, change: impl Fn(&mut WildClock)) {
         for player in self.players.values_mut().filter(|p| far(p.pose.position, place) < 100.0) { change(&mut player.wild); }
@@ -93,7 +118,7 @@ impl GameHost {
         let p = BlockPosition::new(cell(x), 0, cell(z));
         let column = self.column(p.column())?;
         let y = column.surface_height(p.local_x(), p.local_z());
-        let is_right = y > world_size::SEA_LEVEL && y < world_size::HEIGHT as i32 - 4 && can_walk_on(column.get(p.local_x(), y - 1, p.local_z()).kind())
+        let is_right = (y > world_size::SEA_LEVEL || underglow::contains_x(x)) && y < world_size::HEIGHT as i32 - 4 && can_walk_on(column.get(p.local_x(), y - 1, p.local_z()).kind())
             && column.get(p.local_x(), y, p.local_z()).definition().shape != BlockShape::Fluid;
         is_right.then(|| v(p.x as f64 + 0.5, y as f64 + 0.01, p.z as f64 + 0.5))
     }

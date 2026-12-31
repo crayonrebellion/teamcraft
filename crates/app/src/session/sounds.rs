@@ -14,7 +14,7 @@ pub(super) struct Ears {
     /// The wild dragons that growl now.
     growls: HashSet<u32>,
     known: HashSet<u32>,
-    warden_action: u16,
+    warden_action: u32,
     has_warden: bool,
     next_dig: f64,
     last_time: f64,
@@ -38,7 +38,7 @@ fn voice(kind: EntityKind) -> Sound {
     use EntityKind as E;
     match kind {
         E::Sheep | E::Woolback => Sound::Bleat, E::Cow => Sound::Moo, E::Pig => Sound::Grunt, E::Bird => Sound::Chirp, E::Horse => Sound::Neigh, E::Wolf => Sound::Bark,
-        E::Cat => Sound::Meow, E::Dragon => Sound::Roar, E::Villager => Sound::Hello, _ => Sound::Animal,
+        E::Cat => Sound::Meow, E::Dragon => Sound::Roar, E::Villager => Sound::Hello, E::Moonray | E::LampSnail => Sound::Chime, E::Fanhorn => Sound::Bleat, _ => Sound::Animal,
     }
 }
 
@@ -167,7 +167,7 @@ impl Session {
                     if is_hurt { hurt.insert(*id); }
                     if happens(7.0) { play(match state.kind { E::Gloomcap => Sound::Gloom, E::Duskwing => Sound::Flutter, _ => Sound::Rattle }, 0.6); }
                 }
-                E::Murkstalker | E::Gloombell | E::Thornback | E::Umbrox => {
+                E::Murkstalker | E::Gloombell | E::Thornback | E::Umbrox | E::Gulpjaw => {
                     if is_hurt { hurt.insert(*id); }
                     if happens(6.0) { play(match state.kind { E::Gloombell => Sound::Chime, E::Umbrox => Sound::Roar, _ => Sound::Crackle }, 0.7); }
                 }
@@ -176,11 +176,28 @@ impl Session {
                 E::TideWarden => {
                     has_warden = true;
                     if is_hurt { hurt.insert(*id); }
-                    let action = state.detail >> 1 & 3;
+                    let action = state.detail >> 1 & 15;
+                    // The end of a slam and the start of the other actions have a sound. The voice of the giant is very deep.
                     if ears.warden_action == 1 && action != 1 { play(Sound::Slam, 1.0); }
+                    if action != ears.warden_action {
+                        pitch = 0.55;
+                        let mut play = |sound: Sound, volume: f32| heard.push((sound, volume, pitch, state.position));
+                        match action { 1 | 4 => play(Sound::Growl, 1.0), 5 | 8 => play(Sound::Roar, 1.0), 6 => play(Sound::Rune, 0.8), 7 => play(Sound::Breath, 1.0), _ => {} }
+                    }
                     ears.warden_action = action;
                 }
                 E::Drop | E::FishingFloat => {}
+                // Each great breath has its own sound at its end.
+                E::Wonder => if is_new {
+                    use WolfPower as P;
+                    let (sound, high) = match WolfPower::from_raw(state.detail as u8) {
+                        Some(P::Aurora) => (Sound::Chime, 0.7), Some(P::Whirlpool) => (Sound::Splash, 0.5), Some(P::Clock) => (Sound::Bell, 1.3), Some(P::Starfall) => (Sound::Thunder, 1.2),
+                        Some(P::Feathers) => (Sound::Flutter, 0.7), Some(P::Sparkler) => (Sound::Thunder, 1.6), Some(P::Phantom) => (Sound::Howl, 0.7), _ => (Sound::Glimmer, 0.6),
+                    };
+                    heard.push((sound, 1.0, high, state.position));
+                },
+                // An egg is silent.
+                E::Dragon if AnimalCoat::from_value(state.coat).is_egg => {}
                 _ => {
                     let look = AnimalLook::from_detail(state.detail);
                     if AnimalCoat::from_value(state.coat).is_growling {
@@ -221,7 +238,7 @@ impl Session {
         } else if new == K::GlowWell {
             self.play_at(Sound::Well, 1.0, place);
         } else if is_open(new) && !is_open(old) {
-            let sound = match dig(old) { Sound::DigStone => if old == K::Glass { Sound::BreakGlass } else { Sound::BreakStone }, Sound::DigWood => Sound::BreakWood, _ => Sound::BreakSoft };
+            let sound = match dig(old) { Sound::DigStone => if matches!(old, K::Glass | K::BubbleGlass) { Sound::BreakGlass } else { Sound::BreakStone }, Sound::DigWood => Sound::BreakWood, _ => Sound::BreakSoft };
             self.play_at(sound, 0.75, place);
         } else if is_open(old) && new.definition().is_solid {
             self.play_at(Sound::Place, 0.75, place);

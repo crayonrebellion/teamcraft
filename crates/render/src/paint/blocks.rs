@@ -660,6 +660,59 @@ impl TexturePainter {
                     self.glow(x, y, x + 8, y + 8, 0.6);
                 }
             }
+            TextureID::Nacre => {
+                // Wide curves with soft colors, as on the inside of a shell
+                self.fill(0xEFE6EE);
+                self.dabs(26, &[0xF7D9E4, 0xD6ECF0, 0xE4DAF4, 0xFBF3E4], 14.0..=30.0, 0.30, 0.25..=0.55, 0.60);
+                self.dabs(34, &[0xFFFFFF, 0xF2C7D8, 0xBFE4E6, 0xD3C6EE], 6.0..=16.0, 0.14, 0.25..=0.55, 0.65);
+                for i in 0..4 { self.line(0.0, 6.0 + i as f32 * 16.0, 63.0, 22.0 + i as f32 * 16.0, 0.9, 0xC9B4CC, 0.35); }
+            }
+            TextureID::KelpWeave => {
+                // Wide bands go over and under each other.
+                self.fill(0x1F5A4C);
+                for (row, col) in (0..4).flat_map(|r| (0..4).map(move |c| (r, c))) {
+                    let (x, y, is_flat) = (col as f32 * 16.0, row as f32 * 16.0, (row + col) % 2 == 0);
+                    let (w, h) = if is_flat { (16.0, 12.0) } else { (12.0, 16.0) };
+                    let (dx, dy) = ((16.0 - w) / 2.0, (16.0 - h) / 2.0);
+                    self.square(x + dx, y + dy, x + dx + w, y + dy + h, if is_flat { 0x3F9A78 } else { 0x35866A }, 1.0);
+                    if is_flat { self.square(x + dx, y + dy, x + dx + w, y + dy + 4.0, 0x6CC79A, 1.0); } else { self.square(x + dx, y + dy, x + dx + 4.0, y + dy + h, 0x58B48A, 1.0); }
+                }
+                self.cells(14, &[0xA6E8B4, 0x2C7359], 0.5, 0.0);
+            }
+            TextureID::BubbleGlass => {
+                // The colors of the edge change as on a soap bubble.
+                for i in 0..64 {
+                    let color = hex([0xBDF4EC, 0xD9D2FF, 0xF6CDE8, 0xCDEBFF][(i / 8 % 4) as usize]);
+                    for edge in 0..4 { for p in [i + edge * 64, i + (63 - edge) * 64, edge + i * 64, 63 - edge + i * 64] { self.put(p, color); } }
+                }
+                for (x, y, s, color) in [(12, 12, 8, 0xFFFFFF), (20, 8, 8, 0xE6FBFF), (8, 20, 4, 0xE6FBFF), (44, 44, 4, 0xF6CDE8), (48, 40, 4, 0xD9D2FF), (36, 48, 4, 0xBDF4EC), (28, 4, 12, 0xE6FBFF), (4, 28, 4, 0xD9D2FF), (4, 32, 4, 0xE6FBFF), (52, 36, 4, 0xBDF4EC), (40, 52, 8, 0xF6CDE8), (24, 28, 4, 0xFFFFFF), (32, 20, 4, 0xF6CDE8), (16, 40, 4, 0xBDF4EC), (56, 12, 4, 0xF6CDE8)] { self.square(x as f32, y as f32, (x + s) as f32, (y + s) as f32, color, 1.0); }
+            }
+            TextureID::JellyLamp => {
+                self.fill(0x6FD9E8);
+                self.cells(40, &[0x9CF2F0, 0x7FB8F2, 0xB9A6F7], 0.7, 0.0);
+                self.square(12.0, 12.0, 52.0, 40.0, 0xF7C6F0, 1.0);
+                self.square(20.0, 8.0, 44.0, 20.0, 0xFFE6FA, 1.0);
+                for x in [16.0, 28.0, 40.0] { self.square(x, 40.0, x + 4.0, 56.0, 0xFFDDF6, 1.0); }
+                for i in 0..self.pixels.len() as i32 { self.set_w(i, 0.45); }
+                self.frame(0x4A7FA8, 4);
+            }
+            TextureID::ClamShell => {
+                self.fill(0x8A6FB0);
+                for i in 0..8 { self.line(4.0 + i as f32 * 8.0, 0.0, 4.0 + i as f32 * 8.0, 63.0, 2.4, if i % 2 == 0 { 0xC5A6DC } else { 0xE6C3DE }, 0.9); }
+                self.cells(16, &[0xF4DDEB, 0x6B5296], 0.5, 0.0);
+            }
+            TextureID::GeyserTop | TextureID::GeyserSide => {
+                self.stone(0x4C6480, &[0x5C7894, 0x3E5570, 0x6C8AA0]);
+                self.frame(0xE6D3DC, 4);
+                if id == TextureID::GeyserTop {
+                    self.square(12.0, 12.0, 52.0, 52.0, 0x2A6F88, 1.0);
+                    self.square(20.0, 20.0, 44.0, 44.0, 0x7DF2F0, 1.0);
+                    self.square(26.0, 26.0, 38.0, 38.0, 0xF2FFFF, 1.0);
+                    self.glow(20, 20, 44, 44, 0.5);
+                } else {
+                    for x in [16, 40] { self.square(x as f32, 12.0, (x + 8) as f32, 52.0, 0x5FD8E0, 1.0); self.glow(x, 12, x + 8, 52, 0.6); }
+                }
+            }
             TextureID::PearlLamp => {
                 self.fill(0xEAF6F4);
                 self.cells(60, &[0xFFFFFF, 0xD3ECEC, 0xF7E6EE], 0.7, 0.0);

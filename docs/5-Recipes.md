@@ -1,6 +1,6 @@
 # Recipes
 
-This page shows the recipes of version 0.9.
+This page shows all the recipes.
 
 Press E to open the satchel. The crafting panel shows all items that you can make. Click an item to see its materials and where to find them. Stand near the correct block to use its recipes.
 
@@ -19,6 +19,7 @@ Press E to open the satchel. The crafting panel shows all items that you can mak
 | 3 Palmwood Planks | 1 Palmwood Log |
 | 3 Sunwood Planks | 1 Sunwood Log |
 | Fruit Salad | 2 Strawberry, 2 Berries, 1 Apple |
+| 3 Kelp Weave | 3 Glow Kelp |
 
 ## At a workbench
 
@@ -78,10 +79,13 @@ Press E to open the satchel. The crafting panel shows all items that you can mak
 | Needlewood Planks Slope | 1 Needlewood Planks |
 | Amberwood Door | 6 Amberwood Planks |
 | 3 Amberwood Fence | 2 Amberwood Planks, 2 Stick |
+| Amberwood Gate | 2 Amberwood Planks, 4 Stick |
 | Silverwood Door | 6 Silverwood Planks |
 | 3 Silverwood Fence | 2 Silverwood Planks, 2 Stick |
+| Silverwood Gate | 2 Silverwood Planks, 4 Stick |
 | Needlewood Door | 6 Needlewood Planks |
 | 3 Needlewood Fence | 2 Needlewood Planks, 2 Stick |
+| Needlewood Gate | 2 Needlewood Planks, 4 Stick |
 | Iron Door | 4 Iron Bar |
 | 4 Ladder | 5 Stick, 1 Cord |
 | 4 Spark Wire | 1 Spark Dust, 1 Copper Bar |
@@ -116,6 +120,11 @@ Press E to open the satchel. The crafting panel shows all items that you can mak
 | Starglass Pet Armor | 5 Starglass, 2 Wool, 2 Cord |
 | Bee Hive | 6 Any Planks, 2 Honeycomb |
 | Leash | 4 Cord |
+| 3 Dragon Treat | 2 Honeycomb, 1 Roast Meat, 1 Tide Scale |
+| 6 Nacre | 6 Reef Stone, 1 Tide Pearl |
+| 4 Bubble Glass | 4 Glass, 1 Tide Scale |
+| 2 Jelly Lamp | 1 Bubble Glass, 2 Glow Kelp |
+| Geyser | 4 Reef Stone, 3 Spark Dust, 1 Tide Pearl |
 | Amberwood Chair | 3 Amberwood Planks, 2 Stick |
 | Amberwood Table | 4 Amberwood Planks, 2 Stick |
 | Silverwood Chair | 3 Silverwood Planks, 2 Stick |

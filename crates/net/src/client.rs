@@ -112,6 +112,8 @@ pub struct GameClient {
     pub offers: Option<(u32, Vec<&'static Trade>)>,
     /// The names of the pets with a name tag.
     pub pet_names: BTreeMap<u32, String>,
+    /// A new dragon that needs a name. The app opens a window for it.
+    pub nameless_dragon: Option<u32>,
     /// The leashes, with the numbers of their animals.
     pub leads: BTreeMap<u32, Lead>,
     /// All people who joined this world at some time, and the number of this player in the list.
@@ -145,7 +147,7 @@ impl GameClient {
             link, state: ClientState::Connecting, world_name: String::new(), is_creative: false, number: 0, time_of_day: 0.3, columns: HashMap::new(), players: BTreeMap::new(),
             chat: VecDeque::new(), satchel: Satchel::default(), vitals: Vitals::default(), selected_slot: 0, glimmer: 0, effects: BTreeMap::new(), weather: Weather::Clear,
             is_light_back: false, seed: None, block_changes: vec![], held: BTreeMap::new(), riders: BTreeMap::new(), heads: BTreeMap::new(), has_soft_fall: false, offers: None,
-            pet_names: BTreeMap::new(), leads: BTreeMap::new(), members: vec![], member: 0, waypoints: vec![], armor: Satchel::new(Satchel::ARMOR_COUNT), worn: BTreeMap::new(), creative_item: None, chest: None,
+            pet_names: BTreeMap::new(), nameless_dragon: None, leads: BTreeMap::new(), members: vec![], member: 0, waypoints: vec![], armor: Satchel::new(Satchel::ARMOR_COUNT), worn: BTreeMap::new(), creative_item: None, chest: None,
             entities: BTreeMap::new(), faint_reason: None, new_place: None, changed: HashSet::new(), removed: HashSet::new(), name: profile.name.clone(), color: profile.color, first_update: None,
         };
         client.send(ClientMessage::Hello(protocol::VERSION, code.into(), profile));
@@ -251,6 +253,7 @@ impl GameClient {
             H::SoftFall(is_on) => self.has_soft_fall = is_on,
             H::OffersOf(villager, numbers) => self.offers = Some((villager, numbers.0.iter().filter_map(|n| Trade::all().get(*n as usize)).collect())),
             H::PetNames(names) => self.pet_names = names,
+            H::AskName(id) => self.nameless_dragon = Some(id),
             H::Leads(leads) => self.leads = leads.into_iter().map(|l| (l.animal, l)).collect(),
             H::Members(me, members) => (self.member, self.members) = (me, members),
             H::Waypoints(waypoints) => self.waypoints = waypoints,

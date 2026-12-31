@@ -77,7 +77,8 @@ fn each_type_of_dragon_has_its_own_body_and_size() {
         assert!(shapes.iter().all(|s| s.position.is_finite()));
         assert!(range(shapes.iter().map(|s| s.position.y)).0 > -0.1, "Type {breed} goes into the ground.");
     }
-    assert_eq!(heights.len(), 14);
+    // All babies from the eggs of the Tide Warden have one size.
+    assert_eq!(heights.len(), AnimalKind::FIRST_GREAT as usize + 1);
     assert!(counts.len() >= 11, "The types have different parts.");
     assert_eq!((AnimalKind::dragon_heads(1), AnimalKind::dragon_heads(13)), (3, 2));
 }
@@ -118,8 +119,10 @@ fn head_of_the_dragon_stays_below_the_view_of_its_rider() {
             motion.update(&DragonGoal { position: place, yaw: 0.0, is_flying: true, is_ridden: true, view: Some(0.0), pace: 1.0 }, step as f64 / 60.0);
         }
         // A baby can have the horns of each other type, so the test looks at all of them.
-        for other in 0..AnimalKind::Dragon.breed_count() {
-            let coat = AnimalCoat { family: [breed, breed, other, other], pattern: 2, ..Default::default() };
+        let babies = (0..AnimalKind::Dragon.breed_count()).map(|other| (other, AnimalCoat { family: [breed, breed, other, other], pattern: 2, ..Default::default() }));
+        // The dragons from the eggs also need a free view when they are very large.
+        let great = [0, 12, 40, 63].into_iter().filter(|_| breed >= AnimalKind::FIRST_GREAT).map(|growth| (breed, AnimalCoat { is_colossal: true, growth, ..Default::default() }));
+        for (other, coat) in babies.chain(great) {
             let eye = seat_height(AnimalKind::Dragon, breed, coat) + PlayerBody::EYE_HEIGHT;
             for s in mixed_dragon(motion, breed, coat, true).iter().filter(|s| s.position.z < -2.0 && s.position.x.abs() < 0.5) {
                 assert!(s.position.y + 0.3 < eye + 0.1 * s.position.z, "{breed} with the head of {other}: {}, the eye is at {eye}", s.position);

@@ -7,11 +7,11 @@ use teamcraft_rules::*;
 use teamcraft_net::{ClientState, EntityKind};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Goal { Walk, Map, Fly, Blocks, Friend, Dragon, Underglow, Wood, Workbench, Pick, BetterPick, Light, Trade, Bedroll, WellHeart, FindUnderglow, Lights }
+enum Goal { Walk, Map, Fly, Blocks, Friend, Dragon, Underglow, Wood, Workbench, Pick, BetterPick, Light, Trade, Bedroll, WellHeart, FindUnderglow, Lights, Egg, Grow }
 
 const CREATIVE: [Goal; 7] = [Goal::Walk, Goal::Map, Goal::Fly, Goal::Blocks, Goal::Friend, Goal::Dragon, Goal::Underglow];
-const SURVIVAL: [Goal; 14] = [
-    Goal::Walk, Goal::Map, Goal::Wood, Goal::Workbench, Goal::Pick, Goal::BetterPick, Goal::Light, Goal::Friend, Goal::Trade, Goal::Dragon, Goal::Bedroll, Goal::WellHeart, Goal::FindUnderglow, Goal::Lights,
+const SURVIVAL: [Goal; 16] = [
+    Goal::Walk, Goal::Map, Goal::Wood, Goal::Workbench, Goal::Pick, Goal::BetterPick, Goal::Light, Goal::Friend, Goal::Trade, Goal::Dragon, Goal::Bedroll, Goal::WellHeart, Goal::FindUnderglow, Goal::Lights, Goal::Egg, Goal::Grow,
 ];
 
 #[derive(Default)]
@@ -48,6 +48,8 @@ impl Goal {
             Goal::WellHeart => "Make a Well Heart",
             Goal::FindUnderglow => "Go to the Underglow",
             Goal::Lights => "Bring the light back",
+            Goal::Egg => "Put the dragon egg on the ground",
+            Goal::Grow => "Fly on your own dragon",
         }
     }
 
@@ -70,7 +72,9 @@ impl Goal {
             Goal::Bedroll => "Cut the wool of sheep or woolbacks with shears. When all players use a bed at night, the morning comes.".into(),
             Goal::WellHeart => "Iron and starglass are deep in the ground. Get starglass with an iron pick, and make a Well Heart.".into(),
             Goal::FindUnderglow => format!("The map ({}) shows the nearest ancient well. Use the Well Heart there, and then use the well.", key(Action::Map)),
-            Goal::Lights => "The map shows the Tide Bell. Bring your family, and ring the bell. Attack the Tide Warden when it rests and its center is gold.".into(),
+            Goal::Lights => "The map shows the Tide Bell. Wear strong armor, and bring your family. Then ring the bell. Jump over the waves, and hide from the light behind a pillar. Attack the Tide Warden when it rests and its heart is gold.".into(),
+            Goal::Egg => "The Tide Warden leaves an egg for you. Go back to the world above, and right-click the ground with the egg. The baby dragon comes out after one day.".into(),
+            Goal::Grow => "Right-click your dragon with berries, fruit, fish, or meat. A dragon with food grows, and after one day it can carry you.".into(),
         }
     }
 }
@@ -92,7 +96,7 @@ impl Guide {
             Goal::Trade => visit(Panel::Trade, |g| &mut g.has_traded),
             Goal::Fly => session.body.is_flying,
             Goal::Friend => session.client.horse().is_some() || session.client.entities.values().any(|e| {
-                matches!(e.state.kind, EntityKind::Horse | EntityKind::Wolf | EntityKind::Bird | EntityKind::Cat | EntityKind::Dragon)
+                matches!(e.state.kind, EntityKind::Horse | EntityKind::Wolf | EntityKind::Bird | EntityKind::Cat | EntityKind::Dragon | EntityKind::Fanhorn)
                     && AnimalLook::from_detail(e.state.detail).is_tame && session.is_near(e.state.position, 8.0)
             }),
             Goal::Dragon => session.client.rides_dragon(),
@@ -105,6 +109,8 @@ impl Guide {
             Goal::WellHeart => has(&|i| i.as_thing() == Some(Thing::WellHeart)) || is_in_underglow,
             Goal::Underglow | Goal::FindUnderglow => is_in_underglow,
             Goal::Lights => session.client.is_light_back,
+            Goal::Egg => session.client.entities.values().any(|e| e.state.kind == EntityKind::Dragon && AnimalCoat::from_value(e.state.coat).is_colossal && AnimalLook::from_detail(e.state.detail).owner_color == session.client.color),
+            Goal::Grow => session.client.horse().and_then(|id| session.client.entities.get(&id)).is_some_and(|e| AnimalCoat::from_value(e.state.coat).is_colossal),
         }
     }
 
