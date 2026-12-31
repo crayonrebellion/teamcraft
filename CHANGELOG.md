@@ -29,6 +29,7 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 - Planks look like long boards in the painted looks, for example in Watercolor. Before, they looked like bricks.
 - The villagers of the surface do not appear in the Underglow.
+- The game starts on Windows computers with an Intel or AMD processor. Version 0.10.0 stopped immediately on many of them.
 
 ## [0.10.0] - 2026-12-29
 

@@ -3,23 +3,26 @@
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
-    pkg-config gcc-x86-64-linux-gnu libc6-dev-amd64-cross gcc-mingw-w64-x86-64 \
+    pkg-config gcc-x86-64-linux-gnu libc6-dev-amd64-cross \
     libasound2-dev libudev-dev libasound2-dev:amd64 libudev-dev:amd64 mesa-vulkan-drivers \
     xvfb xauth openbox xdotool imagemagick libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0 xkb-data
-# Debian has no compiler for Windows on ARM. This one comes from the LLVM project "llvm-mingw".
+# This compiler for Windows comes from the LLVM project "llvm-mingw". Debian has no compiler for Windows on ARM.
+# Its linker for Intel is too old for Rust 1.101, and it makes programs that stop when they start.
 ADD --checksum=sha256:8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5 \
     https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz /tmp/llvm-mingw.tar.xz
 RUN mkdir /opt/llvm-mingw && tar -xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components 1 && rm /tmp/llvm-mingw.tar.xz
-RUN rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu aarch64-pc-windows-gnullvm && rustup component add clippy
+RUN rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm && rustup component add clippy
 ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
     CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
-    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=/opt/llvm-mingw/bin/x86_64-w64-mingw32-clang \
+    CC_x86_64_pc_windows_gnullvm=/opt/llvm-mingw/bin/x86_64-w64-mingw32-clang \
+    AR_x86_64_pc_windows_gnullvm=/opt/llvm-mingw/bin/llvm-ar \
     CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=/opt/llvm-mingw/bin/aarch64-w64-mingw32-clang \
     CC_aarch64_pc_windows_gnullvm=/opt/llvm-mingw/bin/aarch64-w64-mingw32-clang \
     AR_aarch64_pc_windows_gnullvm=/opt/llvm-mingw/bin/llvm-ar \
     PKG_CONFIG_ALLOW_CROSS=1 \
     PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig
-# The icon of the ARM program for Windows needs the tool "llvm-windres". The usual tools of Debian stay first.
+# The icon of the programs for Windows needs the tool "llvm-windres". The usual tools of Debian stay first.
 ENV PATH=$PATH:/opt/llvm-mingw/bin
 WORKDIR /src
 COPY . .
@@ -37,10 +40,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$P
 FROM base AS build-windows
 ARG PROGRAM NAME
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=$PROGRAM-windows,target=/src/target,sharing=locked \
-    cargo build --locked --release -p $PROGRAM --target x86_64-pc-windows-gnu --target aarch64-pc-windows-gnullvm && \
+    cargo build --locked --release -p $PROGRAM --target x86_64-pc-windows-gnullvm --target aarch64-pc-windows-gnullvm && \
     mkdir -p /out/Intel /out/ARM && \
-    cp target/x86_64-pc-windows-gnu/release/$PROGRAM.exe "/out/Intel/$NAME.exe" && \
-    cp target/aarch64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/ARM/$NAME.exe"
+    cp target/x86_64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/Intel/$NAME.exe" && \
+    cp target/aarch64-pc-windows-gnullvm/release/$PROGRAM.exe "/out/ARM/$NAME.exe" && \
+    python3 packaging/windows/check-program.py "/out/Intel/$NAME.exe" "/out/ARM/$NAME.exe"
 
 # Runs the code checks and the tests, and starts the game in a real window. A step that fails stops the next steps.
 # The script window-test.sh clicks through the game.
