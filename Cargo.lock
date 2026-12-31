@@ -3151,7 +3151,7 @@ dependencies = [
 
 [[package]]
 name = "teamcraft"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "block2 0.6.2",
  "chrono",
@@ -3186,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "teamcraft-audio"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "cpal",
  "glam",
@@ -3195,7 +3195,7 @@ dependencies = [
 
 [[package]]
 name = "teamcraft-net"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "mdns-sd",
  "serde",
@@ -3207,7 +3207,7 @@ dependencies = [
 
 [[package]]
 name = "teamcraft-render"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -3221,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "teamcraft-rules"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "glam",
  "lzfse_rust",

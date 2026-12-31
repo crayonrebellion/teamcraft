@@ -4,6 +4,8 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
 ### Added
 
 - The Tide Warden guards a dragon egg for each player. Put the egg on the ground, and a baby dragon comes out after one day of the game.
@@ -109,6 +111,7 @@ This file lists the important changes to Teamcraft. The newest version is at the
 
 Version 0.6 and older versions were in Swift. The tag `v0.6` contains the last Swift version.
 
-[Unreleased]: https://github.com/crayonrebellion/teamcraft/compare/v0.10.0...main
+[Unreleased]: https://github.com/crayonrebellion/teamcraft/compare/v0.11.0...main
+[0.11.0]: https://github.com/crayonrebellion/teamcraft/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/crayonrebellion/teamcraft/compare/v0.9.5...v0.10.0
 [0.9.5]: https://github.com/crayonrebellion/teamcraft/releases/tag/v0.9.5
